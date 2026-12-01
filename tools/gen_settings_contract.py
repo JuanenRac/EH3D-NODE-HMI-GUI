@@ -24,7 +24,7 @@ CONTRACT_LANGS = ["en", "es", "de", "fr", "it", "ja", "zh", "pt"]
 SCREEN_LANGS = ["en", "es", "it", "de", "fr", "pt", "zh", "ja"]  # the order of core/lang.hpp
 TYPES = {"boolean", "integer", "string", "enum", "list"}
 APPLY = {"now", "restart"}
-VIA = {"policy", "file"}
+VIA = {"policy", "api", "file"}
 RISKS = {"none", "security", "exposure", "capacity", "machine", "data"}
 
 
@@ -92,6 +92,8 @@ def check_document(doc: object) -> None:
             raise ValueError(f"{where}: no write")
         if write["via"] == "policy" and not (write.get("method") == "PUT" and write.get("path") == "/api/v1/auth/policy"):
             raise ValueError(f"{where}: a policy key is written by PUT /api/v1/auth/policy only")
+        if write["via"] == "api" and not (write.get("method") == "PUT" and write.get("path") == "/api/v1/settings/values"):
+            raise ValueError(f"{where}: an api key is written by PUT /api/v1/settings/values only")
 
 
 def header(doc: dict, digest: str) -> str:

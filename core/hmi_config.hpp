@@ -88,7 +88,7 @@ struct Settings {
     bool settings_values = true;            // a login that is not an administrator reads the light view of the values in force (GET /api/v1/settings/values) instead of showing only the copy
     std::uint32_t settings_values_poll_s = 30;  // how often the light view is asked for (an ETag answer is a few bytes when nothing changed), 5..3600 seconds
     bool settings_write = false;            // SAFETY: this screen may change a setting of the server (it also needs an administrator login); off
-    std::string settings_write_keys;        // SAFETY: the keys of the security page this screen may change, like "slice_enabled, design_run" (up to 32); empty: none
+    std::string settings_write_keys;        // SAFETY: the keys (of the security page, or written by the server in server.cfg) this screen may change, like "slice_enabled, design_run" (up to 32); empty: none
     bool settings_block_running = true;     // SAFETY: no change of a setting of the server while a job runs or waits
 
     // voice

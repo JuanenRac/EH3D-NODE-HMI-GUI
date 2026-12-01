@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The contract of the settings of the server is the current one:** it has `grbl_laser_pause_confirm` (a paused job on a laser asks apart before the beam is switched on again; on by default, set in `server.cfg`, shown on the screen read only; not tried on a machine). No other change.
+
 ## [0.1.6] - GSL3680 touch with a table you provide - firmware not tested on hardware
 
 - **The copy of the settings contract is the current one:** it has the settings of the notices on a phone (`push_enabled` and `push_service_account_file`). A warning of the compiler about the pin of the hardware stop is gone.

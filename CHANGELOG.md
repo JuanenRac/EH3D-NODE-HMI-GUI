@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A drilling or routing job can be held (not tried on a module or a machine):** the screen says its waits apart from those of a G-code job (held with the head clear, spindle stopped, spindle turning before the tool goes down), each naming the Resume button; nothing answers two questions at once.
+- **The settings the server writes in `server.cfg` can be changed from the screen** under the same switches as the others (all off by default), with `PUT /api/v1/settings/values`: not offered while the server has `settings_write` off, no `confirm_weak`, and a value waiting for a restart is said on its row.
+- The contract of the settings is the current one of the server (111 settings), and the codes `cutter_does_not_fit`, `paths_changed`, `bad_setting`, `setting_not_writable`, `settings_file` and `settings_write_off` have their sentence in the eight languages.
 - **The contract of the settings of the server is the current one:** it has `grbl_laser_pause_confirm` (a paused job on a laser asks apart before the beam is switched on again; on by default, set in `server.cfg`, shown on the screen read only; not tried on a machine). No other change.
 
 ## [0.1.6] - GSL3680 touch with a table you provide - firmware not tested on hardware

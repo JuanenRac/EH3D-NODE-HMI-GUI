@@ -27,7 +27,7 @@ namespace hmi {
 // ---- which settings the screen may change -----------------------------------------------------------------------------------------------------
 
 /// Why a setting is shown but cannot be changed on this screen (`None`: it can).
-enum class ReadOnlyWhy { None, File, Secret, Copy, Route, Generic, Role, Disabled, NotListed, Running };
+enum class ReadOnlyWhy { None, File, Secret, Copy, Route, Generic, Role, Disabled, NotListed, Running, ServerOff };
 
 /// The three switches of hmi.cfg that open the writing of the settings of the server, as the screen holds them.
 struct WritePolicy {
@@ -49,7 +49,7 @@ inline WritePolicy write_policy(const Settings& s) {
 }
 
 /// The first reason a setting cannot be changed on this screen, in the order an operator would want to be told: a key set in the file is said to be so whatever else holds.
-inline ReadOnlyWhy why_read_only(const Setting& s, bool live, const std::string& role, const WritePolicy& p, bool job_running) {
+inline ReadOnlyWhy why_read_only(const Setting& s, bool live, const std::string& role, const WritePolicy& p, bool job_running, bool server_off = false) {
     if (s.via == "file") return ReadOnlyWhy::File;
     if (s.via == "none") return ReadOnlyWhy::Generic;
     if (s.secret) return ReadOnlyWhy::Secret;
@@ -57,6 +57,8 @@ inline ReadOnlyWhy why_read_only(const Setting& s, bool live, const std::string&
     if (!has_trusted_route(s)) return ReadOnlyWhy::Route;
     if (control_kind(s) == ControlKind::Generic) return ReadOnlyWhy::Generic;
     if (!s.role.empty() && !role_at_least(role, s.role)) return ReadOnlyWhy::Role;
+    // the server says it takes no change of server.cfg from a client
+    if (server_off && s.via == "api") return ReadOnlyWhy::ServerOff;
     if (!p.enabled) return ReadOnlyWhy::Disabled;
     if (p.keys.count(s.key) == 0) return ReadOnlyWhy::NotListed;
     if (p.block_running && job_running) return ReadOnlyWhy::Running;
@@ -73,6 +75,7 @@ inline ST read_only_text(ReadOnlyWhy w) {
         case ReadOnlyWhy::Disabled: return ST::RoDisabled;
         case ReadOnlyWhy::NotListed: return ST::RoNotListed;
         case ReadOnlyWhy::Running: return ST::RoRunning;
+        case ReadOnlyWhy::ServerOff: return ST::RoServerOff;
         default: return ST::RoUnknown;
     }
 }
@@ -204,7 +207,9 @@ inline PageView build_page(const Loaded& loaded, const Settings& cfg, Lang l, co
             r.label = contract_text(s.label, l, s.key);
             r.value = display_value(s, loaded, l);
             r.control = control_kind(s);
-            r.why = why_read_only(s, loaded.live, role, policy, job_running);
+            const auto switched = loaded.values.find("settings_write");
+            const bool server_off = switched != loaded.values.end() && switched->second.kind == SValue::Kind::Bool && !switched->second.b;
+            r.why = why_read_only(s, loaded.live, role, policy, job_running, server_off);
             r.editable = r.why == ReadOnlyWhy::None;
             r.restart = s.apply == Apply::Restart;
             r.high_risk = is_high_risk(s);
@@ -213,6 +218,8 @@ inline PageView build_page(const Loaded& loaded, const Settings& cfg, Lang l, co
             r.overridden = loaded.has_values() && loaded.overridden.count(s.key) != 0;
             if (!r.editable) r.note = settings_text(read_only_text(r.why), l);
             else if (r.restart) r.note = settings_text(ST::RestartTag, l);
+            const auto waiting = loaded.pending.find(s.key);
+            if (waiting != loaded.pending.end() && !s.secret) r.note = fill(settings_text(ST::PendingRestart, l), {{"value", value_text(waiting->second)}});
             gv.rows.push_back(std::move(r));
             ++v.row_count;
             if (gv.rows.back().editable) ++v.editable_count;

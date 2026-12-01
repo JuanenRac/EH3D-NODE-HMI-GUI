@@ -11,7 +11,7 @@ say so and the login of the screen is an administrator.
 ## What the screen shows
 
 The page of the settings has a block "Server settings": one line telling where the values come from, one line saying why, when the copy is shown, any warning about what the server and
-`hmi.cfg` disagree on, and then the 17 groups of the contract with every setting (110 today) and its value in force. A value that is not the default of the contract is drawn in amber.
+`hmi.cfg` disagree on, and then the 17 groups of the contract with every setting (111 today) and its value in force. A value that is not the default of the contract is drawn in amber.
 A switch is On or Off, a number has its unit (`12 h`, `8 MB`), a list is its items, a secret is `Hidden` (the screen never asks for it and never shows what the server might send).
 
 * **Live contract.** The link asks `GET /api/v1/settings/contract` after the first reading of the fleet and then every `settings_poll_s` seconds (600 by default). The answer is about
@@ -44,17 +44,18 @@ text or list is cut (`truncated`). It has no text, so the page keeps the labels 
 
 ## What the screen may change
 
-Of the 110 settings, 90 are set in `server.cfg` and read when the server starts: the screen shows them and says where they are set, and never writes them. The other 20 are the keys of the
-security page, written through `PUT /api/v1/auth/policy`. The screen changes one of those only when **all** of this holds:
+Of the 111 settings, 84 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 20 are the keys of the
+security page, written through `PUT /api/v1/auth/policy`, and 7 are harmless keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values` (in force after a restart: the row
+says what is saved and waiting, `pending_restart`; nothing is offered while the server has `settings_write` off). The screen changes one of those 27 only when **all** of this holds:
 
 1. The contract is the live one (the copy never writes).
-2. The route of the key is `PUT /api/v1/auth/policy` and no other (a contract that names another route for a key makes it read only here: the token of the screen goes nowhere else).
+2. The route of the key is the one of its kind (`PUT /api/v1/auth/policy` or `PUT /api/v1/settings/values`) and no other (a contract that names another route for a key makes it read only here: the token of the screen goes nowhere else).
 3. The login of the screen is an administrator (the role the server gave at the login; a screen that uses the static `token` never learns its role and so never changes a setting).
 4. `settings_write = on` (it is `off`).
 5. The key is in `settings_write_keys` (it is empty).
 6. No job runs or waits (`settings_block_running`, `on`).
 
-A change is asked with the words of the setting ("Change Slicing enabled to On?"), a risky one (all 20 are, by their risk of `security` or `exposure`) shows its warning and asks a second
+A change is asked with the words of the setting ("Change Slicing enabled to On?"), a risky one (all 20 of the security page are, by their risk of `security` or `exposure`) shows its warning and asks a second
 time, and a value the server calls looser than recommended (`409 weak_confirm_required`) is asked about a third time and then sent with `confirm_weak`. Each question has its own time
 (`confirm_timeout_ms`) and gives up by itself. A spoken order never changes a setting. A secret is never shown, asked for or written. The answer is read by code: saved (and whether it
 is read after a restart), refused (the text of the code in the eight languages), or nothing was sent. An answer of 200 that is not the JSON of the server is not a saved change.
@@ -73,7 +74,7 @@ is read after a restart), refused (the text of the code in the eight languages),
 | Slicing, Bambu Lab printers, Design program | 6 + 3 + 5 | 1 + 1 + 1 | `slice_enabled`, `bambu_lan_enabled`, `design_run` are the switches of a feature; list one only for a commissioning visit with an administrator at the screen |
 | Computing tasks, Artifacts, Project store, Shared catalogs, Events and queues | 33 | 0 | read only |
 
-The default is that the screen changes none of the 110: that is the recommended setup for a screen left next to a machine. The right place to change the security of the server is Studio, in
+The default is that the screen changes none of the 111: that is the recommended setup for a screen left next to a machine. The right place to change the security of the server is Studio, in
 the office, with a person logged in. `settings_write_keys` exists for the visit where an administrator stands at the screen.
 
 ## The lines of `hmi.cfg`
@@ -94,7 +95,7 @@ A line that cannot be used is reported and changes nothing, so a typing mistake 
 
 * `tools/gen_settings_contract.py` writes `core/settings_contract_gen.hpp` from `docs/settings-contract.json` of the server (the eight texts in the order of the tables of the screen) and
   refuses a document the screen would not understand. With the server next to this repository `--check` fails when the file is not the one the server gives; without it the check is skipped.
-* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 110 settings in 17 groups, 20 through the policy and 90 in the file, every one with a label, a help and a
+* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 111 settings in 17 groups, 20 through the policy, 7 through the settings route and 84 in the file only, every one with a label, a help and a
   warning in the eight languages and a control the screen knows; the copy written as the server writes it and read again by the code that reads the live answer is the same;
   the rules of who may change what, the steps of a change, the answers by code, the texts and a seeded storm of failures against a simulated server.
 * A key the server adds is shown the next time the contract is read; the file is regenerated with the next copy of the server's contract.

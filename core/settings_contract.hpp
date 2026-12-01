@@ -67,7 +67,7 @@ struct Setting {
     bool has_default = false;
     SValue def;
     Apply apply = Apply::Restart;
-    std::string via, method, path, file;  // how it is written: `policy` (a method and a route) or `file` (set in server.cfg, no route)
+    std::string via, method, path, file;  // how it is written: `policy` or `api` (a method and a route) or `file` (set in server.cfg, no route)
     std::string role, scope;              // empty: none asked
     bool confirm_when_looser = false;
     bool secret = false;
@@ -303,6 +303,7 @@ struct Loaded {
     bool live = false;
     bool light = false;  // the values are those of GET /settings/values (any login) and the texts those of the copy of the screen
     std::map<std::string, SValue> values;  // never holds a secret or a hidden key
+    std::map<std::string, SValue> pending;  // saved in server.cfg and waiting for a restart (`pending_restart` of the live contract); `values` keeps the running ones
     std::set<std::string> secret_keys;     // light view: the server marked them secret (their value is never kept)
     std::set<std::string> hidden;          // light view: the server does not give their value (a path of the computer)
     std::set<std::string> truncated;       // light view: a long text or list was cut by the server
@@ -357,6 +358,10 @@ inline Loaded load_contract(bool reached, CallError error, const Response& r) {
     if (const Json* values = root.get("values")) {
         if (values->type == Json::Type::Object)
             for (const auto& kv : values->o) out.values[kv.first] = detail::value_of(kv.second);
+    }
+    if (const Json* pending = root.get("pending_restart")) {
+        if (pending->type == Json::Type::Object)
+            for (const auto& kv : pending->o) out.pending[kv.first] = detail::value_of(kv.second);
     }
     return out;
 }
@@ -477,9 +482,14 @@ inline bool role_at_least(const std::string& have, const std::string& need) {
     return want >= 0 && role_rank(have) >= want;
 }
 
-/// Whether the contract describes a way to write the setting that the screen trusts: the route is `PUT /api/v1/auth/policy` and nothing else (the token of the screen goes only there), it
-/// is no secret and the screen knows how to edit the type.
-inline bool has_trusted_route(const Setting& s) { return s.via == "policy" && s.method == "PUT" && s.path == kPolicyPath; }
+/// The route that writes a harmless key of server.cfg; the value is in force when the server starts again.
+inline constexpr const char* kSettingsPath = "/api/v1/settings/values";
+
+/// Whether the contract describes a way to write the setting that the screen trusts: the route is `PUT /api/v1/auth/policy` for a key of the security page or `PUT /api/v1/settings/values`
+/// for a key of server.cfg, and nothing else (the token of the screen goes only there).
+inline bool has_trusted_route(const Setting& s) {
+    return s.method == "PUT" && ((s.via == "policy" && s.path == kPolicyPath) || (s.via == "api" && s.path == kSettingsPath));
+}
 
 /// What was wrong with what a person typed.
 enum class InputProblem { None, Number, Whole, Text, Choice };
@@ -602,11 +612,12 @@ inline std::string value_json(const SValue& v) {
 }
 }  // namespace detail
 
-/// The write of one setting: `PUT /api/v1/auth/policy` with `{"key": ..., "value": ..., "confirm_weak": true}` (the last member only when the server asked for it).
+/// The write of one setting: `{"key": ..., "value": ...}` to the route of the security page (with `"confirm_weak": true` only when the server asked for it) or to the route of server.cfg.
 inline Request write_request(const Setting& s, const SValue& value, bool confirm_weak) {
+    const bool file_key = s.via == "api";
     std::string body = "{\"key\":" + json_quote(s.key) + ",\"value\":" + detail::value_json(value);
-    if (confirm_weak) body += ",\"confirm_weak\":true";
-    return {"PUT", kPolicyPath, body + "}"};
+    if (confirm_weak && !file_key) body += ",\"confirm_weak\":true";
+    return {"PUT", file_key ? kSettingsPath : kPolicyPath, body + "}"};
 }
 
 /// What became of a change that was sent.
@@ -640,10 +651,10 @@ inline SaveResult interpret_save(const Setting& s, bool reached, CallError error
     if (r.status == 200) {
         out.kind = SaveKind::Saved;
         out.restart_required = s.apply == Apply::Restart;
-        if (const Json* changed = j.get("changed")) {
-            const Json* rr = changed->type == Json::Type::Object ? changed->get("restart_required") : nullptr;
-            if (rr != nullptr && rr->type == Json::Type::Bool) out.restart_required = rr->b;
-        }
+        // the security page answers what it did in `changed`; the route of server.cfg answers flat
+        const Json* changed = j.get("changed");
+        const Json* rr = changed != nullptr && changed->type == Json::Type::Object ? changed->get("restart_required") : j.get("restart_required");
+        if (rr != nullptr && rr->type == Json::Type::Bool) out.restart_required = rr->b;
         return out;
     }
     const std::string code = parsed ? j.str("error") : "";

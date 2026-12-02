@@ -201,7 +201,7 @@ static void the_copy() {
         if (s.type == SType::Boolean && s.has_default) CHECK(s.def.kind == SValue::Kind::Bool);
         if (s.type == SType::Integer && s.has_default) CHECK(s.def.kind == SValue::Kind::Int);
     }
-    CHECK(policy == 20 && api == 7 && file == 84);
+    CHECK(policy == 20 && api == 34 && file == 57);  // 34 through the settings route: 7 that take any value and 27 limits that the server lets a client only lower
     // the keys the screen reasons about are there with the type it expects
     const Setting* body = c.find("max_body_mb");
     CHECK(body != nullptr && body->type == SType::Integer && body->min == 1 && body->max == 256 && body->unit == "megabytes");
@@ -556,7 +556,7 @@ static void the_write_policy() {
         if (why_read_only(s2, true, "admin", none, false) == ReadOnlyWhy::None) ++by_default;
         if (why_read_only(s2, true, "admin", everything, false) == ReadOnlyWhy::None) ++all_open;
     }
-    CHECK(by_default == 0 && all_open == 27);
+    CHECK(by_default == 0 && all_open == 54);  // the 20 keys of the security page and the 34 of the settings route
 }
 
 static void a_key_of_server_cfg() {
@@ -1456,6 +1456,640 @@ static void bent_light_documents() {
     CHECK(accepted > 0 && accepted < 400);
 }
 
+// ---- the change of a setting from the touch screen: the seven keys, the checks, the pad, the answers of a simulated server and a storm ----------------------
+
+/// The live contract of the screen's own copy with the values in force (the defaults) and the server's `settings_write` on.
+static Loaded live_all() {
+    Loaded l;
+    l.contract = embedded_contract();
+    l.live = true;
+    l.server_version = "9.9.9";
+    for (const Setting& s : l.contract.settings)
+        if (s.has_default) l.values[s.key] = s.def;
+    l.values["settings_write"] = SValue::of_bool(true);
+    return l;
+}
+
+/// hmi.cfg with the writing on, every one of the seven keys listed and also one key of the security page (to prove that the ceiling holds whatever hmi.cfg lists).
+static Settings open_cfg() {
+    Settings c;
+    c.settings_write = true;
+    c.settings_write_keys = "keep_jobs, keep_tasks, work_keep, notifications_keep, events_ping_s, printer_poll_s, tasks_enabled, slice_enabled";
+    return c;
+}
+
+static const std::vector<std::string>& seven() {
+    static const std::vector<std::string> keys = {"keep_jobs", "keep_tasks", "work_keep", "notifications_keep", "events_ping_s", "printer_poll_s", "tasks_enabled"};
+    return keys;
+}
+
+/// The server that takes the writes: it keeps the values, counts the PUTs it gets and fails the way a real one can.
+struct EditServer {
+    std::map<std::string, SValue> values;
+    std::vector<Request> seen;
+    int puts = 0;
+    int mode = 0;  // 0 takes it; 1 no answer; 2 forbidden; 3 writing off; 4 bad value; 5 file error; 6 an answer that is not the server's; 7 answer too long; 8 403 with no code
+    bool call(const Request& req, Response& out, CallError& err) {
+        err = CallError::None;
+        if (req.method != "PUT") {
+            out = answer(404, "{\"error\":\"not_found\"}");
+            return true;
+        }
+        ++puts;
+        seen.push_back(req);
+        switch (mode) {
+            case 1: err = CallError::NoAnswer; return false;
+            case 2: out = answer(403, "{\"error\":\"forbidden\"}"); return true;
+            case 3: out = answer(403, "{\"error\":\"settings_write_off\"}"); return true;
+            case 4: out = answer(400, "{\"error\":\"bad_setting\"}"); return true;
+            case 5: out = answer(500, "{\"error\":\"settings_file\"}"); return true;
+            case 6: out = answer(200, "<html>a router page</html>"); return true;
+            case 7: err = CallError::TooLong; return false;
+            case 8: out = answer(403, "{}"); return true;
+            default: break;
+        }
+        Json j;
+        if (!parse_json(req.body, j) || j.type != Json::Type::Object) {
+            out = answer(400, "{\"error\":\"bad_request\"}");
+            return true;
+        }
+        const Json* v = j.get("value");
+        if (v == nullptr) {
+            out = answer(400, "{\"error\":\"bad_setting\"}");
+            return true;
+        }
+        values[j.str("key")] = detail::value_of(*v);
+        out = answer(200, "{\"key\":" + json_quote(j.str("key")) + ",\"changed\":true,\"restart_required\":true}");
+        return true;
+    }
+};
+
+static EditStartResult tryit(const Loaded& l, const Settings& c, const std::string& role, bool running, const std::string& key, const SValue& v) {
+    SettingsEditor e;
+    return start_edit(e, l, c, role, running, key, v, 0);
+}
+
+// ---- the list ------------------------------------------------------------------------------------------------------------------------------------
+
+static void the_seven_keys_are_the_ones_of_the_contract() {
+    const Contract c = embedded_contract();
+    CHECK(screen_writable_keys().size() == 7 && seven().size() == 7);
+    int api_keys = 0, listed = 0;
+    for (const Setting& s : c.settings) {
+        if (s.via == "api") {
+            ++api_keys;
+            if (screen_writable_keys().count(s.key) == 1) ++listed;
+        }
+    }
+    // the server writes 34 keys through the route of server.cfg: the seven that take any value, and 27 limits that a client may only lower (tighten_only); the screen sends the seven and none of the 27
+    CHECK(api_keys == 34 && listed == 7);
+    {
+        Settings listing = open_cfg();
+        listing.settings_write_keys += ", max_body_mb, max_tasks, slice_max_mb";
+        for (const char* limit : {"max_body_mb", "max_tasks", "slice_max_mb"}) {
+            const EditStartResult lower = tryit(live_all(), listing, "admin", false, limit, SValue::of_int(1));
+            CHECK(lower.result == EditStart::ReadOnly && lower.why == ReadOnlyWhy::NotAllowed);
+        }
+    }
+    for (const std::string& key : seven()) {
+        const Setting* s = c.find(key);
+        CHECK(s != nullptr && s->via == "api" && s->method == "PUT" && s->path == "/api/v1/settings/values" && has_trusted_route(*s) && !s->secret && s->role == "admin");
+        if (s == nullptr) continue;
+        if (s->type == SType::Boolean) {
+            CHECK(guard_value(*s, SValue::of_bool(true)) == WriteGuard::Ok && guard_value(*s, SValue::of_bool(false)) == WriteGuard::Ok);
+        } else {
+            CHECK(s->type == SType::Integer && s->has_min && s->has_max && s->min <= s->max);
+            CHECK(guard_value(*s, SValue::of_int(s->min)) == WriteGuard::Ok && guard_value(*s, SValue::of_int(s->max)) == WriteGuard::Ok);
+            CHECK(guard_value(*s, SValue::of_int(s->min - 1)) == WriteGuard::OutOfRange && guard_value(*s, SValue::of_int(s->max + 1)) == WriteGuard::OutOfRange);
+        }
+    }
+    // the ranges the server states for them
+    CHECK(c.find("keep_jobs")->min == 10 && c.find("keep_jobs")->max == 100000);
+    CHECK(c.find("keep_tasks")->min == 0 && c.find("keep_tasks")->max == 100000);
+    CHECK(c.find("work_keep")->min == 0 && c.find("work_keep")->max == 1000000);
+    CHECK(c.find("notifications_keep")->min == 0 && c.find("notifications_keep")->max == 100000);
+    CHECK(c.find("events_ping_s")->min == 1 && c.find("events_ping_s")->max == 3600);
+    CHECK(c.find("printer_poll_s")->min == 1 && c.find("printer_poll_s")->max == 3600);
+    CHECK(c.find("tasks_enabled")->type == SType::Boolean);
+    // no key of the security page, no secret and no key of server.cfg only is on the list
+    int policy_keys = 0;
+    for (const Setting& s : c.settings) {
+        if (s.via == "policy") {
+            ++policy_keys;
+            CHECK(screen_writable_keys().count(s.key) == 0);
+        }
+        if (s.secret) CHECK(screen_writable_keys().count(s.key) == 0);  // the copy has no secret today; one that appears is never sent
+    }
+    CHECK(policy_keys == 20);
+}
+
+static void the_check_of_a_value() {
+    const Contract c = embedded_contract();
+    const Setting* keep = c.find("keep_jobs");
+    CHECK(keep != nullptr);
+    if (keep == nullptr) return;
+    CHECK(guard_value(*keep, SValue::of_int(60)) == WriteGuard::Ok);
+    CHECK(guard_value(*keep, SValue::of_int(9)) == WriteGuard::OutOfRange && guard_value(*keep, SValue::of_int(100001)) == WriteGuard::OutOfRange);
+    CHECK(guard_value(*keep, SValue::of_int(-5)) == WriteGuard::OutOfRange && guard_value(*keep, SValue::of_int(9000000000000LL)) == WriteGuard::OutOfRange);
+    CHECK(guard_value(*keep, SValue::of_bool(true)) == WriteGuard::WrongType && guard_value(*keep, SValue::of_text("60")) == WriteGuard::WrongType);
+    CHECK(guard_value(*keep, SValue::of_list({"60"})) == WriteGuard::WrongType && guard_value(*keep, SValue()) == WriteGuard::WrongType);
+    const Setting* on = c.find("tasks_enabled");
+    CHECK(on != nullptr && guard_value(*on, SValue::of_int(1)) == WriteGuard::WrongType && guard_value(*on, SValue::of_text("true")) == WriteGuard::WrongType);
+    // a key that is not on the list, even when its route is the right one
+    Setting alien = *keep;
+    alien.key = "login_ip_limit";
+    CHECK(guard_value(alien, SValue::of_int(60)) == WriteGuard::KeyNotAllowed);
+    const Setting* slice = c.find("slice_enabled");
+    CHECK(slice != nullptr && guard_value(*slice, SValue::of_bool(true)) == WriteGuard::KeyNotAllowed);
+    // a key of the list whose contract says another route, another method, a secret or no range
+    Setting other_route = *keep;
+    other_route.path = "/api/v1/auth/policy";
+    CHECK(guard_value(other_route, SValue::of_int(60)) == WriteGuard::NotTrustedRoute);
+    Setting other_via = *keep;
+    other_via.via = "policy";
+    CHECK(guard_value(other_via, SValue::of_int(60)) == WriteGuard::NotTrustedRoute);
+    Setting other_method = *keep;
+    other_method.method = "POST";
+    CHECK(guard_value(other_method, SValue::of_int(60)) == WriteGuard::NotTrustedRoute);
+    Setting secret = *keep;
+    secret.secret = true;
+    CHECK(guard_value(secret, SValue::of_int(60)) == WriteGuard::NotTrustedRoute);
+    Setting unbounded = *keep;
+    unbounded.has_max = false;
+    CHECK(guard_value(unbounded, SValue::of_int(60)) == WriteGuard::OutOfRange);  // no range in the contract: never sent
+    Setting text = *keep;
+    text.type = SType::String;
+    CHECK(guard_value(text, SValue::of_text("x")) == WriteGuard::WrongType);
+}
+
+static void the_check_of_a_request() {
+    const Contract c = embedded_contract();
+    const Setting* keep = c.find("keep_jobs");
+    const Setting* on = c.find("tasks_enabled");
+    CHECK(keep != nullptr && on != nullptr);
+    if (keep == nullptr || on == nullptr) return;
+    CHECK(guard_request(write_request(*keep, SValue::of_int(60), false)));
+    CHECK(guard_request(write_request(*on, SValue::of_bool(false), false)));
+    // a weak confirmation is never part of a write of server.cfg, and the screen never sends it
+    CHECK(guard_request(write_request(*keep, SValue::of_int(60), true)));
+    Request r = write_request(*keep, SValue::of_int(60), false);
+    Request bad = r;
+    bad.method = "POST";
+    CHECK(!guard_request(bad));
+    bad = r;
+    bad.method = "GET";
+    CHECK(!guard_request(bad));
+    bad = r;
+    bad.path = "/api/v1/auth/policy";
+    CHECK(!guard_request(bad));
+    bad = r;
+    bad.path = "/api/v1/settings/values?x=1";
+    CHECK(!guard_request(bad));
+    bad = r;
+    bad.body = "";
+    CHECK(!guard_request(bad));
+    bad.body = "not json";
+    CHECK(!guard_request(bad));
+    bad.body = "[]";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"keep_jobs\"}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"value\":60}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"keep_jobs\",\"value\":60,\"confirm_weak\":true}";
+    CHECK(!guard_request(bad));  // a third member
+    bad.body = "{\"key\":\"slice_enabled\",\"value\":true}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"listen\",\"value\":\"0.0.0.0:80\"}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"keep_jobs\",\"value\":\"60\"}";
+    CHECK(!guard_request(bad));  // a text is not a number
+    bad.body = "{\"key\":\"keep_jobs\",\"value\":[60]}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"keep_jobs\",\"value\":null}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":7,\"value\":60}";
+    CHECK(!guard_request(bad));
+    bad.body = "{\"key\":\"keep_jobs\",\"value\":60}" + std::string(300, ' ');
+    CHECK(!guard_request(bad));  // longer than any of the seven needs
+}
+
+// ---- starting a change ----------------------------------------------------------------------------------------------------------------------------
+
+static void who_may_start_a_change() {
+    const Loaded live = live_all();
+    const Settings cfg = open_cfg();
+    EditStartResult r = tryit(live, cfg, "admin", false, "keep_jobs", SValue::of_int(60));
+    CHECK(r.result == EditStart::Started && r.why == ReadOnlyWhy::None && r.guard == WriteGuard::Ok);
+    for (const std::string& key : seven()) {
+        const Setting* s = live.contract.find(key);
+        CHECK(s != nullptr);
+        if (s == nullptr) continue;
+        const SValue v = s->type == SType::Boolean ? SValue::of_bool(true) : SValue::of_int(s->min);
+        CHECK(tryit(live, cfg, "admin", false, key, v).result == EditStart::Started);
+    }
+    // the role: only an administrator
+    CHECK(tryit(live, cfg, "operator", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Role);
+    CHECK(tryit(live, cfg, "viewer", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Role);
+    CHECK(tryit(live, cfg, "", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Role);
+    CHECK(tryit(live, cfg, "operator", false, "keep_jobs", SValue::of_int(60)).result == EditStart::ReadOnly);
+    // the switches of hmi.cfg
+    Settings off = cfg;
+    off.settings_write = false;
+    CHECK(tryit(live, off, "admin", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Disabled);
+    Settings none = cfg;
+    none.settings_write_keys = "";
+    CHECK(tryit(live, none, "admin", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::NotListed);
+    Settings one = cfg;
+    one.settings_write_keys = "keep_tasks";
+    CHECK(tryit(live, one, "admin", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::NotListed);
+    CHECK(tryit(live, one, "admin", false, "keep_tasks", SValue::of_int(60)).result == EditStart::Started);
+    // a job that runs
+    CHECK(tryit(live, cfg, "admin", true, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Running);
+    Settings free_running = cfg;
+    free_running.settings_block_running = false;
+    CHECK(tryit(live, free_running, "admin", true, "keep_jobs", SValue::of_int(60)).result == EditStart::Started);
+    // the copy of the screen and the light view never write
+    Loaded copy = live;
+    copy.live = false;
+    CHECK(tryit(copy, cfg, "admin", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::Copy);
+    // the server says it takes no change from a client
+    Loaded server_off = live;
+    server_off.values["settings_write"] = SValue::of_bool(false);
+    CHECK(tryit(server_off, cfg, "admin", false, "keep_jobs", SValue::of_int(60)).why == ReadOnlyWhy::ServerOff);
+    CHECK(server_write_off(server_off) && !server_write_off(live) && !server_write_off(Loaded()));
+    // a key of the security page, listed in hmi.cfg and open on the page, is still not sent from here
+    CHECK(tryit(live, cfg, "admin", false, "slice_enabled", SValue::of_bool(true)).why == ReadOnlyWhy::NotAllowed);
+    CHECK(tryit(live, cfg, "admin", false, "slice_enabled", SValue::of_bool(true)).result == EditStart::ReadOnly);
+    // a key of server.cfg only, and a key nobody knows
+    CHECK(tryit(live, cfg, "admin", false, "listen", SValue::of_text("0.0.0.0:80")).result == EditStart::ReadOnly);
+    CHECK(tryit(live, cfg, "admin", false, "listen", SValue::of_text("0.0.0.0:80")).why == ReadOnlyWhy::File);
+    CHECK(tryit(live, cfg, "admin", false, "no_such_key", SValue::of_int(1)).result == EditStart::UnknownKey);
+    CHECK(tryit(live, cfg, "admin", false, "", SValue::of_int(1)).result == EditStart::UnknownKey);
+    // a value outside the contract: said before the question
+    r = tryit(live, cfg, "admin", false, "keep_jobs", SValue::of_int(9));
+    CHECK(r.result == EditStart::BadValue && r.guard == WriteGuard::OutOfRange);
+    r = tryit(live, cfg, "admin", false, "keep_jobs", SValue::of_int(100001));
+    CHECK(r.result == EditStart::BadValue && r.guard == WriteGuard::OutOfRange);
+    r = tryit(live, cfg, "admin", false, "keep_jobs", SValue::of_bool(true));
+    CHECK(r.result == EditStart::BadValue && r.guard == WriteGuard::WrongType);
+    r = tryit(live, cfg, "admin", false, "tasks_enabled", SValue::of_int(1));
+    CHECK(r.result == EditStart::BadValue && r.guard == WriteGuard::WrongType);
+    // one at a time, and never by voice
+    SettingsEditor e;
+    CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0).result == EditStart::Started && e.busy() && e.key() == "keep_jobs");
+    CHECK(start_edit(e, live, cfg, "admin", false, "keep_tasks", SValue::of_int(60), 10).result == EditStart::Busy && e.key() == "keep_jobs");
+    e.cancel();
+    CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0, true).result == EditStart::ByVoice && !e.busy());
+    CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0, false).result == EditStart::Started);
+}
+
+// ---- the whole change against a simulated server --------------------------------------------------------------------------------------------------
+
+static void a_change_from_touch_to_answer() {
+    const Loaded live = live_all();
+    const Settings cfg = open_cfg();
+    const Setting* keep = live.contract.find("keep_jobs");
+    CHECK(keep != nullptr);
+    if (keep == nullptr) return;
+    // the touch that accepts: one question, nothing goes before it, one PUT after it
+    {
+        SettingsEditor e;
+        EditServer server;
+        server.values["keep_jobs"] = SValue::of_int(200);
+        CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 1000).result == EditStart::Started);
+        CHECK(e.step() == EditStep::Ask && server.puts == 0);
+        CHECK(has(e.question(Lang::En), "60") && has(e.question(Lang::En), "Finished jobs kept"));
+        CHECK(has(e.question(Lang::Es), "60") && has(e.question(Lang::Es), "Trabajos terminados conservados"));
+        Request req;
+        CHECK(take_write(e, 2000, req) && req.method == "PUT" && req.path == "/api/v1/settings/values" && req.body == "{\"key\":\"keep_jobs\",\"value\":60}" && e.step() == EditStep::Sent);
+        CHECK(!take_write(e, 2001, req));  // a second touch sends nothing more
+        Response resp;
+        CallError err = CallError::None;
+        CHECK(server.call(req, resp, err));
+        const SaveResult result = interpret_save(*keep, true, err, resp);
+        CHECK(result.kind == SaveKind::Saved && result.restart_required);
+        e.on_result(result, 2100);
+        CHECK(!e.busy() && server.values["keep_jobs"] == SValue::of_int(60) && server.puts == 1);
+        CHECK(save_text(result, *keep, Lang::En, cfg) == "Saved: Finished jobs kept. It takes effect when the server restarts.");
+    }
+    // the touch that cancels, the time that runs out, the stop: nothing goes
+    {
+        SettingsEditor e;
+        EditServer server;
+        Request req;
+        CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0).result == EditStart::Started);
+        e.cancel();
+        CHECK(!take_write(e, 1, req) && !e.busy());
+        CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0).result == EditStart::Started);
+        CHECK(!take_write(e, cfg.confirm_timeout_ms + 1, req) && !e.busy());  // the answer came too late
+        CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 100).result == EditStart::Started);
+        CHECK(!e.tick(100 + cfg.confirm_timeout_ms - 1) && e.tick(100 + cfg.confirm_timeout_ms) && !e.busy());
+        CHECK(server.puts == 0);
+    }
+    // the answers a real server and a real network give
+    struct Case {
+        int mode;
+        SaveKind kind;
+        const char* code;  // empty: any
+        const char* says;  // in the English text of the line of the page
+    };
+    const Case cases[] = {
+        {1, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {2, SaveKind::Refused, "forbidden", "Your role does not allow this."},
+        {3, SaveKind::Refused, "settings_write_off", "Changing settings from a client is off on this server"},
+        {4, SaveKind::Refused, "bad_setting", "That value does not fit this setting."},
+        {5, SaveKind::Refused, "settings_file", "could not read or write its server.cfg"},
+        {6, SaveKind::Refused, "bad_answer", "bad_answer"},
+        {7, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {8, SaveKind::Refused, "http_403", "Your role does not allow this."},
+    };
+    for (const Case& c : cases) {
+        SettingsEditor e;
+        EditServer server;
+        server.mode = c.mode;
+        server.values["keep_jobs"] = SValue::of_int(200);
+        Request req;
+        CHECK(start_edit(e, live, cfg, "admin", false, "keep_jobs", SValue::of_int(60), 0).result == EditStart::Started);
+        CHECK(take_write(e, 10, req));
+        Response resp;
+        CallError err = CallError::None;
+        const bool reached = server.call(req, resp, err);
+        const SaveResult result = interpret_save(*keep, reached, err, resp);
+        CHECK(result.kind == c.kind);
+        if (c.code[0] != '\0') CHECK(result.code == c.code);
+        const std::string line = save_text(result, *keep, Lang::En, cfg);
+        CHECK(has(line, c.says));
+        CHECK(!line.empty() && line != "Saved: Finished jobs kept");
+        e.on_result(result, 20);
+        CHECK(!e.busy());
+        CHECK(server.values["keep_jobs"] == SValue::of_int(200));  // a change that was not accepted left the value as it was
+        // every language says it in its own words
+        for (std::size_t l = 0; l < kLangCount; ++l) CHECK(!save_text(result, *keep, static_cast<Lang>(l), cfg).empty());
+    }
+    // a refusal for the role is said in the language of the operator too
+    {
+        SaveResult forbidden;
+        forbidden.kind = SaveKind::Refused;
+        forbidden.code = "http_403";
+        CHECK(has(save_text(forbidden, *keep, Lang::Es, cfg), "Tu rol no permite esto."));
+        CHECK(has(save_text(forbidden, *keep, Lang::De, cfg), "Ihre Rolle erlaubt das nicht."));
+        forbidden.code = "http_401";
+        CHECK(has(save_text(forbidden, *keep, Lang::En, cfg), "The server refused it: "));
+        CHECK(!has(save_text(forbidden, *keep, Lang::En, cfg), "http_401"));
+        forbidden.code = "http_418";
+        CHECK(has(save_text(forbidden, *keep, Lang::En, cfg), "http_418"));  // a code the table does not have is shown as it is
+    }
+}
+
+static void the_end_of_a_write() {
+    const Loaded live = live_all();
+    const Setting* keep = live.contract.find("keep_jobs");
+    CHECK(keep != nullptr);
+    if (keep == nullptr) return;
+    const Settings cfg = open_cfg();
+    const Request good = write_request(*keep, SValue::of_int(60), false);
+    // the server that asks for a weak confirmation: the screen never sends one, so it is a refusal
+    const SaveResult weak = finish_write(*keep, good, true, CallError::None, answer(409, "{\"error\":\"weak_confirm_required\"}"));
+    CHECK(weak.kind == SaveKind::Refused && weak.code == "weak_confirm_required");
+    // a request that is not one of the seven is not sent whatever the answer says
+    Request evil = good;
+    evil.path = "/api/v1/auth/policy";
+    const SaveResult stopped = finish_write(*keep, evil, true, CallError::None, answer(200, "{}"));
+    CHECK(stopped.kind == SaveKind::Refused && stopped.code == "setting_not_writable");
+    CHECK(has(save_text(stopped, *keep, Lang::En, cfg), "cannot be changed from here"));
+    Request alien = good;
+    alien.body = "{\"key\":\"slice_enabled\",\"value\":true}";
+    CHECK(finish_write(*keep, alien, true, CallError::None, answer(200, "{}")).kind == SaveKind::Refused);
+    // the ordinary answers
+    const SaveResult ok = finish_write(*keep, good, true, CallError::None, answer(200, "{\"restart_required\":true}"));
+    CHECK(ok.kind == SaveKind::Saved && ok.restart_required);
+    const SaveResult lost = finish_write(*keep, good, false, CallError::NoAnswer, Response());
+    CHECK(lost.kind == SaveKind::Unreachable && lost.error == CallError::NoAnswer);
+    const SaveResult denied = finish_write(*keep, good, true, CallError::None, answer(403, "{\"error\":\"forbidden\"}"));
+    CHECK(denied.kind == SaveKind::Refused && denied.code == "forbidden");
+    // the reasons, in the order the page says them
+    CHECK(edit_blocked_by(*keep, live, cfg, "admin", false) == ReadOnlyWhy::None);
+    CHECK(edit_blocked_by(*keep, live, cfg, "operator", false) == ReadOnlyWhy::Role);
+    CHECK(edit_blocked_by(*keep, live, cfg, "admin", true) == ReadOnlyWhy::Running);
+    CHECK(edit_blocked_by(*live.contract.find("slice_enabled"), live, cfg, "admin", false) == ReadOnlyWhy::NotAllowed);
+    CHECK(edit_blocked_by(*live.contract.find("listen"), live, cfg, "admin", false) == ReadOnlyWhy::File);
+}
+
+// ---- the pad -----------------------------------------------------------------------------------------------------------------------------------
+
+static void type_on(NumberPad& pad, const char* digits) {
+    for (const char* p = digits; *p != '\0'; ++p) pad.press(static_cast<PadKey>(*p - '0'));
+}
+
+static void the_numeric_pad() {
+    const Contract c = embedded_contract();
+    for (const std::string& key : seven()) {
+        const Setting* s = c.find(key);
+        CHECK(s != nullptr);
+        if (s == nullptr || s->type != SType::Integer) continue;
+        NumberPad pad(number_field(*s));
+        SValue v;
+        CHECK(!pad_value(pad, v));  // nothing typed
+        const std::string low = std::to_string(s->min);
+        const std::string high = std::to_string(s->max);
+        type_on(pad, low.c_str());
+        CHECK(pad_value(pad, v) && v.kind == SValue::Kind::Int && v.n == s->min);
+        pad.press(PadKey::Clear);
+        type_on(pad, high.c_str());
+        CHECK(pad_value(pad, v) && v.n == s->max);
+        type_on(pad, "0");
+        CHECK(!pad_value(pad, v));  // ten times the top
+        pad.press(PadKey::Clear);
+        pad.press(PadKey::Minus);
+        pad.press(PadKey::Point);
+        CHECK(pad.text().empty());  // no minus below zero is possible and no decimals
+        type_on(pad, "99999999999999999999");
+        CHECK(pad.text().size() <= 12 && !pad_value(pad, v));
+    }
+    const Setting* keep = c.find("keep_jobs");
+    CHECK(keep != nullptr);
+    if (keep == nullptr) return;
+    NumberPad pad(number_field(*keep));
+    SValue v;
+    type_on(pad, "5");
+    CHECK(!pad_value(pad, v));  // below the lowest, 10
+    type_on(pad, "0");
+    CHECK(pad.text() == "50" && pad_value(pad, v) && v.n == 50);
+    pad.press(PadKey::Back);
+    CHECK(pad.text() == "5" && !pad_value(pad, v));
+    pad.press(PadKey::Clear);
+    type_on(pad, "100001");
+    CHECK(!pad_value(pad, v));
+    pad.press(PadKey::Back);
+    CHECK(pad_value(pad, v) && v.n == 10000);
+    pad.press(PadKey::Clear);
+    pad.press(PadKey::Up);
+    CHECK(pad.text() == "11" && pad_value(pad, v) && v.n == 11);
+    pad.press(PadKey::Down);
+    pad.press(PadKey::Down);
+    CHECK(pad.text() == "10");  // the arrows stay inside the range
+    // a number that may be 0 takes it, one that may not does not
+    NumberPad zero(number_field(*c.find("keep_tasks")));
+    type_on(zero, "0");
+    CHECK(pad_value(zero, v) && v.n == 0);
+    NumberPad not_zero(number_field(*keep));
+    type_on(not_zero, "0");
+    CHECK(!pad_value(not_zero, v));
+}
+
+// ---- what the screen shows -----------------------------------------------------------------------------------------------------------------------
+
+static void the_editor_and_the_page() {
+    Loaded live = live_all();
+    const Setting* keep = live.contract.find("keep_jobs");
+    const Setting* on = live.contract.find("tasks_enabled");
+    CHECK(keep != nullptr && on != nullptr);
+    if (keep == nullptr || on == nullptr) return;
+    live.values["keep_jobs"] = SValue::of_int(200);
+    live.values["tasks_enabled"] = SValue::of_bool(false);
+    const EditorSpec n = editor_spec(*keep, live, Lang::En);
+    CHECK(n.key == "keep_jobs" && n.label == "Finished jobs kept" && n.current == "200" && !n.is_switch && n.min == 10 && n.max == 100000);
+    CHECK(n.hint == "Enter a whole number from 10 to 100000.");
+    const EditorSpec es = editor_spec(*keep, live, Lang::Es);
+    CHECK(es.label == "Trabajos terminados conservados" && es.hint == "Escribe un número entero de 10 a 100000.");
+    const EditorSpec sw = editor_spec(*on, live, Lang::En);
+    CHECK(sw.is_switch && !sw.current_on && sw.current == "Off" && sw.hint.empty());
+    live.values["tasks_enabled"] = SValue::of_bool(true);
+    CHECK(editor_spec(*on, live, Lang::Es).current_on && editor_spec(*on, live, Lang::Es).current == "Activado");
+    for (std::size_t l = 0; l < kLangCount; ++l) {
+        const EditorSpec e = editor_spec(*keep, live, static_cast<Lang>(l));
+        CHECK(!e.label.empty() && !e.hint.empty() && has(e.hint, "10") && has(e.hint, "100000"));
+    }
+    // the page: with the ceiling exactly the seven are open; without it the key of the security page that hmi.cfg lists would be too
+    const Settings cfg = open_cfg();
+    const PageView with = build_page(live, cfg, Lang::En, "admin", false, &screen_writable_keys());
+    const PageView without = build_page(live, cfg, Lang::En, "admin", false);
+    CHECK(with.editable_count == 7 && without.editable_count == 8 && with.row_count == without.row_count);
+    for (const GroupView& g : with.groups) {
+        for (const RowView& r : g.rows) {
+            const bool listed = screen_writable_keys().count(r.key) == 1;
+            CHECK(r.editable == listed);
+            if (r.key == "slice_enabled") {
+                CHECK(r.why == ReadOnlyWhy::NotAllowed && r.note == "This screen does not change this setting.");
+            }
+        }
+    }
+    // the same page for an operator, with the writing off, or with a job running: nothing is open
+    CHECK(build_page(live, cfg, Lang::En, "operator", false, &screen_writable_keys()).editable_count == 0);
+    CHECK(build_page(live, cfg, Lang::En, "admin", true, &screen_writable_keys()).editable_count == 0);
+    Settings off = cfg;
+    off.settings_write = false;
+    CHECK(build_page(live, off, Lang::En, "admin", false, &screen_writable_keys()).editable_count == 0);
+    Loaded server_off = live;
+    server_off.values["settings_write"] = SValue::of_bool(false);
+    CHECK(build_page(server_off, cfg, Lang::En, "admin", false, &screen_writable_keys()).editable_count == 0);
+    // the new sentences are in the eight languages and drawn in their own
+    for (ST t : {ST::RoNotAllowed, ST::GaveUp}) {
+        const Row& row = settings_text_row(t);
+        for (std::size_t l = 0; l < kLangCount; ++l) {
+            CHECK(!settings_text(t, static_cast<Lang>(l)).empty());
+            CHECK(settings_text(t, static_cast<Lang>(l)) == pick(row, static_cast<Lang>(l)));  // not replaced by the English one: every character is in the fonts
+            if (l != 0) CHECK(settings_text(t, static_cast<Lang>(l)) != settings_text(t, Lang::En));
+        }
+    }
+    for (std::size_t l = 0; l < kLangCount; ++l) CHECK(!settings_text(read_only_text(ReadOnlyWhy::NotAllowed), static_cast<Lang>(l)).empty());
+}
+
+// ---- a storm ---------------------------------------------------------------------------------------------------------------------------------------
+
+static void a_storm_sends_nothing_it_may_not() {
+    Lcg rng{20261202u};
+    Loaded loaded = live_all();
+    SettingsEditor editor;
+    EditServer server;
+    std::uint32_t now = 1000;
+    int started = 0, sent = 0, saved = 0, refused_before = 0;
+    const std::vector<std::string> keys = {"keep_jobs", "keep_tasks", "work_keep", "notifications_keep", "events_ping_s", "printer_poll_s", "tasks_enabled", "keep_jobs", "tasks_enabled",
+                                           "slice_enabled", "login_ip_limit", "listen", "no_such_key", "settings_write", ""};
+    for (int i = 0; i < 8000; ++i) {
+        now += 50 + rng.below(3000);
+        server.mode = rng.below(10) < 5 ? 0 : 1 + static_cast<int>(rng.below(8));
+        Settings cfg = open_cfg();
+        cfg.settings_write = rng.below(8) != 0;
+        cfg.settings_block_running = rng.below(2) == 0;
+        const std::string role = rng.below(6) == 0 ? "operator" : "admin";
+        loaded.live = rng.below(9) != 0;
+        loaded.values["settings_write"] = SValue::of_bool(rng.below(9) != 0);
+        const bool running = rng.below(5) == 0;
+        const std::string key = keys[rng.below(static_cast<std::uint32_t>(keys.size()))];
+        SValue v;
+        switch (rng.below(10)) {
+            case 0:
+            case 1: v = SValue::of_bool(rng.below(2) == 1); break;
+            case 2:
+            case 3:
+            case 4:
+            case 5: v = SValue::of_int(static_cast<long long>(rng.below(3000)) + 10); break;
+            case 6:
+            case 7: v = SValue::of_int(static_cast<long long>(rng.below(2000000)) - 500000); break;
+            case 8: v = SValue::of_text("x"); break;
+            default: v = SValue::of_list({"a", "b"}); break;
+        }
+        CHECK(!editor.busy());
+        const int puts_before = server.puts;
+        const EditStartResult st = start_edit(editor, loaded, cfg, role, running, key, v, now, rng.below(10) == 0);
+        if (st.result != EditStart::Started) {
+            ++refused_before;
+            CHECK(server.puts == puts_before && !editor.busy());
+            continue;
+        }
+        ++started;
+        const Setting* s = loaded.contract.find(key);
+        CHECK(s != nullptr);
+        if (s == nullptr) {
+            editor.cancel();
+            continue;
+        }
+        // everything that has to hold for a question to be asked at all
+        CHECK(screen_writable_keys().count(key) == 1 && loaded.live && role == "admin" && cfg.settings_write && !server_write_off(loaded));
+        CHECK(!(cfg.settings_block_running && running) && guard_value(*s, v) == WriteGuard::Ok);
+        CHECK(editor.step() == EditStep::Ask && server.puts == puts_before);
+        const std::uint32_t choice = rng.below(8);
+        if (choice == 0) {
+            now += cfg.confirm_timeout_ms + 1;
+            CHECK(editor.tick(now));
+        } else if (choice == 1) {
+            editor.cancel();
+        } else if (choice == 2) {
+            Request ignored;
+            now += cfg.confirm_timeout_ms + 1;
+            CHECK(!take_write(editor, now, ignored));  // a touch too late sends nothing
+        } else {
+            Request req;
+            CHECK(take_write(editor, now + 10, req));
+            CHECK(guard_request(req));
+            Response resp;
+            CallError err = CallError::None;
+            const bool reached = server.call(req, resp, err);
+            ++sent;
+            const SaveResult result = interpret_save(*s, reached, err, resp);
+            editor.on_result(result, now + 20);
+            if (result.kind == SaveKind::Saved) {
+                ++saved;
+                CHECK(server.mode == 0 && server.values[key] == v);
+            } else {
+                CHECK(server.mode != 0);
+                CHECK(!save_text(result, *s, Lang::En, cfg).empty());
+            }
+        }
+        CHECK(!editor.busy());
+        // the count of what reached the server is the count of what was confirmed
+        CHECK(server.puts == sent);
+    }
+    for (const Request& r : server.seen) {
+        CHECK(guard_request(r));
+        Json j;
+        CHECK(parse_json(r.body, j) && screen_writable_keys().count(j.str("key")) == 1);
+    }
+    CHECK(server.puts == sent && started > 200 && sent > 100 && saved > 40 && refused_before > 200);
+}
+
 int main() {
     a_key_of_server_cfg();
     the_copy();
@@ -1487,6 +2121,15 @@ int main() {
     the_light_view_settings_of_the_file();
     a_seeded_light_storm();
     bent_light_documents();
+    the_seven_keys_are_the_ones_of_the_contract();
+    the_check_of_a_value();
+    the_check_of_a_request();
+    who_may_start_a_change();
+    a_change_from_touch_to_answer();
+    the_end_of_a_write();
+    the_numeric_pad();
+    the_editor_and_the_page();
+    a_storm_sends_nothing_it_may_not();
     std::printf("settings: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

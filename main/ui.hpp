@@ -31,7 +31,7 @@ struct State {
     std::string note;  // the line under the buttons: why something was refused, what the server answered
 };
 
-enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, SetDrillFormat };
+enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, SetDrillFormat, SettingOpen, SettingAsk };
 
 /// What the operator did on the screen; the application runs it through the gate.
 struct Request {
@@ -46,6 +46,9 @@ struct Request {
     int tool = 0;         // ToggleTool: the number of the tool (the pen of a routing file) to switch off or on
     int format = 0;       // SetDrillFormat: the place of the format in hmi::kDrillFormats
     bool refuse = false;  // SetSpindleOver: true = refuse an order beyond the spindle, false = cut it to the top speed
+    char setting[48] = {0};  // SettingOpen and SettingAsk: the key of the setting of the server the operator touched
+    long long number = 0;    // SettingAsk: the whole number typed on the pad
+    bool flag = false;       // SettingAsk: the choice of a switch
 };
 
 /// Builds the screens for a layout (with the LVGL lock taken). `post` is called, in the LVGL task, for each request of the operator.
@@ -92,9 +95,17 @@ struct FlowState {
 /// Shows where the job is: what a stopped job did and the button to go on from there, and the program that comes next.
 void show_flow(const FlowState& flow, const hmi::Settings& settings);
 /// Shows the settings of the server drawn from its contract (see core/settings_page.hpp): where the values come from, why the copy of the screen is shown instead of the live contract,
-/// the lines about what the server says and hmi.cfg says do not fit, and every setting by group with its value in force (the ones that differ from the default in amber). Read only: the
-/// controls that change a setting wait for the hardware day (the core that asks, confirms and sends is tested on a computer).
+/// the lines about what the server says and hmi.cfg says do not fit, and every setting by group with its value in force (the ones that differ from the default in amber). The
+/// rows that the screen may change (the seven of core/settings_page.hpp, only for an administrator with the switches of hmi.cfg on) are marked and open the editor when touched; every other
+/// row stays read only. Written and tested on a computer; not seen on a module.
 void show_server_settings(const hmi::PageView& page, const hmi::Settings& settings);
+/// Opens the editor of one setting of the server (the page offers it only for the seven the screen may change): a numeric pad inside the range of the contract, or On and Off for a switch,
+/// with the value in force. Its OK button sends `What::SettingAsk`; nothing is sent to the server before the question that follows is confirmed.
+void open_setting_editor(const hmi::EditorSpec& spec, const hmi::Settings& settings);
+/// Closes the editor (the stop, the end of the question, another page).
+void close_setting_editor();
+/// Shows the question of a change of a setting in the dialog of the gate, with the seconds left; the text is drawn again only when it changes. `ask(nullptr, ...)` hides it.
+void ask_text(const std::string& question, const hmi::Settings& settings, std::uint32_t remaining_ms);
 /// Shows the files of the card.
 void show_card(const std::vector<hmi::Entry>& files, const hmi::Settings& settings);
 

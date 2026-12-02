@@ -26,6 +26,7 @@ enum class ST : unsigned {
     NewKeys, RackWarn, BodyWarn,
     SourceLight, NotAvailable, HashDiffers,
     RoServerOff, PendingRestart,
+    RoNotAllowed, GaveUp,
     Count
 };
 
@@ -134,6 +135,10 @@ inline const Row& settings_text_row(ST t) {
          "服务器的设置列表与此屏幕携带的副本不一致：文本和键可能已过期。", "サーバーの設定一覧はこの画面のコピーと一致しません：文言やキーが古い可能性があります。"},
         {"Changing settings from a client is off on this server (settings_write in server.cfg).", "En este servidor está apagado cambiar ajustes desde un cliente (settings_write en server.cfg).", "Su questo server la modifica delle impostazioni da un client è disattivata (settings_write in server.cfg).", "Auf diesem Server ist das Ändern von Einstellungen durch einen Client aus (settings_write in server.cfg).", "La modification des réglages depuis un client est désactivée sur ce serveur (settings_write dans server.cfg).", "Neste servidor está desligada a alteração de definições a partir de um cliente (settings_write em server.cfg).", "此服务器已关闭从客户端更改设置（server.cfg 中的 settings_write）。", "このサーバーではクライアントからの設定変更がオフです（server.cfg の settings_write）。"},
         {"saved, waits for a restart: {value}", "guardado, espera al reinicio: {value}", "salvato, attende il riavvio: {value}", "gespeichert, wartet auf Neustart: {value}", "enregistré, attend le redémarrage : {value}", "guardado, aguarda o reinício: {value}", "已保存，等待重启：{value}", "保存済み、再起動待ち：{value}"},
+        {"This screen does not change this setting.", "Esta pantalla no cambia este ajuste.", "Questo schermo non modifica questa impostazione.", "Dieser Bildschirm ändert diese Einstellung nicht.",
+         "Cet écran ne modifie pas ce réglage.", "Este ecrã não altera esta definição.", "此屏幕不修改该设置。", "この画面ではこの設定を変更しません。"},
+        {"Time ran out: nothing was sent.", "Se acabó el tiempo: no se envió nada.", "Tempo scaduto: non è stato inviato nulla.", "Zeit abgelaufen: es wurde nichts gesendet.",
+         "Temps écoulé : rien n'a été envoyé.", "Tempo esgotado: não foi enviado nada.", "时间已到：未发送任何内容。", "時間切れ：何も送信されませんでした。"},
     }};
     return rows[static_cast<std::size_t>(t)];
 }

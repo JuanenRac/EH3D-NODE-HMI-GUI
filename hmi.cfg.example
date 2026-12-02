@@ -73,7 +73,7 @@ settings_values = on
 settings_values_poll_s = 30
 # SAFETY: this screen may change a setting of the server. It also needs a login as an administrator (server_user) and the key in the list below; a spoken order never changes one. Off
 settings_write = off
-# SAFETY: the keys of the security page this screen may change, like slice_enabled, design_run (up to 32); empty = none. The other keys are set in server.cfg and never written from the screen
+# SAFETY: the keys this screen may change, from the seven it can ever send (keep_jobs, keep_tasks, work_keep, notifications_keep, events_ping_s, printer_poll_s, tasks_enabled), up to 32 names; empty = none. Any other key is never sent
 settings_write_keys =
 # SAFETY: no change of a setting of the server while a job runs or waits
 settings_block_running = on

@@ -159,7 +159,7 @@ EH3D-NODE-HMI-GUI 是数控机床、激光机或贴片机操作员自己的屏�
 | 声音 | 带扬声器功放的 ES8311 编解码器，用于播放；尚无录音功能，因此不启动麦克风 | `main/module_p4.c` |
 | microSD | 卡的根目录 `/sdcard`：列出并读取钻孔、铣切、Gerber、DXF 和 ZIP 文件，写入报告；只接受简单文件名 | `core/sdfiles.hpp`, `main/module_p4.c` |
 | EH3D-SERVER | 带访问令牌的 HTTP：每 `poll_s` 秒 `GET /api/v1/fleet`，`POST /api/v1/machines/:id/jobs`，`POST /api/v1/jobs/:id/start`，以及 `confirm` 和 `cancel`以应用 `hmi` 登录（`POST /api/v1/auth/login`，使用 `server_user` 和 `server_password`），在登录有效期的最后四分之一续期，收到 401 时忘记令牌；按代码以操作员的语言显示服务器的拒绝原因；读取 `GET /api/v1/work/machines` 并显示插件机床的 `detail`，被锁定或报警的显示为红色。 | `core/server_link.hpp`, `main/server_link.cpp` |
-| 服务器设置 | 每 `settings_poll_s` 秒 `GET /api/v1/settings/contract`（管理员登录；应答最大 1 MiB）；读不到实时契约时，屏幕以只读方式显示自带的副本；修改是 `PUT /api/v1/auth/policy`，默认关闭（见 [docs/SETTINGS_CONTRACT.md](docs/SETTINGS_CONTRACT.md)） | `core/settings_contract.hpp`, `core/settings_page.hpp` |
+| 服务器设置 | 每 `settings_poll_s` 秒 `GET /api/v1/settings/contract`（管理员登录；应答最大 1 MiB）；读不到实时契约时，屏幕以只读方式显示自带的副本；可修改七项设置中的一项（`PUT /api/v1/settings/values`，管理员登录，数字键盘或开/关，并有一次确认提问），默认关闭（见 [docs/SETTINGS_CONTRACT.md](docs/SETTINGS_CONTRACT.md)） | `core/settings_contract.hpp`, `core/settings_page.hpp` |
 | 非管理员的当前生效值 | 每 `settings_values_poll_s` 秒 `GET /api/v1/settings/values`，并在 `If-None-Match` 中带上上次应答的 `ETag`（任何登录均可，几 KB，最大 16 KiB；`304` 只需几个字节）；页面用自带副本的文本只读显示这些值，不保留任何机密或电脑路径，并在服务器的 `contract_hash` 与副本的哈希不一致时发出警告 | `core/settings_values.hpp` |
 
 ## ⚙️ 配置
@@ -193,7 +193,7 @@ EH3D-NODE-HMI-GUI 是数控机床、激光机或贴片机操作员自己的屏�
 | `settings_values` | on | on / off | 非管理员登录读取当前生效值的精简视图（`GET /api/v1/settings/values`），而不是只显示副本；off：只尝试完整契约 |
 | `settings_values_poll_s` | 30 | 5 - 3600 | 精简视图的请求间隔；`ETag` 相同时服务器返回无正文的 `304` |
 | `settings_write` | off | on / off | 安全：屏幕可以修改服务器的某项设置（还需要管理员登录，并且该键须在 `settings_write_keys` 中） |
-| `settings_write_keys` | none | 最多 32 个键名 | 安全：屏幕可以修改的键（安全页的键，或由服务器写入 `server.cfg` 的键），例如 `slice_enabled, design_run`；none = 无 |
+| `settings_write_keys` | none | 最多 32 个键名 | 安全：屏幕可以修改的键，只能是它能发送的七个键之一（`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s`, `tasks_enabled`）；其他任何键都不会被发送；none = 无 |
 | `settings_block_running` | on | on / off | 安全：作业运行或等待期间不修改服务器设置 |
 | `table_width_mm` | 0 | 0 - 5000 | 机床工作台的宽度，用于放不下的电路板的提示；0 = 服务器给出的值（行程减去偏移） |
 | `table_depth_mm` | 0 | 0 - 5000 | 工作台的深度；0 = 服务器给出的值 |

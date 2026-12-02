@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.7] - The screen sends the settings it may change, with one confirmation - firmware not tested on hardware
+
 - **The README in the eight languages says the screen sends seven settings:** the lines on how a setting is changed and on the keys the screen may change now match the code (`PUT /api/v1/settings/values`, seven keys, no other key is ever sent); the translations have no native review.
 - **The screen sends seven settings to the server (written and tested on a computer; not seen on a module):** on the settings page a row the screen may change has a pencil; a touch opens a numeric pad inside the range of the contract (or On and Off for a switch), OK asks one question ("Change Finished jobs kept to 50?") with the seconds left, and only the touch that confirms sends `PUT /api/v1/settings/values`. The seven are `keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`; no other key is ever sent, whatever `settings_write_keys` lists, and the keys of the security page stay read only here. It still needs `settings_write = on`, an administrator login, the key in `settings_write_keys`, no job running and the writing on in the server. The stop and any other order to the machine close the question.
 - **The copy of the settings contract is the one of the server that lets a client only lower 27 limits:** 34 keys of `server.cfg` go through `PUT /api/v1/settings/values` now (the seven above take any value; 27 limits, such as `max_body_mb` or `max_tasks`, are `tighten_only` in the server). The screen shows those 27 and does not send them: only the seven are ever sent.

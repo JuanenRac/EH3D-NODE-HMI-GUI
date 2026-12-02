@@ -44,8 +44,8 @@ text or list is cut (`truncated`). It has no text, so the page keeps the labels 
 
 ## What the screen may change
 
-Of the 111 settings, 84 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 20 are the keys of the
-security page, written through `PUT /api/v1/auth/policy`: the screen never writes them (the security of the server is changed from Studio, in the office), and 7 are harmless keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values` (`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`; in force after a restart: the row
+Of the 111 settings, 57 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 20 are the keys of the
+security page, written through `PUT /api/v1/auth/policy`: the screen never writes them (the security of the server is changed from Studio, in the office), and 34 are keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values`: 27 limits that the server lets a client only lower (`write.mode = tighten_only`; the screen shows them and does not send them yet) and 7 harmless keys that take any value (`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`; in force after a restart: the row
 says what is saved and waiting, `pending_restart`; nothing is offered while the server has `settings_write` off). The screen changes one of those 7 only when **all** of this holds (the list of the seven is at the end of `core/settings_page.hpp`; a key that is not in it is never sent, whatever `settings_write_keys` says):
 
 1. The contract is the live one (the copy never writes).
@@ -98,7 +98,7 @@ A line that cannot be used is reported and changes nothing, so a typing mistake 
 
 * `tools/gen_settings_contract.py` writes `core/settings_contract_gen.hpp` from `docs/settings-contract.json` of the server (the eight texts in the order of the tables of the screen) and
   refuses a document the screen would not understand. With the server next to this repository `--check` fails when the file is not the one the server gives; without it the check is skipped.
-* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 111 settings in 17 groups, 20 through the policy, 7 through the settings route and 84 in the file only, every one with a label, a help and a
+* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 111 settings in 17 groups, 20 through the policy, 34 through the settings route (7 of them sent by the screen) and 57 in the file only, every one with a label, a help and a
   warning in the eight languages and a control the screen knows; the copy written as the server writes it and read again by the code that reads the live answer is the same;
   the rules of who may change what, the steps of a change, the answers by code, the texts and a seeded storm of failures against a simulated server.
 * The second half of `tests/test_settings.cpp` guards the change itself: the seven keys are exactly the ones the contract writes through the settings route, every other key (the 20 of the security page, a secret, a key

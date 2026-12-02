@@ -201,7 +201,7 @@ static void the_copy() {
         if (s.type == SType::Boolean && s.has_default) CHECK(s.def.kind == SValue::Kind::Bool);
         if (s.type == SType::Integer && s.has_default) CHECK(s.def.kind == SValue::Kind::Int);
     }
-    CHECK(policy == 20 && api == 7 && file == 84);
+    CHECK(policy == 20 && api == 34 && file == 57);  // 34 through the settings route: 7 that take any value and 27 limits that the server lets a client only lower
     // the keys the screen reasons about are there with the type it expects
     const Setting* body = c.find("max_body_mb");
     CHECK(body != nullptr && body->type == SType::Integer && body->min == 1 && body->max == 256 && body->unit == "megabytes");
@@ -556,7 +556,7 @@ static void the_write_policy() {
         if (why_read_only(s2, true, "admin", none, false) == ReadOnlyWhy::None) ++by_default;
         if (why_read_only(s2, true, "admin", everything, false) == ReadOnlyWhy::None) ++all_open;
     }
-    CHECK(by_default == 0 && all_open == 27);
+    CHECK(by_default == 0 && all_open == 54);  // the 20 keys of the security page and the 34 of the settings route
 }
 
 static void a_key_of_server_cfg() {
@@ -1534,14 +1534,23 @@ static EditStartResult tryit(const Loaded& l, const Settings& c, const std::stri
 static void the_seven_keys_are_the_ones_of_the_contract() {
     const Contract c = embedded_contract();
     CHECK(screen_writable_keys().size() == 7 && seven().size() == 7);
-    int api_keys = 0;
+    int api_keys = 0, listed = 0;
     for (const Setting& s : c.settings) {
         if (s.via == "api") {
             ++api_keys;
-            CHECK(screen_writable_keys().count(s.key) == 1);  // a key the server writes through the route of server.cfg that the screen does not know would be a drift
+            if (screen_writable_keys().count(s.key) == 1) ++listed;
         }
     }
-    CHECK(api_keys == 7);
+    // the server writes 34 keys through the route of server.cfg: the seven that take any value, and 27 limits that a client may only lower (tighten_only); the screen sends the seven and none of the 27
+    CHECK(api_keys == 34 && listed == 7);
+    {
+        Settings listing = open_cfg();
+        listing.settings_write_keys += ", max_body_mb, max_tasks, slice_max_mb";
+        for (const char* limit : {"max_body_mb", "max_tasks", "slice_max_mb"}) {
+            const EditStartResult lower = tryit(live_all(), listing, "admin", false, limit, SValue::of_int(1));
+            CHECK(lower.result == EditStart::ReadOnly && lower.why == ReadOnlyWhy::NotAllowed);
+        }
+    }
     for (const std::string& key : seven()) {
         const Setting* s = c.find(key);
         CHECK(s != nullptr && s->via == "api" && s->method == "PUT" && s->path == "/api/v1/settings/values" && has_trusted_route(*s) && !s->secret && s->role == "admin");

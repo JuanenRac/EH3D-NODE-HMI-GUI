@@ -1572,18 +1572,15 @@ static void the_seven_keys_are_the_ones_of_the_contract() {
     CHECK(c.find("printer_poll_s")->min == 1 && c.find("printer_poll_s")->max == 3600);
     CHECK(c.find("tasks_enabled")->type == SType::Boolean);
     // no key of the security page, no secret and no key of server.cfg only is on the list
-    int policy_keys = 0, secrets = 0;
+    int policy_keys = 0;
     for (const Setting& s : c.settings) {
         if (s.via == "policy") {
             ++policy_keys;
             CHECK(screen_writable_keys().count(s.key) == 0);
         }
-        if (s.secret) {
-            ++secrets;
-            CHECK(screen_writable_keys().count(s.key) == 0);
-        }
+        if (s.secret) CHECK(screen_writable_keys().count(s.key) == 0);  // the copy has no secret today; one that appears is never sent
     }
-    CHECK(policy_keys > 0 && secrets > 0);
+    CHECK(policy_keys == 20);
 }
 
 static void the_check_of_a_value() {

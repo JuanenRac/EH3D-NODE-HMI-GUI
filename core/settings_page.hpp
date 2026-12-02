@@ -3,7 +3,7 @@
 // The page of the settings of the server for a touch screen next to a machine: what it shows, which settings it may change and how a change is made.
 //
 // The screen READS every setting of the contract (a value in force when the server gives the live contract, the name and the texts always). It CHANGES a setting only when all of these hold:
-// the contract is the live one, the key is written through `PUT /auth/policy` (the 19 keys of the security page; the other 70 are set in server.cfg), the login of the screen is an
+// the contract is the live one, the key is written through `PUT /auth/policy` (the keys of the security page) or `PUT /api/v1/settings/values` (seven keys of server.cfg; the screen sends only these seven, see the end of this file), the login of the screen is an
 // administrator, `settings_write` is on in hmi.cfg (off by default), the key is in `settings_write_keys` of hmi.cfg (empty by default) and no job runs. A change is asked for with the words
 // of the setting, a risky one asks twice, a value the server calls looser than recommended is asked about a third time, and a spoken order never starts one. The screen never shows, asks
 // for or writes a secret. A contract it does not understand, a key it does not know or a route it does not trust is shown read only. The time is a number (milliseconds of a clock that
@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "hmi_config.hpp"
+#include "keyboard.hpp"
 #include "rack.hpp"
 #include "server_errors.hpp"
 #include "settings_contract.hpp"
@@ -27,7 +28,7 @@ namespace hmi {
 // ---- which settings the screen may change -----------------------------------------------------------------------------------------------------
 
 /// Why a setting is shown but cannot be changed on this screen (`None`: it can).
-enum class ReadOnlyWhy { None, File, Secret, Copy, Route, Generic, Role, Disabled, NotListed, Running, ServerOff };
+enum class ReadOnlyWhy { None, File, Secret, Copy, Route, Generic, Role, Disabled, NotListed, Running, ServerOff, NotAllowed };
 
 /// The three switches of hmi.cfg that open the writing of the settings of the server, as the screen holds them.
 struct WritePolicy {
@@ -76,6 +77,7 @@ inline ST read_only_text(ReadOnlyWhy w) {
         case ReadOnlyWhy::NotListed: return ST::RoNotListed;
         case ReadOnlyWhy::Running: return ST::RoRunning;
         case ReadOnlyWhy::ServerOff: return ST::RoServerOff;
+        case ReadOnlyWhy::NotAllowed: return ST::RoNotAllowed;
         default: return ST::RoUnknown;
     }
 }
@@ -182,7 +184,14 @@ inline std::string why_copy_text(const std::string& why, Lang l) {
     return known.empty() ? why : known;
 }
 
-inline PageView build_page(const Loaded& loaded, const Settings& cfg, Lang l, const std::string& role, bool job_running) {
+/// Whether the server says it takes no change of server.cfg from a client (`settings_write` is off in the values it gave).
+inline bool server_write_off(const Loaded& loaded) {
+    const auto switched = loaded.values.find("settings_write");
+    return switched != loaded.values.end() && switched->second.kind == SValue::Kind::Bool && !switched->second.b;
+}
+
+/// `ceiling`: when given, the only keys the screen may ever change, whatever hmi.cfg lists (a key that is not in it is shown read only); null: no ceiling (the host tests of the rules).
+inline PageView build_page(const Loaded& loaded, const Settings& cfg, Lang l, const std::string& role, bool job_running, const std::set<std::string>* ceiling = nullptr) {
     PageView v;
     v.live = loaded.live;
     v.source = settings_text(loaded.live ? ST::SourceLive : loaded.light ? ST::SourceLight : ST::SourceCopy, l);
@@ -207,9 +216,9 @@ inline PageView build_page(const Loaded& loaded, const Settings& cfg, Lang l, co
             r.label = contract_text(s.label, l, s.key);
             r.value = display_value(s, loaded, l);
             r.control = control_kind(s);
-            const auto switched = loaded.values.find("settings_write");
-            const bool server_off = switched != loaded.values.end() && switched->second.kind == SValue::Kind::Bool && !switched->second.b;
+            const bool server_off = server_write_off(loaded);
             r.why = why_read_only(s, loaded.live, role, policy, job_running, server_off);
+            if (r.why == ReadOnlyWhy::None && ceiling != nullptr && ceiling->count(s.key) == 0) r.why = ReadOnlyWhy::NotAllowed;
             r.editable = r.why == ReadOnlyWhy::None;
             r.restart = s.apply == Apply::Restart;
             r.high_risk = is_high_risk(s);
@@ -248,7 +257,9 @@ inline std::string save_text(const SaveResult& r, const Setting& s, Lang l, cons
         case SaveKind::Saved: return fill(settings_text(r.restart_required ? ST::SavedRestart : ST::Saved, l), {{"label", label}});
         case SaveKind::NeedsWeakConfirm: return settings_text(ST::AskWeak, l);
         case SaveKind::Refused: {
-            const std::string known = server_error_text(r.code, l);
+            // an answer of 401 or 403 that carries no code of the server (a proxy, an older server) still says what it means
+            const std::string code = r.code == "http_403" ? "forbidden" : r.code == "http_401" ? "unauthorized" : r.code;
+            const std::string known = server_error_text(code, l);
             return fill(settings_text(ST::Refused, l), {{"why", known.empty() ? (r.detail.empty() ? r.code : r.code + ": " + r.detail) : known}});
         }
         default: return fill(settings_text(ST::NotSent, l), {{"why", call_error_text(r.error, cfg, l)}});
@@ -389,5 +400,153 @@ private:
     bool started_ = false;
     std::uint32_t next_ms_ = 0;
 };
+
+// ---- changing a setting from the touch screen -----------------------------------------------------------------------------------------------
+// What the touch screen does to change a setting of the server: which settings it may ever send, the checks that run before anything is asked and again before anything is sent, the
+// numeric pad that types the new value and the lines the editor shows. The screen sends ONLY the seven settings that the server writes in server.cfg through
+// `PUT /api/v1/settings/values` (`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`), never a key of the security page, never a
+// secret and never a key of a contract it does not know, whatever hmi.cfg lists. A value outside the range of the contract is refused here, before the server is asked. The question, the time
+// to answer it and the request that goes out are the ones of `SettingsEditor` (settings_page.hpp). The time is a number (milliseconds of a clock that only goes forward and may wrap), so every
+// run of the tests is the same. The sockets and the drawing are the firmware's (main/); everything here is tested on a computer.
+
+/// The only keys the screen may change, as the server lists them with `write.via = "api"` in docs/settings-contract.json of EH3D-SERVER. A key that is not here is never sent.
+inline const std::set<std::string>& screen_writable_keys() {
+    static const std::set<std::string> keys = {"keep_jobs", "keep_tasks", "work_keep", "notifications_keep", "events_ping_s", "printer_poll_s", "tasks_enabled"};
+    return keys;
+}
+
+/// Why a value cannot be asked about or sent (`Ok`: it can).
+enum class WriteGuard { Ok, KeyNotAllowed, NotTrustedRoute, WrongType, OutOfRange };
+
+/// The checks on a setting and the value chosen for it, before anything is asked: the key is one of the seven, the contract writes it through `PUT /api/v1/settings/values`, the value has the
+/// type of the setting and, for a number, lies inside the range of the contract (a number with no range in the contract is never sent).
+inline WriteGuard guard_value(const Setting& s, const SValue& v) {
+    if (screen_writable_keys().count(s.key) == 0) return WriteGuard::KeyNotAllowed;
+    if (s.secret || s.via != "api" || !has_trusted_route(s)) return WriteGuard::NotTrustedRoute;
+    if (s.type == SType::Boolean) return v.kind == SValue::Kind::Bool ? WriteGuard::Ok : WriteGuard::WrongType;
+    if (s.type == SType::Integer) {
+        if (v.kind != SValue::Kind::Int) return WriteGuard::WrongType;
+        if (!s.has_min || !s.has_max) return WriteGuard::OutOfRange;
+        return v.n < s.min || v.n > s.max ? WriteGuard::OutOfRange : WriteGuard::Ok;
+    }
+    return WriteGuard::WrongType;
+}
+
+/// The last check, on the request itself, before it goes to the server: a PUT to the route of server.cfg whose body is exactly `{"key": <one of the seven>, "value": <a number or a boolean>}`.
+/// Anything else (another route, another method, another key, a text, a list, more fields such as `confirm_weak`) is not sent.
+inline bool guard_request(const Request& r) {
+    if (r.method != "PUT" || r.path != kSettingsPath || r.body.empty() || r.body.size() > 256) return false;
+    Json j;
+    if (!parse_json(r.body, j) || j.type != Json::Type::Object || j.o.size() != 2) return false;
+    const Json* key = j.get("key");
+    const Json* value = j.get("value");
+    if (key == nullptr || key->type != Json::Type::String || value == nullptr) return false;
+    if (screen_writable_keys().count(key->s) == 0) return false;
+    return value->type == Json::Type::Bool || value->type == Json::Type::Number;
+}
+
+/// Why the screen does not change a setting now, in the order the page says it (`None`: it may): the rules of the page (the contract is the live one, the login is an administrator, the
+/// switches of hmi.cfg, no job running, the server takes changes from a client) and then the ceiling of the seven keys.
+inline ReadOnlyWhy edit_blocked_by(const Setting& s, const Loaded& loaded, const Settings& cfg, const std::string& role, bool job_running) {
+    const ReadOnlyWhy why = why_read_only(s, loaded.live, role, write_policy(cfg), job_running, server_write_off(loaded));
+    if (why == ReadOnlyWhy::None && screen_writable_keys().count(s.key) == 0) return ReadOnlyWhy::NotAllowed;
+    return why;
+}
+
+/// What came of the touch on a row that asks to change it.
+enum class EditStart { Started, UnknownKey, ReadOnly, BadValue, Busy, ByVoice };
+
+struct EditStartResult {
+    EditStart result = EditStart::UnknownKey;
+    ReadOnlyWhy why = ReadOnlyWhy::None;    // ReadOnly: the reason, as the page says it
+    WriteGuard guard = WriteGuard::Ok;      // BadValue: what is wrong with the value
+};
+
+/// Starts the change of `key` to `value`: the setting is looked for in the contract, the same rules as the page (the contract is the live one, the login is an administrator, the switches of
+/// hmi.cfg, no job running, the server takes changes) and the ceiling of the seven keys must all allow it, and then the value is checked against the contract. Only then the editor asks the question.
+inline EditStartResult start_edit(SettingsEditor& editor, const Loaded& loaded, const Settings& cfg, const std::string& role, bool job_running, const std::string& key, const SValue& value,
+                                  std::uint32_t now_ms, bool by_voice = false) {
+    EditStartResult out;
+    const Setting* s = loaded.contract.find(key);
+    if (s == nullptr) return out;
+    out.why = edit_blocked_by(*s, loaded, cfg, role, job_running);
+    if (out.why != ReadOnlyWhy::None) {
+        out.result = EditStart::ReadOnly;
+        return out;
+    }
+    out.guard = guard_value(*s, value);
+    if (out.guard != WriteGuard::Ok) {
+        out.result = EditStart::BadValue;
+        return out;
+    }
+    switch (editor.begin(*s, value, out.why, by_voice, now_ms, cfg.confirm_timeout_ms)) {
+        case BeginResult::Started: out.result = EditStart::Started; break;
+        case BeginResult::Busy: out.result = EditStart::Busy; break;
+        case BeginResult::ByVoice: out.result = EditStart::ByVoice; break;
+        default: out.result = EditStart::ReadOnly; break;
+    }
+    return out;
+}
+
+/// The operator touched Confirm: true with the request to send, only when the editor gave one and it passes the last check; a request that does not pass is dropped and the change ends.
+inline bool take_write(SettingsEditor& editor, std::uint32_t now_ms, Request& out) {
+    Request r;
+    if (!editor.confirm(now_ms, r)) return false;
+    if (!guard_request(r)) {
+        editor.cancel();
+        return false;
+    }
+    out = r;
+    return true;
+}
+
+/// What a write came to: the answer read as `interpret_save` does, with the screen's own rules on top. The request is checked once more (a request that is not one of the seven is not
+/// sent: `reached` is then false and nothing went out); a question about a weak value from the server is a refusal, because the screen never sends `confirm_weak`.
+inline SaveResult finish_write(const Setting& s, const Request& sent, bool reached, CallError error, const Response& r) {
+    if (!guard_request(sent)) {
+        SaveResult out;
+        out.kind = SaveKind::Refused;
+        out.code = "setting_not_writable";
+        return out;
+    }
+    SaveResult out = interpret_save(s, reached, error, r);
+    if (out.kind == SaveKind::NeedsWeakConfirm) out.kind = SaveKind::Refused;
+    return out;
+}
+
+/// The numeric pad for a number setting: whole numbers inside the range of the contract.
+inline FieldSpec number_field(const Setting& s) {
+    return FieldSpec{"", FieldKind::Number, static_cast<double>(s.min), static_cast<double>(s.max), 0};
+}
+
+/// The value the pad holds, when it is a whole number inside the range of the setting.
+inline bool pad_value(const NumberPad& pad, SValue& out) {
+    double v = 0;
+    if (!pad.valid(&v)) return false;
+    out = SValue::of_int(static_cast<long long>(v));
+    return true;
+}
+
+/// What the editor of the screen shows for a setting that can be changed: its words, the value in force and, for a number, the range.
+struct EditorSpec {
+    std::string key, label, current, hint;
+    bool is_switch = false;
+    bool current_on = false;   // a switch: the value in force
+    long long min = 0, max = 0;
+};
+
+inline EditorSpec editor_spec(const Setting& s, const Loaded& loaded, Lang l) {
+    EditorSpec e;
+    e.key = s.key;
+    e.label = contract_text(s.label, l, s.key);
+    e.current = display_value(s, loaded, l);
+    e.is_switch = s.type == SType::Boolean;
+    const auto it = loaded.values.find(s.key);
+    if (it != loaded.values.end() && it->second.kind == SValue::Kind::Bool) e.current_on = it->second.b;
+    e.min = s.min;
+    e.max = s.max;
+    if (!e.is_switch) e.hint = fill(settings_text(ST::BadNumber, l), {{"min", std::to_string(s.min)}, {"max", std::to_string(s.max)}});
+    return e;
+}
 
 }  // namespace hmi

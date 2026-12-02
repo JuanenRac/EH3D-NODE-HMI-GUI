@@ -32,7 +32,7 @@ on:
         required: false
         default: ""
       ref:
-        description: "Branch or tag of this repository, the same one the run is started from (--ref); it must be part of main"
+        description: "Branch or tag of this repository, the same one the run is started from (--ref); it must be part of main unless this is a dry run"
         type: string
         required: true
         default: main
@@ -77,14 +77,20 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
-      - name: Make sure the commit belongs to the main branch
+      - name: Make sure the commit belongs to the main branch (a real build) or is the one this run started from (a dry run)
         shell: bash
         env:
           REF: ${{ inputs.ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          # only code that is already in main is built: a branch or a fork commit that is not in main is refused
-          git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "::error::the commit $(git rev-parse --short HEAD) is not part of the main branch; merge it first"; exit 1; }
+          # a real build (the one that may prepare a draft release) is made only from code that is already in main: a branch or a fork commit that is not in main is refused.
+          # A dry run builds and checks only, and makes no release, so it may be started from a branch to try a change before it is merged (the owner only, see the plan job).
+          if [ "$DRY_RUN" != "true" ]; then
+            git merge-base --is-ancestor HEAD refs/remotes/origin/main || { echo "::error::the commit $(git rev-parse --short HEAD) is not part of the main branch; merge it first (or start a dry run)"; exit 1; }
+          else
+            echo "dry run: the commit $(git rev-parse --short HEAD) is built and checked, nothing is released"
+          fi
           # the commit built is the one this run was started from (github.sha); the ref input can only confirm it, never choose another commit
           want="$(git rev-parse --verify --quiet "refs/remotes/origin/${REF}^{commit}" || git rev-parse --verify --quiet "refs/tags/${REF}^{commit}" || git rev-parse --verify --quiet "${REF}^{commit}" || true)"
           [ -n "$want" ] && [ "$want" = "$(git rev-parse HEAD)" ] || { echo "::error::the ref $REF is not the commit this run was started from ($(git rev-parse --short HEAD)); start the run from that ref"; exit 1; }
@@ -366,7 +372,8 @@ jobs:
 
   notify:
     name: Tell the owner (issue build-failed)
-    if: ${{ always() && github.actor == github.repository_owner }}
+    # a dry run of a branch (to try a change before it is merged) does not open or close the issue: only a build of main and a real build do
+    if: ${{ always() && github.actor == github.repository_owner && (inputs.ref == 'main' || !inputs.dry_run) }}
     needs: [plan, build, collect, verify, draft]
     runs-on: ubuntu-latest
     timeout-minutes: 5

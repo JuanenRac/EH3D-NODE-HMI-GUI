@@ -52,7 +52,7 @@ static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the 
 
 // what the link task is asked to do
 struct ServerJob {
-    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
+    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
 };
 
 static hmi::FleetView g_fleet;
@@ -77,6 +77,16 @@ static hmi::ContractPoller g_poller;
 static hmi::Loaded g_contract;
 static std::string g_contract_role;
 static bool g_contract_new = false;
+static hmi::Loaded shown_contract;  // what the page shows now and the role it was read with (the application task only)
+static std::string shown_role;
+// the change of a setting of the server: the editor (the application task only), the request the link sends, and what came of it (guarded by g_lock)
+static hmi::SettingsEditor g_editor;
+static hmi::Request g_write_request;
+static hmi::Setting g_write_setting;
+static hmi::SaveResult g_write_result;
+static bool g_write_ready = false;
+static std::atomic<bool> g_reread{false};       // the contract is read again soon: a change was saved
+static std::atomic<bool> g_cancel_edit{false};  // a stop was touched: a change that waits for its question is given up
 static hmi::TableSize g_table;  // the table of the machine, as the server says it (asked with the spindle)
 
 // the quality check: what the server last said, the ring of LEDs, and what the operator chose for the next request
@@ -193,6 +203,7 @@ static std::string said(hmi::CallError e) { return hmi::call_error_text(e, g_set
 static void post(const ui::Request& r) {
     if (r.what == ui::What::Action && r.action.kind == hmi::Kind::Stop) {
         g_stop_latch.ask();
+        g_cancel_edit.store(true);
         if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
         return;
     }
@@ -338,6 +349,26 @@ static void run_action(const hmi::Action& go) {
     if (xQueueSend(g_to_server, &job, 0) != pdTRUE) note(hmi::ScreenNote::Busy);
 }
 
+// The change of a setting of the server that the operator confirmed: the request is checked once more (only one of the seven settings of the screen, only through the route of server.cfg), sent
+// once (no tries again: the operator decides whether to ask again) and the answer is kept for the application task, which tells the editor and the operator.
+static void setting_write_job() {
+    hmi::Request req;
+    hmi::Setting setting;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    req = g_write_request;
+    setting = g_write_setting;
+    xSemaphoreGive(g_lock);
+    hmi::Response r;
+    hmi::CallError error = hmi::CallError::None;
+    bool reached = false;
+    if (hmi::guard_request(req)) reached = srvlink::call(g_settings, req, r, error, 0, 0);
+    const hmi::SaveResult result = hmi::finish_write(setting, req, reached, error, r);
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_write_result = result;
+    g_write_ready = true;
+    xSemaphoreGive(g_lock);
+}
+
 // The task of the link: asks for the fleet every `poll_s` seconds and does what the operator asked, one request at a time.
 static void link_task(void*) {
     TickType_t next_poll = 0;
@@ -348,7 +379,9 @@ static void link_task(void*) {
         const bool asked = xQueueReceive(g_to_server, &job, pdMS_TO_TICKS(200)) == pdTRUE;
         hmi::CallError error = hmi::CallError::None;
         hmi::Response r;
-        if (asked && job.what >= ServerJob::Do::Light) {
+        if (asked && job.what == ServerJob::Do::SettingWrite) {
+            setting_write_job();
+        } else if (asked && job.what >= ServerJob::Do::Light) {
             quality_job(job);
         } else if (asked) {
             hmi::Request req;
@@ -360,7 +393,8 @@ static void link_task(void*) {
                 case ServerJob::Do::ResumeFrom: req = g_flow.resume_request(); break;
                 case ServerJob::Do::Pause: req = g_flow.pause_request(); break;
                 case ServerJob::Do::Release: req = g_flow.release_request(g_pressed_question); break;
-                // the quality check has its own function (quality_job): it never gets here
+                // the quality check has its own function (quality_job) and the change of a setting has setting_write_job: they never get here
+                case ServerJob::Do::SettingWrite:
                 case ServerJob::Do::Light:
                 case ServerJob::Do::Inspect:
                 case ServerJob::Do::Preset:
@@ -499,9 +533,10 @@ static void link_task(void*) {
                     }
                 }
                 // the settings of the server: its contract is read now and then (one answer of some 250 KB, so rarely); a server that refuses it (the login is not an administrator) leaves the copy
-                // of the screen, read only. Nothing is ever written from here.
+                // of the screen, read only. A change the operator confirmed is written by setting_write_job, and the contract is read again soon after a saved one.
                 // A login that is not an administrator reads the light view instead (GET /api/v1/settings/values, a few KB, any login) with the ETag of the last answer: a 304 changes nothing on
                 // the page. Its values are in force, its texts are the copy of the screen; the hash of the contract of the server is compared with the copy's.
+                if (g_reread.exchange(false)) g_poller.again();
                 if (g_poller.due(g_settings.settings_contract, board::now_ms())) {
                     static hmi::LightCache light_cache;
                     static std::string light_role;
@@ -683,10 +718,30 @@ extern "C" void app_main() {
                     gate.acknowledge_release();
                     break;
                 case ui::What::Cancel:
+                    g_editor.cancel();  // the question of a change of a setting, when that is the one on the screen
                     gate.cancel();
                     ui::ask(nullptr, g_settings);
                     break;
                 case ui::What::Confirm: {
+                    if (g_editor.busy()) {
+                        // the answer to the question of a change of a setting of the server: the request goes to the task of the link only when the editor gives it and it passes its last check
+                        hmi::Request to_send;
+                        if (hmi::take_write(g_editor, board::now_ms(), to_send)) {
+                            xSemaphoreTake(g_lock, portMAX_DELAY);
+                            g_write_request = to_send;
+                            g_write_setting = g_editor.setting();
+                            xSemaphoreGive(g_lock);
+                            ServerJob job;
+                            job.what = ServerJob::Do::SettingWrite;
+                            if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
+                                g_editor.cancel();
+                                note(hmi::ScreenNote::Busy);
+                            }
+                        } else if (!g_editor.busy()) {
+                            set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));  // the time of the question was over: nothing was sent
+                        }
+                        break;
+                    }
                     hmi::Action go;
                     if (gate.confirm(hmi::Origin::Touch, board::now_ms(), go)) {
                         ESP_LOGI(TAG, "confirmed: %s", go.what.c_str());
@@ -696,6 +751,8 @@ extern "C" void app_main() {
                     break;
                 }
                 case ui::What::Action:
+                    if (g_editor.busy()) g_editor.cancel();  // an order to the machine comes first: a change of a setting that waits for its question is given up
+                    ui::close_setting_editor();
                     if (r.action.kind == hmi::Kind::Stop) request_stop();  // a stop always goes, by the task of its own
                     {
                         // a start with no job ready is answered here, before the gate asks anything
@@ -736,6 +793,35 @@ extern "C" void app_main() {
                         }
                     }
                     break;
+                case ui::What::SettingOpen: {
+                    // a touch on a row of the page: the editor opens only for a setting the screen may change now (the same rules as the page, and the ceiling of the seven)
+                    const hmi::Setting* st = shown_contract.contract.find(r.setting);
+                    if (gate.pending() || g_editor.busy()) {
+                        note(hmi::ScreenNote::Busy);
+                    } else if (st == nullptr) {
+                        set_note(hmi::settings_text(hmi::ST::RoUnknown, g_settings.language));
+                    } else {
+                        const hmi::ReadOnlyWhy why = hmi::edit_blocked_by(*st, shown_contract, g_settings, shown_role, state.armed);
+                        if (why != hmi::ReadOnlyWhy::None) set_note(hmi::settings_text(hmi::read_only_text(why), g_settings.language));
+                        else ui::open_setting_editor(hmi::editor_spec(*st, shown_contract, g_settings.language), g_settings);
+                    }
+                    break;
+                }
+                case ui::What::SettingAsk: {
+                    // the value the operator chose: checked against the contract and asked about; nothing is sent until the touch that answers the question
+                    const hmi::Setting* st = shown_contract.contract.find(r.setting);
+                    if (st == nullptr) {
+                        set_note(hmi::settings_text(hmi::ST::RoUnknown, g_settings.language));
+                        break;
+                    }
+                    const hmi::SValue chosen = st->type == hmi::SType::Boolean ? hmi::SValue::of_bool(r.flag) : hmi::SValue::of_int(r.number);
+                    const hmi::EditStartResult began = hmi::start_edit(g_editor, shown_contract, g_settings, shown_role, state.armed, r.setting, chosen, board::now_ms());
+                    if (began.result == hmi::EditStart::ReadOnly) set_note(hmi::settings_text(hmi::read_only_text(began.why), g_settings.language));
+                    else if (began.result == hmi::EditStart::BadValue) set_note(hmi::problem_text(began.guard == hmi::WriteGuard::WrongType ? hmi::InputProblem::Whole : hmi::InputProblem::Number, *st, g_settings.language));
+                    else if (began.result == hmi::EditStart::Busy) note(hmi::ScreenNote::Busy);
+                    else if (began.result != hmi::EditStart::Started) set_note(hmi::settings_text(hmi::ST::RoUnknown, g_settings.language));
+                    break;
+                }
                 case ui::What::SetSpindleOver:
                     g_settings.spindle_over = r.refuse ? hmi::SpindleOver::Refuse : hmi::SpindleOver::Clip;  // kept until the next start: hmi.cfg (spindle_over = ...) holds the lasting choice
                     break;
@@ -842,14 +928,34 @@ extern "C" void app_main() {
             board::lvgl_unlock();
         }
 
+        // a change of a setting of the server: given up by a stop, the answer of the write, and the time of the question
+        if (g_cancel_edit.exchange(false) && g_editor.busy()) g_editor.cancel();
+        {
+            hmi::SaveResult write_result;
+            hmi::Setting write_setting;
+            bool write_ready = false;
+            xSemaphoreTake(g_lock, portMAX_DELAY);
+            if (g_write_ready) {
+                write_ready = true;
+                write_result = g_write_result;
+                write_setting = g_write_setting;
+                g_write_ready = false;
+            }
+            xSemaphoreGive(g_lock);
+            if (write_ready) {
+                g_editor.on_result(write_result, board::now_ms());
+                set_note(hmi::save_text(write_result, write_setting, g_settings.language, g_settings));  // saved, refused (not an administrator, writing off, a bad value) or not sent (no answer)
+                if (write_result.kind == hmi::SaveKind::Saved) g_reread.store(true);
+            }
+            if (g_editor.tick(board::now_ms())) set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));
+        }
+
         // what the link task found out: the fleet, the note and the stage of the job
         xSemaphoreTake(g_lock, portMAX_DELAY);
         const bool fleet_new = g_fleet_new;
         const bool spindle_new = g_spindle_new;
         g_spindle_new = false;
         // the settings of the server, drawn again when the link read the contract or the operator changed the language
-        static hmi::Loaded shown_contract;
-        static std::string shown_role;
         static int shown_lang = -1;
         bool contract_changed = false;
         if (g_contract_new) {
@@ -921,7 +1027,7 @@ extern "C" void app_main() {
         const bool contract_redraw = g_settings.settings_contract && (contract_changed || static_cast<int>(g_settings.language) != shown_lang);
         hmi::PageView contract_page;
         if (contract_redraw) {
-            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed);
+            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed, &hmi::screen_writable_keys());
             shown_lang = static_cast<int>(g_settings.language);
         }
         board::lvgl_lock();
@@ -931,7 +1037,8 @@ extern "C" void app_main() {
         if (spindle_new || stage_changed) refresh_job();
         if (contract_redraw) ui::show_server_settings(contract_page, g_settings);
         if (quality_new && hmi::controls_for(g_settings.machine).quality_check) ui::show_quality(quality, light, quality_running, g_settings);
-        if (gate.pending()) ui::ask_tick(gate.remaining_ms(board::now_ms()), g_settings);  // the countdown to the abort
+        if (g_editor.busy() && g_editor.step() != hmi::EditStep::Sent) ui::ask_text(g_editor.question(g_settings.language), g_settings, g_editor.remaining_ms(board::now_ms()));  // the question of a change of a setting
+        else if (gate.pending()) ui::ask_tick(gate.remaining_ms(board::now_ms()), g_settings);  // the countdown to the abort
         else ui::ask(nullptr, g_settings);
         board::lvgl_unlock();
         if (CONFIG_HMI_STACK_REPORT_S > 0 && static_cast<std::int32_t>(board::now_ms() - next_stack_report) >= 0) {

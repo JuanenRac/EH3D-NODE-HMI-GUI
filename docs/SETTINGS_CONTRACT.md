@@ -45,37 +45,40 @@ text or list is cut (`truncated`). It has no text, so the page keeps the labels 
 ## What the screen may change
 
 Of the 111 settings, 84 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 20 are the keys of the
-security page, written through `PUT /api/v1/auth/policy`, and 7 are harmless keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values` (in force after a restart: the row
-says what is saved and waiting, `pending_restart`; nothing is offered while the server has `settings_write` off). The screen changes one of those 27 only when **all** of this holds:
+security page, written through `PUT /api/v1/auth/policy`: the screen never writes them (the security of the server is changed from Studio, in the office), and 7 are harmless keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values` (`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`; in force after a restart: the row
+says what is saved and waiting, `pending_restart`; nothing is offered while the server has `settings_write` off). The screen changes one of those 7 only when **all** of this holds (the list of the seven is at the end of `core/settings_page.hpp`; a key that is not in it is never sent, whatever `settings_write_keys` says):
 
 1. The contract is the live one (the copy never writes).
-2. The route of the key is the one of its kind (`PUT /api/v1/auth/policy` or `PUT /api/v1/settings/values`) and no other (a contract that names another route for a key makes it read only here: the token of the screen goes nowhere else).
+2. The route of the key is `PUT /api/v1/settings/values` and no other (a contract that names another route for a key makes it read only here: the token of the screen goes nowhere else).
 3. The login of the screen is an administrator (the role the server gave at the login; a screen that uses the static `token` never learns its role and so never changes a setting).
 4. `settings_write = on` (it is `off`).
 5. The key is in `settings_write_keys` (it is empty).
 6. No job runs or waits (`settings_block_running`, `on`).
+7. The server itself takes changes from a client: `settings_write` is on in the values it gives (when it is off, every row says so and none is offered).
 
-A change is asked with the words of the setting ("Change Slicing enabled to On?"), a risky one (all 20 of the security page are, by their risk of `security` or `exposure`) shows its warning and asks a second
-time, and a value the server calls looser than recommended (`409 weak_confirm_required`) is asked about a third time and then sent with `confirm_weak`. Each question has its own time
-(`confirm_timeout_ms`) and gives up by itself. A spoken order never changes a setting. A secret is never shown, asked for or written. The answer is read by code: saved (and whether it
-is read after a restart), refused (the text of the code in the eight languages), or nothing was sent. An answer of 200 that is not the JSON of the server is not a saved change.
+A change is made like this: touch the row (it has a pencil), type the new value on the numeric pad (a whole number inside the range of the contract; the OK button stays off until it is) or choose On or
+Off, and then answer the question ("Change Finished jobs kept to 60?") with the confirm button. Nothing is sent before that touch. The question gives up by itself after `confirm_timeout_ms`, the stop
+button closes it, another order to the machine closes it, and a spoken order never changes a setting. The request is always `PUT /api/v1/settings/values` with exactly `{"key": ..., "value": ...}`: it
+is checked again just before it goes out, it is sent once (no tries again) and `confirm_weak` is never part of it (a `weak_confirm_required` answer is shown as a refusal). The answer is read by code:
+saved (and whether it is read after a restart; the contract is read again at once and the row says what is waiting), refused (the text of the code in the eight languages: `forbidden`, also for a 403 with
+no code, when the login is not an administrator; `settings_write_off` when the server has the writing off; `bad_setting`; `setting_not_writable`; `settings_file`), or nothing was sent (no answer). An
+answer of 200 that is not the JSON of the server is not a saved change. A secret is never shown, asked for or written.
 
-### Which keys it makes sense to list
+### The seven keys
 
-| Group of the contract | Keys | Written through the policy | On this screen |
-|---|---:|---:|---|
-| Network | 7 | 2 | `network_open`, `mdns_announce`: do not list (they open the server to the outside) |
-| Storage and limits of a request | 5 | 0 | read only (set in `server.cfg`) |
-| Logins and passwords | 14 | 9 | `url_token`, `persist_sessions`, `login_ip_limit`, `auth_*`, `password_*`: do not list (a wrong value locks people out or weakens the logins) |
-| Audit and logs | 4 | 1 | `audit_denials`: do not list |
-| Updates | 3 | 2 | `update_allow_unsigned`, `update_keep_logins`: do not list |
-| Machines and G-code jobs | 7 | 0 | read only; the values that matter to an operator are shown (timeouts, places of the bar) |
-| Moonraker and OctoPrint routes | 2 | 2 | `compat_api`, `compat_write`: do not list |
-| Slicing, Bambu Lab printers, Design program | 6 + 3 + 5 | 1 + 1 + 1 | `slice_enabled`, `bambu_lan_enabled`, `design_run` are the switches of a feature; list one only for a commissioning visit with an administrator at the screen |
-| Computing tasks, Artifacts, Project store, Shared catalogs, Events and queues | 33 | 0 | read only |
+| Key | Type and range | Note |
+|---|---|---|
+| `keep_jobs` | whole number, 10 to 100000 | finished jobs the list keeps |
+| `keep_tasks` | whole number, 0 to 100000 | finished computing tasks kept |
+| `work_keep` | whole number, 0 to 1000000 | records of the work of the machines kept |
+| `notifications_keep` | whole number, 0 to 100000 | notices kept |
+| `events_ping_s` | whole number, 1 to 3600 | seconds between the pings of the event stream |
+| `printer_poll_s` | whole number, 1 to 3600 | seconds between the readings of the printers |
+| `tasks_enabled` | On or Off | the computing tasks of the server |
 
-The default is that the screen changes none of the 111: that is the recommended setup for a screen left next to a machine. The right place to change the security of the server is Studio, in
-the office, with a person logged in. `settings_write_keys` exists for the visit where an administrator stands at the screen.
+The ranges are the ones of the contract of the server; a value outside them is refused on the screen before the server is asked, and a contract without a range for a number is never written. The default
+is that the screen changes none of the 111: `settings_write` is `off`, and `settings_write_keys` (up to 32 names, of which only these seven count) exists for the visit where an administrator stands at the
+screen. The security of the server is changed in Studio, in the office, with a person logged in.
 
 ## The lines of `hmi.cfg`
 
@@ -86,7 +89,7 @@ the office, with a person logged in. `settings_write_keys` exists for the visit 
 | `settings_values` | `on` | a login that is not an administrator reads the light view of the values in force instead of showing only the copy |
 | `settings_values_poll_s` | `30` | how often the light view is asked for, 5 to 3600 seconds |
 | `settings_write` | `off` | SAFETY: the screen may change a setting of the server |
-| `settings_write_keys` | empty | SAFETY: the keys it may change, like `slice_enabled, design_run` (up to 32 names) |
+| `settings_write_keys` | empty | SAFETY: the keys it may change, from the seven it can ever send (up to 32 names; any other key is never sent) |
 | `settings_block_running` | `on` | SAFETY: no change while a job runs or waits |
 
 A line that cannot be used is reported and changes nothing, so a typing mistake never opens the writing.
@@ -98,10 +101,13 @@ A line that cannot be used is reported and changes nothing, so a typing mistake 
 * `tests/test_settings.cpp` is the guard that does not need the server: the copy has 111 settings in 17 groups, 20 through the policy, 7 through the settings route and 84 in the file only, every one with a label, a help and a
   warning in the eight languages and a control the screen knows; the copy written as the server writes it and read again by the code that reads the live answer is the same;
   the rules of who may change what, the steps of a change, the answers by code, the texts and a seeded storm of failures against a simulated server.
+* The second half of `tests/test_settings.cpp` guards the change itself: the seven keys are exactly the ones the contract writes through the settings route, every other key (the 20 of the security page, a secret, a key
+  of the file, an unknown one) is refused whatever `hmi.cfg` lists, values outside the range, of another type or in a request that is not `{key, value}` never go out, the numeric pad, the answers of a simulated
+  server (accepted, forbidden, writing off, bad value, file error, no answer, a page that is not the server's) and a seeded storm proving that nothing outside the list reaches the server.
 * A key the server adds is shown the next time the contract is read; the file is regenerated with the next copy of the server's contract.
 
 ## What has not run
 
 The core (`core/settings_contract.hpp`, `core/settings_values.hpp`, `core/settings_text.hpp`, `core/settings_page.hpp`) is tested on a computer, including with AddressSanitizer and UBSan. The firmware that reads the
-contract and draws the block is part of the firmware that is built, but it has not been run on the module: the controls that change a setting (a switch, a number pad) are not drawn yet, so today the
-page is read only on the screen even with every line of `hmi.cfg` open. A text with a character that the fonts of the screen do not hold is shown in English; the fonts hold the characters of the eight languages of the copy the screen carries, and a text of a newer server with another character is shown in English until the fonts are built again. The new fonts have not been seen on the module. The parse of the answer (some 250 KB) has not been measured on the module. The reading of the `ETag` header in the sockets (`main/server_link.cpp`) and the light view on the module have not been run on a module or against a real server; the light view and its `304` are tested against a simulated server.
+contract, draws the block and changes the seven settings (the pencil on the rows, the numeric pad, On and Off, the question and the stop that closes it) is part of the firmware that is built, but it has not been run on
+the module (evidence: simulator): the touch on a row, the pad and the dialog have not been seen on a screen, and no change has been sent to a real server. A text with a character that the fonts of the screen do not hold is shown in English; the fonts hold the characters of the eight languages of the copy the screen carries, and a text of a newer server with another character is shown in English until the fonts are built again. The new fonts have not been seen on the module. The parse of the answer (some 250 KB) has not been measured on the module. The reading of the `ETag` header in the sockets (`main/server_link.cpp`) and the light view on the module have not been run on a module or against a real server; the light view and its `304` are tested against a simulated server.

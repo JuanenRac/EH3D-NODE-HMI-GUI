@@ -5,6 +5,7 @@
 #include "ui.hpp"
 
 #include <cstdio>
+#include <cstring>
 
 #include "lvgl.h"
 
@@ -51,6 +52,24 @@ lv_obj_t* g_fleet_list = nullptr;
 lv_obj_t* g_card_list = nullptr;
 lv_obj_t* g_srv_note = nullptr;
 lv_obj_t* g_srv_list = nullptr;
+// the editor of a setting of the server: a numeric pad or On and Off, opened by a touch on a row the screen may change
+lv_obj_t* g_edit = nullptr;
+lv_obj_t* g_edit_title = nullptr;
+lv_obj_t* g_edit_hint = nullptr;
+lv_obj_t* g_edit_value = nullptr;
+lv_obj_t* g_edit_pad = nullptr;
+lv_obj_t* g_edit_switch = nullptr;
+lv_obj_t* g_edit_on = nullptr;
+lv_obj_t* g_edit_off = nullptr;
+lv_obj_t* g_edit_ok = nullptr;
+char g_edit_key[48] = {0};
+bool g_edit_is_switch = false;
+bool g_edit_flag = false;
+bool g_edit_current_on = false;
+hmi::Lang g_edit_lang = hmi::Lang::En;
+hmi::NumberPad* g_edit_numpad = nullptr;
+char g_row_keys[16][48];  // the keys of the rows of the page that open the editor (the seven the screen may change at most)
+int g_row_count = 0;
 lv_obj_t* g_selected_file = nullptr;
 lv_obj_t* g_job_summary = nullptr;
 lv_obj_t* g_tools_box = nullptr;
@@ -78,6 +97,10 @@ hmi::Lang g_q_lang = hmi::Lang::En;
 
 void send(const Request& r) {
     if (g_post != nullptr) g_post(r);
+}
+
+void hide_editor() {
+    if (g_edit != nullptr) lv_obj_add_flag(g_edit, LV_OBJ_FLAG_HIDDEN);
 }
 
 void send_action(const hmi::Action& a) {
@@ -130,7 +153,10 @@ const lv_color_t kGo = LV_COLOR_MAKE(0x28, 0xe6, 0x5a);
 const lv_color_t kHold = LV_COLOR_MAKE(0x28, 0x96, 0xff);
 const lv_color_t kHalt = LV_COLOR_MAKE(0xff, 0x28, 0x28);
 
-void on_stop(lv_event_t*) { send_action({hmi::Kind::Stop, "stop", 0, hmi::Op::Stop}); }
+void on_stop(lv_event_t*) {
+    hide_editor();  // a change of a setting is never kept waiting by a stop
+    send_action({hmi::Kind::Stop, "stop", 0, hmi::Op::Stop});
+}
 void on_ack(lv_event_t*) { Request r; r.what = What::AckRelease; send(r); }
 void on_confirm(lv_event_t*) { Request r; r.what = What::Confirm; send(r); }
 void on_cancel(lv_event_t*) { Request r; r.what = What::Cancel; send(r); }
@@ -235,6 +261,72 @@ void on_drill_format(lv_event_t*) {
     r.format = static_cast<int>(g_format);
     send(r);
 }
+
+// ---- the editor of a setting of the server -------------------------------------------------------------------------------------------------------
+// A touch on a row the screen may change opens it (the application checks again that the row may be changed); OK sends the chosen value to the application, which asks the question of the
+// dialog and sends nothing before that is confirmed. The keys of the pad are the digits, C (clear) and the arrow (one back); the range is the one of the contract.
+const char* const kPadMap[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", "C", "0", LV_SYMBOL_LEFT, ""};
+
+void edit_refresh() {
+    if (g_edit == nullptr || g_edit_value == nullptr || g_edit_ok == nullptr) return;
+    if (g_edit_is_switch) {
+        lv_label_set_text(g_edit_value, hmi::settings_text(g_edit_flag ? hmi::ST::On : hmi::ST::Off, g_edit_lang).c_str());
+        lv_obj_set_style_text_color(g_edit_value, kText, 0);
+        lv_obj_set_style_border_width(g_edit_on, g_edit_flag ? 4 : 0, 0);
+        lv_obj_set_style_border_color(g_edit_on, kAmber, 0);
+        lv_obj_set_style_border_width(g_edit_off, g_edit_flag ? 0 : 4, 0);
+        lv_obj_set_style_border_color(g_edit_off, kAmber, 0);
+        if (g_edit_flag != g_edit_current_on) lv_obj_remove_state(g_edit_ok, LV_STATE_DISABLED); else lv_obj_add_state(g_edit_ok, LV_STATE_DISABLED);  // the value in force is not a change
+        return;
+    }
+    hmi::SValue v;
+    const bool valid = g_edit_numpad != nullptr && hmi::pad_value(*g_edit_numpad, v);
+    const std::string text = (g_edit_numpad == nullptr || g_edit_numpad->text().empty()) ? std::string("-") : g_edit_numpad->text();
+    lv_label_set_text(g_edit_value, text.c_str());
+    lv_obj_set_style_text_color(g_edit_value, valid ? kText : kBad, 0);  // outside the range of the contract: red, and OK does nothing
+    if (valid) lv_obj_remove_state(g_edit_ok, LV_STATE_DISABLED); else lv_obj_add_state(g_edit_ok, LV_STATE_DISABLED);
+}
+
+void on_setting_row(lv_event_t* e) {
+    Request r;
+    r.what = What::SettingOpen;
+    std::snprintf(r.setting, sizeof r.setting, "%s", static_cast<const char*>(lv_event_get_user_data(e)));
+    send(r);
+}
+
+void on_edit_pad(lv_event_t* e) {
+    lv_obj_t* matrix = lv_event_get_target_obj(e);
+    if (g_edit_numpad == nullptr) return;
+    const std::uint32_t id = lv_buttonmatrix_get_selected_button(matrix);
+    if (id == LV_BUTTONMATRIX_BUTTON_NONE) return;
+    const char* t = lv_buttonmatrix_get_button_text(matrix, id);
+    if (t == nullptr) return;
+    if (t[0] >= '0' && t[0] <= '9' && t[1] == '\0') g_edit_numpad->press(static_cast<hmi::PadKey>(t[0] - '0'));
+    else if (std::strcmp(t, "C") == 0) g_edit_numpad->press(hmi::PadKey::Clear);
+    else g_edit_numpad->press(hmi::PadKey::Back);
+    edit_refresh();
+}
+
+void on_edit_on(lv_event_t*) { g_edit_flag = true; edit_refresh(); }
+void on_edit_off(lv_event_t*) { g_edit_flag = false; edit_refresh(); }
+
+void on_edit_ok(lv_event_t*) {
+    Request r;
+    r.what = What::SettingAsk;
+    std::snprintf(r.setting, sizeof r.setting, "%s", g_edit_key);
+    if (g_edit_is_switch) {
+        if (g_edit_flag == g_edit_current_on) return;
+        r.flag = g_edit_flag;
+    } else {
+        hmi::SValue v;
+        if (g_edit_numpad == nullptr || !hmi::pad_value(*g_edit_numpad, v)) return;
+        r.number = v.n;
+    }
+    hide_editor();
+    send(r);
+}
+
+void on_edit_cancel(lv_event_t*) { hide_editor(); }
 
 void on_send_job(lv_event_t*) { Request r; r.what = What::SendJob; send(r); }
 void on_refresh_card(lv_event_t*) { Request r; r.what = What::RefreshCard; send(r); }
@@ -517,6 +609,50 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
     g_ack = button(g_bar, hmi::text(T::AckRelease, s.language), on_ack, nullptr, LV_COLOR_MAKE(0xf9, 0xa8, 0x25), 260, 80);
     lv_obj_add_flag(g_ack, LV_OBJ_FLAG_HIDDEN);
 
+    // the editor of a setting of the server: at the top, so that the bar with the stop stays free; it opens only from a row the screen may change
+    g_edit = lv_obj_create(scr);
+    style_card(g_edit);
+    lv_obj_add_flag(g_edit, LV_OBJ_FLAG_FLOATING);
+    lv_obj_remove_flag(g_edit, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(g_edit, 480, LV_SIZE_CONTENT);
+    lv_obj_align(g_edit, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_set_flex_flow(g_edit, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(g_edit, 8, 0);
+    g_edit_title = lv_label_create(g_edit);
+    lv_obj_set_width(g_edit_title, LV_PCT(100));
+    lv_label_set_long_mode(g_edit_title, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(g_edit_title, kAmber, 0);
+    g_edit_hint = lv_label_create(g_edit);
+    lv_obj_set_width(g_edit_hint, LV_PCT(100));
+    lv_label_set_long_mode(g_edit_hint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(g_edit_hint, kDim, 0);
+    g_edit_value = lv_label_create(g_edit);
+    lv_obj_set_style_text_font(g_edit_value, &eh3d_font_24, 0);
+    g_edit_pad = lv_buttonmatrix_create(g_edit);
+    lv_buttonmatrix_set_map(g_edit_pad, kPadMap);
+    lv_obj_set_size(g_edit_pad, LV_PCT(100), 230);
+    lv_obj_set_style_bg_opa(g_edit_pad, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(g_edit_pad, 0, 0);
+    lv_obj_set_style_bg_color(g_edit_pad, kSlate, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(g_edit_pad, kText, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(g_edit_pad, &eh3d_font_24, LV_PART_ITEMS);
+    lv_obj_add_event_cb(g_edit_pad, on_edit_pad, LV_EVENT_VALUE_CHANGED, nullptr);
+    g_edit_switch = lv_obj_create(g_edit);
+    lv_obj_remove_style_all(g_edit_switch);
+    lv_obj_set_size(g_edit_switch, LV_PCT(100), 90);
+    lv_obj_set_flex_flow(g_edit_switch, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(g_edit_switch, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    g_edit_on = button(g_edit_switch, hmi::settings_text(hmi::ST::On, s.language).c_str(), on_edit_on, nullptr, kSlate, 200, 80);
+    g_edit_off = button(g_edit_switch, hmi::settings_text(hmi::ST::Off, s.language).c_str(), on_edit_off, nullptr, kSlate, 200, 80);
+    lv_obj_t* edit_row = lv_obj_create(g_edit);
+    lv_obj_remove_style_all(edit_row);
+    lv_obj_set_size(edit_row, LV_PCT(100), 80);
+    lv_obj_set_flex_flow(edit_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(edit_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    g_edit_ok = icon_button(edit_row, LV_SYMBOL_OK, on_edit_ok, nullptr, kGo, 200, 70);
+    icon_button(edit_row, LV_SYMBOL_CLOSE, on_edit_cancel, nullptr, LV_COLOR_MAKE(0x54, 0x6e, 0x7a), 200, 70);
+    lv_obj_add_flag(g_edit, LV_OBJ_FLAG_HIDDEN);
+
     // the question of the gate: a move is done only after this
     g_dialog = lv_obj_create(scr);
     style_card(g_dialog);
@@ -565,6 +701,26 @@ void ask(const hmi::Action* action, const hmi::Settings& s, std::uint32_t remain
     lv_label_set_text(g_dialog_text, text);
     lv_label_set_text(g_dialog_count, hmi::countdown_text(remaining_ms, s.language).c_str());
     lv_obj_remove_flag(g_dialog, LV_OBJ_FLAG_HIDDEN);
+}
+
+void close_setting_editor() { hide_editor(); }
+
+void ask_text(const std::string& question, const hmi::Settings& s, std::uint32_t remaining_ms) {
+    if (g_dialog == nullptr || g_dialog_text == nullptr || g_dialog_count == nullptr) return;
+    static std::string shown_text;
+    static std::uint32_t shown_s = 0xFFFFFFFFu;
+    const bool hidden = lv_obj_has_flag(g_dialog, LV_OBJ_FLAG_HIDDEN);
+    const std::uint32_t seconds = hmi::countdown_s(remaining_ms);
+    if (hidden || question != shown_text) {
+        lv_label_set_text(g_dialog_text, question.c_str());
+        shown_text = question;
+        shown_s = 0xFFFFFFFFu;
+    }
+    if (hidden || seconds != shown_s) {  // the text changes once a second, not at every turn of the loop
+        lv_label_set_text(g_dialog_count, hmi::countdown_text(remaining_ms, s.language).c_str());
+        shown_s = seconds;
+    }
+    if (hidden) lv_obj_remove_flag(g_dialog, LV_OBJ_FLAG_HIDDEN);
 }
 
 void ask_tick(std::uint32_t remaining_ms, const hmi::Settings& s) {
@@ -661,14 +817,49 @@ void show_server_settings(const hmi::PageView& page, const hmi::Settings&) {
     for (const std::string& w : page.warnings) head += std::string("\n" LV_SYMBOL_WARNING " ") + w;
     lv_label_set_text(g_srv_note, head.c_str());
     lv_obj_clean(g_srv_list);
+    g_row_count = 0;
     for (const auto& g : page.groups) {
         lv_list_add_text(g_srv_list, g.label.c_str());
         for (const auto& r : g.rows) {
-            const std::string line = r.label + "   " + r.value;
+            // a row the screen may change is marked and opens the editor; every other row is only read
+            const bool opens = r.editable && g_row_count < 16;
+            const std::string line = std::string(opens ? LV_SYMBOL_EDIT " " : "") + r.label + "   " + r.value;
             lv_obj_t* b = lv_list_add_button(g_srv_list, nullptr, line.c_str());
             if (r.not_default || r.overridden) lv_obj_set_style_text_color(b, kAmber, 0);  // a value that is not the default, or was changed through the security page, stands out
+            if (opens) {
+                std::snprintf(g_row_keys[g_row_count], sizeof g_row_keys[g_row_count], "%s", r.key.c_str());
+                lv_obj_add_event_cb(b, on_setting_row, LV_EVENT_CLICKED, g_row_keys[g_row_count]);
+                ++g_row_count;
+            }
         }
     }
+}
+
+void open_setting_editor(const hmi::EditorSpec& spec, const hmi::Settings& s) {
+    if (g_edit == nullptr || g_edit_title == nullptr) return;
+    std::snprintf(g_edit_key, sizeof g_edit_key, "%s", spec.key.c_str());
+    g_edit_lang = s.language;
+    g_edit_is_switch = spec.is_switch;
+    g_edit_flag = spec.current_on;
+    g_edit_current_on = spec.current_on;
+    delete g_edit_numpad;
+    g_edit_numpad = nullptr;
+    const std::string title = spec.label + "   " + spec.current;
+    lv_label_set_text(g_edit_title, title.c_str());
+    lv_label_set_text(g_edit_hint, spec.hint.c_str());
+    if (spec.is_switch) {
+        lv_obj_add_flag(g_edit_pad, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(g_edit_switch, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lv_obj_get_child(g_edit_on, 0), hmi::settings_text(hmi::ST::On, s.language).c_str());
+        lv_label_set_text(lv_obj_get_child(g_edit_off, 0), hmi::settings_text(hmi::ST::Off, s.language).c_str());
+    } else {
+        const hmi::FieldSpec field{"", hmi::FieldKind::Number, static_cast<double>(spec.min), static_cast<double>(spec.max), 0};
+        g_edit_numpad = new hmi::NumberPad(field);
+        lv_obj_remove_flag(g_edit_pad, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(g_edit_switch, LV_OBJ_FLAG_HIDDEN);
+    }
+    edit_refresh();
+    lv_obj_remove_flag(g_edit, LV_OBJ_FLAG_HIDDEN);
 }
 
 void show_job(const hmi::ToolSwitch& tools, const hmi::SpindleView& spindle, const hmi::JobAdvice& advice, const hmi::Settings& s) {

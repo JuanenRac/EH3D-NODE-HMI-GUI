@@ -159,7 +159,7 @@ EH3D-NODE-HMI-GUI は CNC マシン、レーザー、ピック＆プレース機
 | サウンド | スピーカーアンプ付き ES8311 コーデック（再生用）。まだ録音する機能がないためマイクは起動しません | `main/module_p4.c` |
 | microSD | カードのルート `/sdcard`：穴あけ、ルーティング、Gerber、DXF、ZIP のファイルを一覧・読み取りし、レポートを書き込みます。単純なファイル名のみ受け付けます | `core/sdfiles.hpp`, `main/module_p4.c` |
 | EH3D-SERVER | アクセストークン付き HTTP：`poll_s` 秒ごとに `GET /api/v1/fleet`、`POST /api/v1/machines/:id/jobs`、`POST /api/v1/jobs/:id/start`、`confirm`、`cancel`アプリケーション `hmi` としてログインし（`POST /api/v1/auth/login`、`server_user` と `server_password`）、ログインの寿命の最後の 4 分の 1 で更新し、401 でトークンを忘れます。サーバーの拒否理由をコードごとに操作者の言語で表示し、`GET /api/v1/work/machines` を読んでプラグインのマシンの `detail` を表示します（ロックまたはアラーム中は赤）。 | `core/server_link.hpp`, `main/server_link.cpp` |
-| サーバーの設定 | `settings_poll_s` 秒ごとに `GET /api/v1/settings/contract`（管理者ログイン、応答は最大 1 MiB）。ライブの契約を読めないときは、画面が持つコピーを読み取り専用で表示します。変更は `PUT /api/v1/auth/policy` で、既定ではオフです（[docs/SETTINGS_CONTRACT.md](docs/SETTINGS_CONTRACT.md) を参照） | `core/settings_contract.hpp`, `core/settings_page.hpp` |
+| サーバーの設定 | `settings_poll_s` 秒ごとに `GET /api/v1/settings/contract`（管理者ログイン、応答は最大 1 MiB）。ライブの契約を読めないときは、画面が持つコピーを読み取り専用で表示します。7つの設定のいずれかの変更（`PUT /api/v1/settings/values`、管理者ログイン、数字パッドまたはオン/オフ、確認の質問が1回）は既定ではオフです（[docs/SETTINGS_CONTRACT.md](docs/SETTINGS_CONTRACT.md) を参照） | `core/settings_contract.hpp`, `core/settings_page.hpp` |
 | 管理者以外の有効な値 | `settings_values_poll_s` 秒ごとに `GET /api/v1/settings/values`（前回応答の `ETag` を `If-None-Match` に付与。ログインは何でも可、数 KB で最大 16 KiB、`304` は数バイト）。ページは内蔵コピーの文言で値を読み取り専用で表示し、秘密やコンピューターのパスは保持せず、サーバーの `contract_hash` がコピーのハッシュと異なる場合に警告します | `core/settings_values.hpp` |
 
 ## ⚙️ 設定
@@ -193,7 +193,7 @@ EH3D-NODE-HMI-GUI は CNC マシン、レーザー、ピック＆プレース機
 | `settings_values` | on | on / off | 管理者以外のログインは、コピーだけを表示する代わりに有効な値の簡易表示（`GET /api/v1/settings/values`）を読みます。off：完全な契約だけを試します |
 | `settings_values_poll_s` | 30 | 5 - 3600 | 簡易表示を問い合わせる間隔。`ETag` が同じならサーバーは本文なしの `304` を返します |
 | `settings_write` | off | on / off | 安全：画面がサーバーの設定を変更できます（管理者としてのログインと `settings_write_keys` のキーも必要） |
-| `settings_write_keys` | none | キー名を最大32個 | 安全：画面が変更できるキー（セキュリティページのもの、またはサーバーが `server.cfg` に書くもの）（例：`slice_enabled, design_run`）。none = キーなし |
+| `settings_write_keys` | none | キー名を最大32個 | 安全：画面が変更できるキー。送信できる7つのキー（`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s`, `tasks_enabled`）の中だけで、それ以外のキーは送信されません。none = キーなし |
 | `settings_block_running` | on | on / off | 安全：ジョブの実行中または待機中はサーバーの設定を変更しません |
 | `table_width_mm` | 0 | 0 - 5000 | 収まらない基板を知らせるためのマシンのテーブルの幅。0 = サーバーが示すもの（ストロークからオフセットを引いたもの） |
 | `table_depth_mm` | 0 | 0 - 5000 | テーブルの奥行き。0 = サーバーが示すもの |

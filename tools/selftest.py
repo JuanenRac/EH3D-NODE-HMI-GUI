@@ -9,7 +9,7 @@ The screen has no HTTP API of its own: it reads the EH3D server on port 18200. T
   3. with --server HOST:PORT it asks a REAL server the same read-only questions (GET only; nothing is started, paused or cancelled).
 
     python tools/selftest.py
-    python tools/selftest.py --cfg hmi.cfg --server 192.168.0.180:18200 --token TOKEN --machine bungard
+    python tools/selftest.py --cfg hmi.cfg --server 10.20.30.40:18200 --token TOKEN --machine bungard
 
 The report selftest_hmi-gui_<time>.txt is written to the current folder: one line per step (OK, FALLO, OMITIDO) with the measured value.
 The manual steps for the operator are in docs/HARDWARE_CHECKLIST.md.

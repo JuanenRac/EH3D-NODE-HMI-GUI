@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **HTTPS to the server with a pinned key (security):** with `server_tls = on` in `hmi.cfg` the screen talks to the server over HTTPS and trusts its certificate only when one key of the chain is the one pinned in `server_pin` (the base64 SHA-256 of the key, as the QR code of Studio gives it); without the pin nothing is sent. Not built for the module and not tried against a server yet.
+- **Plain HTTP only to the local network (security):** with TLS off, `server_host` must be a private address or a `.local` name; another host is refused with a message on the screen, in the eight languages, so the token of the screen never crosses another network in the clear.
+- **The examples and the tests use documentation addresses**, and the board profile no longer names a private tool.
+- **The launchers wait before they close without python:** `build.bat` and `test.bat` pause at the end when the pretty runner cannot start, and `build.sh` and `test.sh` wait for Enter in a terminal; `NOPAUSE=1` skips the wait. A `.gitattributes` keeps the line ends and Dependabot keeps the pinned actions up to date.
+
 ## [0.1.7] - The screen sends the settings it may change, with one confirmation - firmware not tested on hardware
 
 - **The README in the eight languages says the screen sends seven settings:** the lines on how a setting is changed and on the keys the screen may change now match the code (`PUT /api/v1/settings/values`, seven keys, no other key is ever sent); the translations have no native review.

@@ -117,12 +117,12 @@ static void the_link() {
 
     // the notes of a link that is not connected: where the screen looked
     Settings s;
-    s.server_host = "192.168.0.180";
+    s.server_host = "10.20.30.40";
     CHECK(link_note(Link::Connected, s, Lang::En).empty() && link_note(Link::Unknown, s, Lang::En).empty());
-    CHECK(link_note(Link::Lost, s, Lang::En) == "The server does not answer: 192.168.0.180:18200");
-    CHECK(has(link_note(Link::OtherServer, s, Lang::En), "EH3D") && has(link_note(Link::OtherServer, s, Lang::En), "192.168.0.180:18200"));
+    CHECK(link_note(Link::Lost, s, Lang::En) == "The server does not answer: 10.20.30.40:18200");
+    CHECK(has(link_note(Link::OtherServer, s, Lang::En), "EH3D") && has(link_note(Link::OtherServer, s, Lang::En), "10.20.30.40:18200"));
     s.server_port = 9000;
-    CHECK(has(link_note(Link::Lost, s, Lang::Fr), "192.168.0.180:9000"));
+    CHECK(has(link_note(Link::Lost, s, Lang::Fr), "10.20.30.40:9000"));
     Settings none;
     CHECK(has(link_note(Link::Lost, none, Lang::En), "server_host") && has(link_note(Link::Lost, none, Lang::En), "hmi.cfg"));
     CHECK(call_error_text(CallError::None, s, Lang::En).empty() && has(call_error_text(CallError::NoServer, s, Lang::Es), "server_host"));

@@ -9,9 +9,14 @@ brightness_percent = 80
 # 0 never
 idle_dim_s = 120
 
-# the EH3D server that moves the machine; empty = nothing is controlled
+# the EH3D server that moves the machine; empty = nothing is controlled. Without TLS it must be an address of the local network
+# (10.x, 172.16-31.x, 192.168.x or a name ending in .local): the token of the screen goes in the clear
 server_host =
 server_port = 18200
+# HTTPS to the server (on/off); on needs server_pin, the base64 SHA-256 of the public key of the server's certificate or of its authority
+# (the QR code of Studio gives it): any other certificate is refused
+server_tls = off
+server_pin =
 server_machine =
 # how often the fleet is read, 1..60 seconds
 poll_s = 3

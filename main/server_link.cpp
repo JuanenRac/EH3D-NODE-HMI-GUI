@@ -193,7 +193,7 @@ std::string keep_login(const hmi::Settings& s, std::uint32_t now_ms) {
     hmi::CallError error = hmi::CallError::None;
     if (step == hmi::AuthStep::Login) {
         // a login is never sent twice by the link (no retries): the next one waits, see SessionTracker::on_login_failed
-        const bool reached = call(s, hmi::login_request(s.server_user, s.server_password), r, error, 0, 0);
+        const bool reached = call(s, hmi::login_request(s.server_user, s.server_password, s.server_station_key), r, error, 0, 0);
         hmi::LoginView view;
         const bool good = reached && r.status == 200 && hmi::parse_login(r.body, view);
         std::lock_guard<std::mutex> lock(g_session_mutex);

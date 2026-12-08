@@ -184,6 +184,7 @@ Tudo o que é afinado é uma linha de `hmi.cfg` (copia `hmi.cfg.example` para a 
 | `poll_s` | 3 | 1 - 60 | de quanto em quanto tempo o ecrã pede a frota ao servidor |
 | `server_user` | nenhum | até 64 caracteres | o nome com que o ecrã inicia sessão, como a aplicação `hmi`; sem ele usa o `token` |
 | `server_password` | nenhuma | até 128 caracteres | só de escrita, nunca é mostrada nem registada; o início de sessão precisa do nome e da palavra-passe |
+| `server_station_key` | nenhuma | `eh3dst_...`, até 128 caracteres | só de escrita: a chave do posto deste ecrã (o Studio regista-a em Segurança, Postos); com ela o início de sessão conta como feito na máquina, o que o servidor exige para arrancar um trabalho com `auth_start_needs_station` ligado |
 | `server_timeout_s` | 15 | 1 - 120 | quanto pode demorar uma tentativa de um pedido ao servidor |
 | `server_retries` | 2 | 0 - 5 | quantas tentativas mais depois de uma falha de rede; um pedido que cria algo nunca é enviado duas vezes depois de um tempo esgotado |
 | `server_mdns` | off | on / off | procurar o servidor na rede local; este ecrã ainda não tem resolvedor, o endereço é `server_host` |

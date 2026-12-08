@@ -318,6 +318,7 @@ RULES = {
     "token": lambda v: "" if v == "" or 8 <= len(v) <= 64 else "8 to 64 characters",
     "server_user": lambda v: "" if len(v) <= 64 else "up to 64 characters",
     "server_password": lambda v: "" if len(v) <= 128 else "up to 128 characters",
+    "server_station_key": lambda v: "" if v == "" or (len(v) <= 128 and v.startswith("eh3dst_")) else "eh3dst_ and up to 128 characters",
     "server_timeout_s": _num(1, 120), "server_retries": _num(0, 5), "server_mdns": _flag,
     "confirm_moves": _flag, "confirm_timeout_ms": _num(1000, 60000), "jog_max_mm": _num(1, 200),
     "spindle_max_rpm": _num(0, 65535), "spindle_rpm": _num(0, 65535),

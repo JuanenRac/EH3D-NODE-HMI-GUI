@@ -184,6 +184,7 @@ Alles Abgestimmte ist eine Zeile in `hmi.cfg` (kopiere `hmi.cfg.example` in die 
 | `poll_s` | 3 | 1 - 60 | wie oft der Bildschirm die Flotte beim Server abfragt |
 | `server_user` | keiner | bis 64 Zeichen | der Name, mit dem sich der Bildschirm als Anwendung `hmi` anmeldet; ohne ihn nutzt er `token` |
 | `server_password` | keines | bis 128 Zeichen | nur schreibbar, wird nie angezeigt oder protokolliert; die Anmeldung braucht Name und Passwort |
+| `server_station_key` | keiner | `eh3dst_...`, bis 128 Zeichen | nur schreibbar: der Schlüssel der Station dieses Bildschirms (Studio registriert ihn unter Sicherheit, Stationen); damit zählt die Anmeldung als an der Maschine erfolgt, was der Server zum Starten eines Auftrags verlangt, wenn `auth_start_needs_station` an ist |
 | `server_timeout_s` | 15 | 1 - 120 | wie lange ein Versuch einer Anfrage an den Server dauern darf |
 | `server_retries` | 2 | 0 - 5 | wie viele weitere Versuche nach einem Netzfehler; eine Anfrage, die etwas anlegt, wird nach einer Zeitüberschreitung nie zweimal gesendet |
 | `server_mdns` | off | on / off | den Server im lokalen Netz suchen; dieser Bildschirm hat noch keinen Resolver, die Adresse ist `server_host` |

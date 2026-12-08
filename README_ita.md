@@ -184,6 +184,7 @@ Tutto ciò che si regola è una riga di `hmi.cfg` (copia `hmi.cfg.example` nella
 | `poll_s` | 3 | 1 - 60 | ogni quanto lo schermo chiede la flotta al server |
 | `server_user` | nessuno | fino a 64 caratteri | il nome con cui lo schermo accede, come l'applicazione `hmi`; senza di esso usa `token` |
 | `server_password` | nessuna | fino a 128 caratteri | solo scrittura, mai mostrata né registrata; l'accesso richiede nome e password |
+| `server_station_key` | nessuna | `eh3dst_...`, fino a 128 caratteri | solo scrittura: la chiave della postazione di questo schermo (Studio la registra in Sicurezza, Postazioni); con essa l'accesso conta come fatto alla macchina, cosa che il server richiede per avviare un lavoro con `auth_start_needs_station` acceso |
 | `server_timeout_s` | 15 | 1 - 120 | quanto può durare un tentativo di una richiesta al server |
 | `server_retries` | 2 | 0 - 5 | quanti tentativi in più dopo un guasto di rete; una richiesta che crea qualcosa non viene mai inviata due volte dopo un timeout |
 | `server_mdns` | off | on / off | cercare il server sulla rete locale; questo schermo non ha ancora un resolver, l'indirizzo è `server_host` |

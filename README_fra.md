@@ -184,6 +184,7 @@ Tout ce qui est ajusté est une ligne de `hmi.cfg` (copiez `hmi.cfg.example` dan
 | `poll_s` | 3 | 1 - 60 | à quelle fréquence l'écran demande la flotte au serveur |
 | `server_user` | aucun | jusqu'à 64 caractères | le nom avec lequel l'écran ouvre une session, comme l'application `hmi` ; sans lui l'écran utilise `token` |
 | `server_password` | aucun | jusqu'à 128 caractères | en écriture seule, jamais affiché ni journalisé ; la session demande le nom et le mot de passe |
+| `server_station_key` | aucune | `eh3dst_...`, jusqu'à 128 caractères | en écriture seule : la clé du poste de cet écran (Studio l'enregistre dans Sécurité, Postes) ; avec elle la connexion compte comme faite à la machine, ce que le serveur exige pour lancer un travail quand `auth_start_needs_station` est activé |
 | `server_timeout_s` | 15 | 1 - 120 | durée maximale d'un essai d'une requête au serveur |
 | `server_retries` | 2 | 0 - 5 | combien d'essais de plus après un échec réseau ; une requête qui crée quelque chose n'est jamais envoyée deux fois après un délai dépassé |
 | `server_mdns` | off | on / off | chercher le serveur sur le réseau local ; cet écran n'a pas encore de résolveur, l'adresse est `server_host` |

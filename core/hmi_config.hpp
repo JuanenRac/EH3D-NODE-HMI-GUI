@@ -43,6 +43,7 @@ struct Settings {
     std::string token;                      // write-only: never shown, never logged
     std::string server_user;                // the name to log in with (application `hmi`); empty: the screen uses the `token` and never logs in
     std::string server_password;            // write-only: never shown, never logged; the login needs both the name and the password
+    std::string server_station_key;         // write-only: the key of the station of this screen (eh3dst_...), sent with the login so it counts as made at the machine
     std::uint32_t server_timeout_s = 15;    // how long one try of a request may take, 1..120
     std::uint32_t server_retries = 2;       // how many more tries after a failure on the network (a POST is never sent twice after a time-out), 0..5
     bool server_mdns = false;               // look for the server on the local network: off; this screen has no resolver yet, so on only keeps the switch (see the documentation)
@@ -320,6 +321,8 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
             if (val.size() <= 64) s.server_user = val; else bad("up to 64 characters", CfgReason::Range);
         } else if (key == "server_password") {
             if (val.size() <= 128) s.server_password = val; else bad("up to 128 characters", CfgReason::Range);
+        } else if (key == "server_station_key") {
+            if (val.empty() || (val.size() <= 128 && val.rfind("eh3dst_", 0) == 0)) s.server_station_key = val; else bad("eh3dst_ and up to 128 characters", CfgReason::Range);
         } else if (key == "server_timeout_s") {
             if (num(1, 120)) s.server_timeout_s = n;
         } else if (key == "server_retries") {

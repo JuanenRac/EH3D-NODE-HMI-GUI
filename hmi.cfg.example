@@ -31,6 +31,9 @@ token =
 # when the server refuses the token; without them it uses the token above. The password is write-only: never shown, never logged
 server_user =
 server_password =
+# write-only: the key of the station of this screen (eh3dst_..., Studio registers it in Security, Stations); with it the login counts as made at the machine, which the
+# server asks for to start a job when auth_start_needs_station is on
+server_station_key =
 # how long one try of a request may take, 1..120 seconds
 server_timeout_s = 15
 # how many more tries after a failure on the network, 0..5 (a request that creates something is never sent twice after a time-out)

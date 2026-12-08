@@ -184,6 +184,7 @@ EH3D-NODE-HMI-GUI 是数控机床、激光机或贴片机操作员自己的屏�
 | `poll_s` | 3 | 1 - 60 | 屏幕多久向服务器请求一次机群 |
 | `server_user` | 无 | 最多 64 个字符 | 屏幕以应用 `hmi` 登录所用的名称；没有它时屏幕使用 `token` |
 | `server_password` | 无 | 最多 128 个字符 | 只写，绝不显示或记录；登录需要名称和密码 |
+| `server_station_key` | 无 | `eh3dst_...`，最多 128 个字符 | 只写：此屏幕的工位密钥（在 Studio 的安全、工位中登记）；有了它，登录算作在机床上进行，`auth_start_needs_station` 打开时服务器要求这样才能启动作业 |
 | `server_timeout_s` | 15 | 1 - 120 | 向服务器发出的一次请求尝试最长可持续多久 |
 | `server_retries` | 2 | 0 - 5 | 网络故障后再尝试的次数；创建内容的请求在超时后绝不会发送两次 |
 | `server_mdns` | off | on / off | 在本地网络上查找服务器；此屏幕尚无解析器，地址为 `server_host` |

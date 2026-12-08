@@ -184,6 +184,7 @@ Everything tuned is a line of `hmi.cfg` (copy `hmi.cfg.example` to the `config` 
 | `poll_s` | 3 | 1 - 60 | how often the screen asks the server for the fleet |
 | `server_user` | none | up to 64 characters | the name the screen logs in with, as the application `hmi`; without it the screen uses `token` |
 | `server_password` | none | up to 128 characters | write-only, never shown or logged; the login needs the name and the password |
+| `server_station_key` | none | `eh3dst_...`, up to 128 characters | write-only: the key of the station of this screen (Studio registers it, Security, Stations); with it the login counts as made at the machine, which the server asks for to start a job when `auth_start_needs_station` is on |
 | `server_timeout_s` | 15 | 1 - 120 | how long one try of a request to the server may take |
 | `server_retries` | 2 | 0 - 5 | how many more tries after a failure on the network; a request that creates something is never sent twice after a time-out |
 | `server_mdns` | off | on / off | look for the server on the local network; this screen has no resolver yet, the address is `server_host` |

@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/check_firmware_defaults.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Checks the robustness settings of the firmware without building it: sdkconfig.defaults keeps the task watchdog on (with a reset, not a hang), a main task stack above the default,
 the stack overflow canary and the stack data of FreeRTOS, and main/*.cpp creates every task with a literal stack that is not below what tools/task_needs.py says it needs.
 

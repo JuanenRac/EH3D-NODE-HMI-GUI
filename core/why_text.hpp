@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - core/why_text.hpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - core/why_text.hpp
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 // The reasons the job workflow gives when it cannot do what the operator asked. They are plain identifiers (English words, never shown as they are): the screen looks each one up in

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - core/stop_latch.hpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - core/stop_latch.hpp
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 // The stop asked from the screen, the voice or the hardware input, as a flag that the task of the stop reads. It does not travel in the queue of the touches: that queue holds eight,

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - main/app_main.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - main/app_main.cpp: reads the settings, starts the module, and runs every request of the operator, from a touch or
 // from the voice, through the gate (core/gate.hpp). A second task is the client of EH3D-SERVER: it reads the fleet every few seconds and
 // sends what the operator asked (a job made of a file of the microSD card, its start, its confirmation), so the desktop programs and the

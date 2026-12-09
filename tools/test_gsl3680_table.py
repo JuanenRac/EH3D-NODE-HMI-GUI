@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_gsl3680_table.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # GPL-3.0-or-later - see LICENSE
 """Tests of tools/gsl3680_table.py with made-up tables."""
 import contextlib

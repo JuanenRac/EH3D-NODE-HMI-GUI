@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - tests/test_settings.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - host tests of the settings of the server drawn from its contract: the copy the screen carries (110 settings in 17 groups), the live document and what the screen does
 // when it is not one it understands, the control of each type, what is checked before anything is sent, who may change what on a touch screen next to a machine, the steps of a change
 // (twice for a risky setting, a third time for a value the server calls looser than recommended, never by voice), the answers of the server by code, the texts in the eight languages

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - core/wav.hpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - core/wav.hpp
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 // What the screen needs to say a notice: to read a WAV file of a recorded voice (16 bits, mono, any rate) and to make the tones itself when there is no recording (the beeps of the

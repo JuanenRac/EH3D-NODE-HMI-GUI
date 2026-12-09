@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.
 - **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **The refusals of the server and the fonts are up to date:** the table of refusals has the 195 codes of the server (among them a held button, HTTPS, the limit of stations and an unknown station) and the fonts of the screen hold every character of those texts in the eight languages.
 - **The screen can log in as a station of the workshop (security):** the new setting `server_station_key` (write-only, empty by default) carries the key of the station that Studio registered for this screen, and the login sends it as `station_key`, so the server knows the login is made at the machine and not on a phone; with `auth_start_needs_station` on, only such a login starts a job. 1 new test.

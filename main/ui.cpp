@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - main/ui.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - main/ui.cpp: the screens of the touch display, in the look of the desktop program (Forge theme: dark, amber,
 // cards with a thin amber outline) and the same order: machine, job, viewer, machines and stations, settings. Lying down the machine screen
 // has three columns above the bar of the position; standing up the columns stack. The stop button is always on the bar and always works.

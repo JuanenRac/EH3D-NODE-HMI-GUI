@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - main/module_p4.h
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - main/module_p4.h: the start of the parts of the module with their own drivers (C, because the
 // configuration macros of these drivers do not compile as C++). GPL-3.0-or-later.
 #pragma once

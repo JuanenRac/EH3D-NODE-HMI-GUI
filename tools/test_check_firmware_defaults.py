@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_check_firmware_defaults.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Tests of tools/check_firmware_defaults.py: the repository passes, and each way of weakening the settings or a task stack fails."""
 import unittest
 

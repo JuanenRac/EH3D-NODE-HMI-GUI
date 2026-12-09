@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/make_locales.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Compiles the names of the eight languages of the screen (locales/names.tsv) into core/locales_gen.hpp, and checks them and the font.
 
     python -I tools/make_locales.py            writes core/locales_gen.hpp

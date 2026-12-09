@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_gen_server_errors.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Tests of tools/gen_server_errors.py: the header it writes is well formed and, when the server and the phone app are next to this repository, it is the one on disk."""
 import sys

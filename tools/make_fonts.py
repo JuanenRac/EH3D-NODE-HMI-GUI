@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/make_fonts.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Builds the fonts of the screen (main/fonts/eh3d_font_16.c and eh3d_font_24.c) and core/font_ranges.hpp.
 
 The fonts hold only the characters the screen can draw (see used_chars() in make_locales.py), so they stay small although the screen speaks eight languages:

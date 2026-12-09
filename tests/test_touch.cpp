@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - tests/test_touch.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - host tests of the GSL3680 logic: the check of the table the user provides and the reading of a
 // data packet. The tables and packets here are made up. GPL-3.0-or-later.
 #include <cstdio>

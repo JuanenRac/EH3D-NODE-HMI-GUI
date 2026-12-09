@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_selftest.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Tests of tools/selftest.py: the settings check and the toy server the screen talks to."""
 import contextlib
 import io

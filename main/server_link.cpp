@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - main/server_link.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - main/server_link.cpp: one request to EH3D-SERVER over HTTP with the login or the access token of the settings. This has not been
 // built or run against a server from a module yet (the requests and the answers are tested on a computer). GPL-3.0-or-later.
 #include "server_link.hpp"

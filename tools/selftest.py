@@ -1,4 +1,9 @@
 #!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/selftest.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Hardware-day self-test of the EH3D-NODE-HMI-GUI screen firmware (standard library only, Windows and Linux).
 
 The screen has no HTTP API of its own: it reads the EH3D server on port 18200. This tool needs no screen and no server, and sends nothing to hardware:

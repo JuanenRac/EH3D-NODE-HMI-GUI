@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_make_locales.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 """Tests of tools/make_locales.py: the names of the eight languages, and the check that fails when a language of the past comes back."""
 import unittest
 

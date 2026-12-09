@@ -1,3 +1,8 @@
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_check_profile_parity.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Tests of tools/check_profile_parity.py with two small repositories made on the spot, and (when the Bungard screen is next to this repository) the real comparison."""
 import json

@@ -1,3 +1,8 @@
+// =============================================================================
+// EH3D-NODE-HMI-GUI - tests/test_sim.cpp
+// Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+// GPL-3.0-or-later - see LICENSE
+// =============================================================================
 // EH3D-NODE-HMI-GUI - host tests of the screen against a simulated EH3D-SERVER: a server in memory that answers the requests the screen builds, and that can be made to fail the ways a workshop
 // server fails (no answer, a router page, a refusal, a 503, an answer cut short). The screen is driven with its own requests, its own reading of the answers and its own state of the
 // link; the clock is a number and the storms come from a seeded generator, so every run is the same. Nothing here has run on the screen (a Guition 10.1" with the ESP32-P4 and the ESP32-C6)

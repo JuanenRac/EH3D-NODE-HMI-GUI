@@ -344,6 +344,8 @@ def _keys(v):
 
 
 RULES.update({"settings_contract": _flag, "settings_poll_s": _num(30, 86400), "settings_values": _flag, "settings_values_poll_s": _num(5, 3600), "settings_write": _flag, "settings_write_keys": _keys, "settings_block_running": _flag})
+# HTTPS to the server with the pinned key, as core/hmi_config.hpp reads them: a pin is the base64 SHA-256 of a key (44 characters, the last one "=")
+RULES.update({"server_tls": _flag, "server_pin": lambda v: "" if v == "" or re.fullmatch(r"[A-Za-z0-9+/]{43}=", v) else "not the base64 SHA-256 of a key"})
 if HAS_MACHINE_KIND:
     RULES["machine_kind"] = lambda v: "" if v in ("cnc", "laser", "pnp") else "not cnc, laser or pnp"
 

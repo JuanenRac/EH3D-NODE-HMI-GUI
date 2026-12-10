@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the settings of the server is the one the server gives again (fix):** `core/settings_contract_gen.hpp` is written again with `tools/gen_settings_contract.py` from the contract of EH3D-SERVER (every key it has now, the switch of the laser jobs on the real controller among them), and the self-test of the screen (`tools/selftest.py`) takes the keys `server_tls`, `server_pin` of the file as the firmware reads them, so its tests pass again.
 - **Every code file carries the header of authorship with the mail of the author:** the name of the repository and the path of the file, the author with his mail and the licence; `tools/headers.py` writes it (`--write`) and `tools/ci_validate.py` fails on a code file without it.
 - **The validation of the repository refuses the address of a real machine of the workshop:** `tools/ci_validate.py` (the shared copy) fails when a tracked file holds it and asks for an address of the documentation range (192.0.2.0/24).
 - **The refusals of the server and the fonts are up to date:** the table of refusals has the 195 codes of the server (among them a held button, HTTPS, the limit of stations and an unknown station) and the fonts of the screen hold every character of those texts in the eight languages.

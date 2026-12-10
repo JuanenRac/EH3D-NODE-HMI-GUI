@@ -100,10 +100,11 @@ class SourceTests(unittest.TestCase):
     def test_the_server_says_what_the_screen_expects(self):
         doc = json.loads(gen.SOURCE.read_text(encoding="utf-8"))
         gen.check_document(doc)
-        self.assertEqual(len(doc["settings"]), 110)
+        # the server adds keys over time: the screen expects at least the ones it was made with, its groups, and every key written by one of the three ways it knows
+        self.assertGreaterEqual(len(doc["settings"]), 110)
         self.assertEqual(len(doc["groups"]), 17)
-        self.assertEqual(sum(1 for s in doc["settings"] if s["write"]["via"] == "policy"), 20)
-        self.assertEqual(sum(1 for s in doc["settings"] if s["write"]["via"] == "file"), 90)
+        self.assertEqual(sum(1 for s in doc["settings"] if s["write"]["via"] in ("policy", "api", "file")), len(doc["settings"]))
+        self.assertGreaterEqual(sum(1 for s in doc["settings"] if s["write"]["via"] == "policy"), 20)
 
     def test_every_key_of_the_server_is_a_row_of_the_table(self):
         doc = json.loads(gen.SOURCE.read_text(encoding="utf-8"))

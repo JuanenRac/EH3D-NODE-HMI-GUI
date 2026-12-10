@@ -12,7 +12,7 @@ struct CodeRange {
     unsigned hi;
 };
 
-inline constexpr CodeRange kFontRanges[783] = {
+inline constexpr CodeRange kFontRanges[781] = {
     {0x20, 0x7E},
     {0xB5, 0xB5},
     {0xBF, 0xC4},
@@ -220,8 +220,7 @@ inline constexpr CodeRange kFontRanges[783] = {
     {0x56DE, 0x56DE},
     {0x56E0, 0x56E0},
     {0x56E2, 0x56E2},
-    {0x56F2, 0x56F2},
-    {0x56F4, 0x56F4},
+    {0x56F2, 0x56F4},
     {0x56FA, 0x56FA},
     {0x56FE, 0x56FE},
     {0x5706, 0x5706},
@@ -321,8 +320,7 @@ inline constexpr CodeRange kFontRanges[783] = {
     {0x5FAE, 0x5FAE},
     {0x5FC3, 0x5FC3},
     {0x5FC5, 0x5FC5},
-    {0x5FD7, 0x5FD7},
-    {0x5FD9, 0x5FD9},
+    {0x5FD7, 0x5FD9},
     {0x5FDC, 0x5FDC},
     {0x6001, 0x6001},
     {0x6025, 0x6025},
@@ -798,6 +796,6 @@ inline constexpr CodeRange kFontRanges[783] = {
     {0xFF1F, 0xFF1F},
 };
 
-inline constexpr std::size_t kFontRangeCount = 783;
+inline constexpr std::size_t kFontRangeCount = 781;
 
 }  // namespace hmi

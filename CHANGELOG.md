@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The stop of a laser goes through the emergency stop of the server and says when it did not get there (written and tested on a computer; the firmware is NOT compiled and nothing was seen on a module):** with `machine_kind = laser` the stop button sends `POST /work/machines/{id}/emergency-stop` (with a job or without one; the old `POST /machines/{id}/stop` is not sent for a laser) and keeps the cancel of the job the plugin shows on the machine (`POST /work/jobs/{id}/cancel`), of the job of the fleet and of the own job as the backup for a server from before that route (404 or 501). When the answer says the stop did not reach the controller of the machine (`controller.sent` is false) a red line, large and over the whole width, says "STOP NOT DELIVERED" with the reason of the server in brackets, in the eight languages (one new text, 136 in all; the fonts are built again with the new characters), and it stays until a stop gets there; the stop is tried again like one that got no answer. The answer of any other plugin that says nothing of the controller changes nothing. New host tests: the request and its place among the stop orders, the reading of the answer (false, true, missing, wrong types, a reason cut at a whole character), the requests of a laser stop and the text in the eight languages.
+- **The test of the table of refusals builds with MSVC again (tests only):** `tests/test_session.cpp` checked the size of the table with a `CHECK` on a constant, which MSVC warns of (C4127) and the strict build of the host tests turns into an error; it is a `static_assert` now.
+
 ## [0.1.8] - The settings and refusals of the newest server, among them the Android app it can offer (not tried on a screen)
 
 - **This version is not yet built or packaged:** the tests on the computer pass; the firmware has not been compiled.

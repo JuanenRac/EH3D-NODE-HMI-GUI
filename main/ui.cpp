@@ -45,8 +45,10 @@ lv_obj_t* g_tabs[kPages] = {nullptr};
 lv_obj_t* g_armed = nullptr;
 lv_obj_t* g_banner = nullptr;
 lv_obj_t* g_cfg_issue = nullptr;
+lv_obj_t* g_stop_lost = nullptr;
 lv_obj_t* g_dialog_count = nullptr;
 std::string g_cfg_issue_text;  // kept so a rebuild of the screens shows it again
+std::string g_stop_lost_text;  // the same for the red line of a stop that did not reach the controller of the machine
 std::string g_version;
 lv_obj_t* g_ack = nullptr;
 lv_obj_t* g_note = nullptr;
@@ -401,6 +403,15 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
     lv_label_set_text(g_cfg_issue, g_cfg_issue_text.c_str());
     if (g_cfg_issue_text.empty()) lv_obj_add_flag(g_cfg_issue, LV_OBJ_FLAG_HIDDEN);
 
+    // an emergency stop that the server answered but that did not reach the controller of the machine: a red line that stays (large, in the whole width) until a stop gets there
+    g_stop_lost = lv_label_create(scr);
+    lv_obj_set_width(g_stop_lost, LV_PCT(100));
+    lv_label_set_long_mode(g_stop_lost, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(g_stop_lost, kBad, 0);
+    lv_obj_set_style_text_font(g_stop_lost, &eh3d_font_24, 0);
+    lv_label_set_text(g_stop_lost, g_stop_lost_text.c_str());
+    if (g_stop_lost_text.empty()) lv_obj_add_flag(g_stop_lost, LV_OBJ_FLAG_HIDDEN);
+
     // the pages share the middle of the screen; lying down the machine page is three columns, standing up one column
     lv_obj_t* body = lv_obj_create(scr);
     lv_obj_remove_style_all(body);
@@ -692,6 +703,11 @@ void show(const State& st, const hmi::Settings& s) {
         if (blocked) lv_obj_add_state(g_move_buttons[i], LV_STATE_DISABLED); else lv_obj_remove_state(g_move_buttons[i], LV_STATE_DISABLED);
     }
     if (!st.note.empty()) lv_label_set_text(g_note, st.note.c_str());
+    if (st.stop_lost != g_stop_lost_text) {
+        g_stop_lost_text = st.stop_lost;
+        lv_label_set_text(g_stop_lost, g_stop_lost_text.c_str());
+        if (g_stop_lost_text.empty()) lv_obj_add_flag(g_stop_lost, LV_OBJ_FLAG_HIDDEN); else lv_obj_remove_flag(g_stop_lost, LV_OBJ_FLAG_HIDDEN);
+    }
 }
 
 void ask(const hmi::Action* action, const hmi::Settings& s, std::uint32_t remaining_ms) {

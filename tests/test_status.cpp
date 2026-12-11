@@ -142,6 +142,17 @@ static void the_notes() {
     }
     CHECK(std::string(note_text(ScreenNote::StopSent, Lang::En)) == "Stop sent" && std::string(note_text(ScreenNote::StopSent, Lang::Es)) == "Paro enviado");
     CHECK(note_with(ScreenNote::File, "board.ncd", Lang::En) == "File: board.ncd" && note_with(ScreenNote::StopSent, "", Lang::En) == "Stop sent");
+    // the red line of an emergency stop that did not reach the controller: in the eight languages, always with the instruction to use the stop of the machine, and with the reason when the server gives one
+    const char* heads[] = {"STOP NOT DELIVERED", "PARADA NO ENTREGADA", "ARRESTO NON CONSEGNATO", "STOPP NICHT ZUGESTELLT", "ARRÊT NON LIVRÉ", "PARAGEM NÃO ENTREGUE", "急停未送达", "停止が届いていません"};
+    for (std::size_t i = 0; i < kLangCount; ++i) {
+        const Lang l = static_cast<Lang>(i);
+        const std::string plain = stop_lost_text("", l);
+        CHECK(plain.rfind(heads[i], 0) == 0 && plain.size() > std::strlen(heads[i]) + 20);
+        CHECK(plain == text(T::NoteStopLost, l));
+        CHECK(stop_lost_text("no link", l) == plain + " (no link)");
+    }
+    CHECK(stop_lost_text("", Lang::En).find("Use the machine's own stop") != std::string::npos);
+    CHECK(stop_lost_text("", Lang::Pt).find("Use a paragem dela") != std::string::npos);
     // the reasons of the workflow are translated, and the words of the server are left alone
     Workflow w;
     std::string why;

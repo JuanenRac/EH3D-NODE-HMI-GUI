@@ -71,6 +71,7 @@ static std::string g_version;                      // the version of this firmwa
 static std::vector<hmi::Problem> g_problems;       // the lines of hmi.cfg that were not used
 static bool g_cfg_missing = false;                 // hmi.cfg is not there
 static std::string g_note;
+static std::string g_stop_lost;         // the red line of an emergency stop that the server answered but that did not reach the controller of the machine; it stays until a stop gets there (guarded by g_lock)
 static std::string g_shown_question;    // the identifier of what the job asks, as the buttons on the screen show it (guarded by g_lock)
 static std::string g_pressed_question;  // the one that was on the screen when Continue or "Tool changed" was pressed (guarded by g_lock)
 static hmi::Workflow g_flow;
@@ -199,6 +200,12 @@ static void set_note(const std::string& s) {
     xSemaphoreGive(g_lock);
 }
 
+static void set_stop_lost(const std::string& s) {
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_stop_lost = s;
+    xSemaphoreGive(g_lock);
+}
+
 // A note in the language of the operator (the texts are in core/status.hpp, never literals here).
 static void note(hmi::ScreenNote n, const std::string& detail = "") { set_note(hmi::note_with(n, detail, g_settings.language)); }
 static std::string said(hmi::CallError e) { return hmi::call_error_text(e, g_settings, g_settings.language); }
@@ -301,8 +308,10 @@ static void stop_task(void*) {
         }
         if (!g_stop_latch.take()) continue;
         std::vector<hmi::Request> reqs;
+        // a laser is stopped through the emergency stop of its plugin, with a job or without one
+        const bool laser = g_settings.machine == hmi::MachineKind::Laser;
         xSemaphoreTake(g_lock, portMAX_DELAY);
-        reqs = g_flow.stop_requests(g_fleet, g_settings.server_machine);
+        reqs = g_flow.stop_requests(g_fleet, g_settings.server_machine, laser);
         xSemaphoreGive(g_lock);
         if (reqs.empty()) {
             round = 0;
@@ -310,6 +319,9 @@ static void stop_task(void*) {
             continue;
         }
         bool delivered = true;
+        bool lost = false;      // the server answered an emergency stop but said it did not reach the controller of the machine
+        bool reached_controller = false;  // an emergency stop whose answer does not say it was lost
+        std::string lost_detail;
         for (const hmi::Request& req : reqs) {
             hmi::Response r;
             hmi::CallError error = hmi::CallError::None;
@@ -321,8 +333,21 @@ static void stop_task(void*) {
             } else if (r.status != 200 && r.status != 202 && r.status != 409) {
                 note(hmi::ScreenNote::StopRefused, hmi::error_note(r, g_settings.language));  // 409: the job was no longer running
             } else {
+                if (hmi::is_work_emergency_stop(req)) {
+                    if (hmi::stop_not_delivered(r.body, lost_detail)) lost = true;
+                    else if (r.status != 409) reached_controller = true;  // a 409 says the stop was not taken: it never clears the red line
+                }
                 note(hmi::ScreenNote::StopSent);
             }
+        }
+        if (lost) {
+            // the machine was NOT stopped: a red line that stays, the note says it too, and the stop is tried again like one that got no answer
+            delivered = false;
+            const std::string said_lost = hmi::stop_lost_text(lost_detail, g_settings.language);
+            set_stop_lost(said_lost);
+            set_note(said_lost);
+        } else if (reached_controller) {
+            set_stop_lost("");
         }
         const hmi::StopRetry again = hmi::stop_retry_after(delivered, ++round, g_settings.stop_retries, g_settings.stop_retry_ms);
         if (again.retry) {
@@ -985,6 +1010,7 @@ extern "C" void app_main() {
             state.age_s = g_link.age_s(now);
         }
         state.note = g_note;
+        state.stop_lost = g_stop_lost;
         state.percent = g_flow.percent();
         // the machine counts as armed while the job of this screen runs or waits for the operator
         state.armed = g_flow.stage() == hmi::Stage::Running || g_flow.stage() == hmi::Stage::Waiting;

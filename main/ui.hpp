@@ -34,6 +34,7 @@ struct State {
     std::uint32_t age_s = 0;              // how old they are
     int percent = 0;
     std::string note;  // the line under the buttons: why something was refused, what the server answered
+    std::string stop_lost;  // the red line that stays while the last emergency stop did not reach the controller of the machine; empty when there is none
 };
 
 enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, SetDrillFormat, SettingOpen, SettingAsk };

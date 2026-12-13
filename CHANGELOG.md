@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the settings of the server has its 140 settings (tested on a computer; the firmware is not built):** besides `auth_remember_cookie`, the switches and limits of the laser vector bridges and of the live adjustment of a laser job are in the table, the fonts hold their characters and the host tests count them.
+- **The two refusals of the live adjustment of a laser job have their text (tested on a computer; the firmware is not compiled):** `laser_adjust_limit` and `laser_adjust_off` are told in the eight languages (translations not reviewed by a native speaker) instead of showing the bare code; the fonts are built again with the one Chinese character they did not have.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.
 
 - **The table of settings of the screen has the new setting `auth_remember_cookie` (written and generated on a computer; the firmware is NOT built):** `core/settings_contract_gen.hpp` is generated again from the contract of the server (`tools/gen_settings_contract.py`). The screen keeps sending the token in `Authorization`.

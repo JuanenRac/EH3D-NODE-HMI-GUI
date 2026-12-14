@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.0] - The bar of the position shows where a CNC machine is, read only
+
 - **The bar of the position shows where a CNC machine is, read only (tested on a computer and built for the P4; nothing was tried on a screen or against a real server):** with `machine_kind = cnc` the screen reads `GET /work/machines/{id}/position` of `server_machine` with each reading of the fleet and shows the work position. It shows dashes, never an old or invented number, when the answer is missing, cannot be trusted or the data are old, and asks only now and then a server that refuses. No new setting and no new text; there is no order that moves anything. New host tests in `tests/test_status.cpp`.
 
 ## [0.1.9] - The 140 settings of the server and the texts of the two refusals of the live adjustment of a laser job

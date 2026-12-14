@@ -104,6 +104,19 @@
           "tree_name": "server_link.hpp workflow.hpp job_memory.hpp"
         },
         {
+          "name": "machine_position.hpp",
+          "desc": {
+            "en": "where a CNC machine is, read only",
+            "es": "dónde está una CNC, solo lectura",
+            "de": "wo eine CNC steht, nur lesend",
+            "fr": "où est une CNC, lecture seule",
+            "it": "dov'è una CNC, sola lettura",
+            "ja": "CNC の現在位置（読み取り専用）",
+            "zh": "CNC 当前位置（只读）",
+            "pt": "onde está uma CNC, só de leitura"
+          }
+        },
+        {
           "desc": {
             "en": "the settings of the server from its contract",
             "es": "los ajustes del servidor según su contrato",

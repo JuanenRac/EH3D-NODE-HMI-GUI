@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.1.9] - The 140 settings of the server and the texts of the two refusals of the live adjustment of a laser job
+
 - **The copy of the settings of the server has its 140 settings (tested on a computer; the firmware is not built):** besides `auth_remember_cookie`, the switches and limits of the laser vector bridges and of the live adjustment of a laser job are in the table, the fonts hold their characters and the host tests count them.
 - **The two refusals of the live adjustment of a laser job have their text (tested on a computer; the firmware is not compiled):** `laser_adjust_limit` and `laser_adjust_off` are told in the eight languages (translations not reviewed by a native speaker) instead of showing the bare code; the fonts are built again with the one Chinese character they did not have.
 - **No workflow runs on a timer any more:** the scheduled triggers (and the notice sent to the central dashboard, where there was one) are removed, so GitHub Actions only works on the software of this repository when it changes or when a person starts it.

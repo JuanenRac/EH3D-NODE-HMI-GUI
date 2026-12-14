@@ -37,6 +37,7 @@
 #include "../core/ui_text.hpp"
 #include "../core/voice.hpp"
 #include "../core/wav.hpp"
+#include "../core/machine_position.hpp"
 #include "../core/workflow.hpp"
 #include "board.hpp"
 #include "image_confirm.hpp"
@@ -63,6 +64,7 @@ struct ServerJob {
 static hmi::FleetView g_fleet;
 static std::vector<hmi::WorkMachine> g_work;  // the machines of the plugins, read now and then by the task of the link (only that task touches it)
 static bool g_fleet_new = false;
+static hmi::PositionView g_position;  // where the CNC machine is, as the task of the link last read it (guarded by g_lock)
 static bool g_server_ok = false;
 static hmi::LinkTracker g_link;                    // the state of the link and the age of the data (guarded by g_lock)
 static hmi::Link g_link_said = hmi::Link::Unknown; // the state the operator was last told about
@@ -403,6 +405,7 @@ static void setting_write_job() {
 static void link_task(void*) {
     TickType_t next_poll = 0;
     unsigned polls = 0;
+    hmi::PositionWatch position;
     unsigned work_round = 0;
     for (;;) {
         ServerJob job;
@@ -509,6 +512,16 @@ static void link_task(void*) {
             const bool reached = health == hmi::Health::Silent ? false : health == hmi::Health::NotEh3d ? true : srvlink::call(g_settings, hmi::fleet_request(), fr, error);
             const bool parsed = reached && health != hmi::Health::NotEh3d && fr.status == 200 && hmi::parse_fleet(fr.body, view);
             link_update(hmi::classify_fleet(reached, fr, parsed), !parsed || hmi::fleet_has_machine(view, g_settings.server_machine), fr);
+            // the position of a CNC machine, read only: asked with the fleet, and forgotten when the fleet could not be read
+            if (!parsed) position.forget();
+            else if (hmi::PositionWatch::wanted(g_settings.machine == hmi::MachineKind::Cnc, g_settings.server_machine) && position.due()) {
+                hmi::Response pr;
+                const bool got = srvlink::call(g_settings, hmi::work_position_request(g_settings.server_machine), pr, error, 0, 0);
+                position.on_answer(got, pr);
+            }
+            xSemaphoreTake(g_lock, portMAX_DELAY);
+            g_position = position.view();
+            xSemaphoreGive(g_lock);
             if (parsed) {
                 // the machines of the plugins (a laser, a printer...) with their detail: asked at the first reading and then every fifth; a server that does not give them (403, 404) shows none
                 if ((work_round++ % 5) == 0) {
@@ -1009,6 +1022,7 @@ extern "C" void app_main() {
             state.stale = g_link.stale(now, g_settings.stale_after_s);
             state.age_s = g_link.age_s(now);
         }
+        state.position = hmi::position_line(state.stale ? hmi::PositionView{} : g_position);  // an old position is never shown as the current one
         state.note = g_note;
         state.stop_lost = g_stop_lost;
         state.percent = g_flow.percent();

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/machine_position.hpp"
 #include "../core/status.hpp"
 #include "../core/workflow.hpp"
 
@@ -210,12 +211,49 @@ static void the_identification() {
     CHECK(firmware_label("0.0.5", Lang::En) == "Firmware 0.0.5" && has(firmware_label("0.0.5", Lang::Zh), "固件"));
 }
 
+static void the_position_of_a_cnc_machine() {
+    const Request q = work_position_request("cnc-1");
+    CHECK(q.method == "GET" && q.path == "/api/v1/work/machines/cnc-1/position" && q.body.empty());
+    CHECK(!is_stop_order(q) && request_carries_token(q));
+    PositionView p;
+    CHECK(parse_work_position("{\"machine_mm\":{\"x\":9,\"y\":9,\"z\":9},\"work_mm\":{\"x\":1.5,\"y\":-2,\"z\":10},\"state\":\"Idle\"}", p));
+    CHECK(p.known && position_line(p) == "X 1.50   Y -2.00   Z 10.00   mm");
+    // the machine position is never shown as the work one, and nothing is made up for an axis that is missing, is not a number or is past the limit
+    for (const char* bad : {"{\"machine_mm\":{\"x\":1,\"y\":2,\"z\":3}}", "{\"work_mm\":{\"x\":1,\"y\":2}}", "{\"work_mm\":{\"x\":\"1\",\"y\":2,\"z\":3}}",
+                            "{\"work_mm\":{\"x\":1e999,\"y\":2,\"z\":3}}", "{\"work_mm\":{\"x\":1,\"y\":-2000000,\"z\":3}}", "{\"work_mm\":[1,2,3]}", "[]", "<html>", ""}) {
+        p.known = true;
+        CHECK(!parse_work_position(bad, p) && !p.known);
+    }
+    CHECK(position_line(PositionView{}) == "X --   Y --   Z --   mm");
+    CHECK(PositionWatch::wanted(true, "cnc-1") && !PositionWatch::wanted(false, "cnc-1") && !PositionWatch::wanted(true, ""));
+    PositionWatch w;
+    const std::string ok = "{\"work_mm\":{\"x\":1,\"y\":2,\"z\":3}}";
+    CHECK(w.due() && !w.view().known);
+    w.on_answer(true, Response{200, ok});
+    CHECK(w.view().known && w.due());
+    w.on_answer(false, Response{200, ok});  // no answer: the old number is gone
+    CHECK(!w.view().known && w.due());
+    w.on_answer(true, Response{200, ok});
+    w.forget();
+    CHECK(!w.view().known);
+    w.on_answer(true, Response{200, ok});
+    w.on_answer(true, Response{500, ok});  // a failure of the server: no number, asked again at once
+    CHECK(!w.view().known && w.due());
+    for (int status : {403, 404, 501}) {
+        PositionWatch r;
+        r.on_answer(true, Response{status, ""});
+        for (int i = 0; i < PositionWatch::kRefusedWait; ++i) CHECK(!r.due());
+        CHECK(r.due() && !r.view().known);
+    }
+}
+
 int main() {
     errors_of_the_settings_file();
     the_link();
     the_notes();
     the_question_of_the_gate();
     the_identification();
+    the_position_of_a_cnc_machine();
     std::printf("status: %d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

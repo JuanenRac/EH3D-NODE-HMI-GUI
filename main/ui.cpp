@@ -14,6 +14,7 @@
 
 #include "lvgl.h"
 
+#include "../core/machine_position.hpp"
 #include "../core/server_errors.hpp"
 #include "../core/ui_text.hpp"
 
@@ -53,6 +54,7 @@ std::string g_version;
 lv_obj_t* g_ack = nullptr;
 lv_obj_t* g_note = nullptr;
 lv_obj_t* g_bar = nullptr;
+lv_obj_t* g_pos = nullptr;
 lv_obj_t* g_dialog = nullptr;
 lv_obj_t* g_dialog_text = nullptr;
 lv_obj_t* g_fleet_list = nullptr;
@@ -613,8 +615,8 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
     lv_obj_set_size(g_bar, LV_PCT(100), layout.bar_height);
     lv_obj_set_flex_flow(g_bar, LV_FLEX_FLOW_ROW_WRAP);
     lv_obj_set_flex_align(g_bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-    lv_obj_t* pos = lv_label_create(g_bar);
-    lv_label_set_text(pos, "X --   Y --   Z --   mm");  // the position is not read from the machine yet: no invented numbers
+    g_pos = lv_label_create(g_bar);
+    lv_label_set_text(g_pos, hmi::position_line(hmi::PositionView{}).c_str());  // dashes until the server says where a CNC machine is
     lv_obj_t* stop = icon_button(g_bar, LV_SYMBOL_WARNING, on_stop, nullptr, LV_COLOR_MAKE(0xc6, 0x28, 0x28), 130, 130);
     lv_obj_set_style_radius(stop, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_border_width(stop, 6, 0);
@@ -694,6 +696,7 @@ void show(const State& st, const hmi::Settings& s) {
     char line[96];
     std::snprintf(line, sizeof line, "%s   %s", hmi::text(st.armed ? T::Armed : T::NotArmed, s.language), hmi::link_label(st.link, st.stale, st.age_s, s.language).c_str());
     lv_label_set_text(g_armed, line);
+    if (!st.position.empty() && st.position != lv_label_get_text(g_pos)) lv_label_set_text(g_pos, st.position.c_str());
     lv_obj_set_style_text_color(g_armed, st.link == hmi::Link::Connected ? (st.stale ? kOld : kText) : (st.link == hmi::Link::Unknown ? kDim : kBad), 0);
     lv_label_set_text(g_banner, st.stop_pressed ? hmi::text(T::StopPressed, s.language) : "");
     if (st.stop_latched && !st.stop_pressed) lv_obj_remove_flag(g_ack, LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_ack, LV_OBJ_FLAG_HIDDEN);

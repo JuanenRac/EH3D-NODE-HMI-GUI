@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The documents count the 140 settings of the contract:** `docs/SETTINGS_CONTRACT.md` and the README in the eight languages said 111 settings (57 in the file only, 20 through the policy and 34 through the settings route) and now say 140 (69 in the file only, 31 through the policy and 40 through the settings route, 8 of which take any value and 7 of those are the ones the screen may send), as the tests already counted. The unused global `g_selected_file` of `main/ui.cpp`, which the build warned about, is removed. Nothing was tried on a screen.
+
 ## [0.2.0] - The bar of the position shows where a CNC machine is, read only
 
 - **The bar of the position shows where a CNC machine is, read only (tested on a computer and built for the P4; nothing was tried on a screen or against a real server):** with `machine_kind = cnc` the screen reads `GET /work/machines/{id}/position` of `server_machine` with each reading of the fleet and shows the work position. It shows dashes, never an old or invented number, when the answer is missing, cannot be trusted or the data are old, and asks only now and then a server that refuses. No new setting and no new text; there is no order that moves anything. New host tests in `tests/test_status.cpp`.

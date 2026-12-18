@@ -79,7 +79,6 @@ hmi::Lang g_edit_lang = hmi::Lang::En;
 hmi::NumberPad* g_edit_numpad = nullptr;
 char g_row_keys[16][48];  // the keys of the rows of the page that open the editor (the seven the screen may change at most)
 int g_row_count = 0;
-lv_obj_t* g_selected_file = nullptr;
 lv_obj_t* g_job_summary = nullptr;
 lv_obj_t* g_tools_box = nullptr;
 lv_obj_t* g_flow_label = nullptr;

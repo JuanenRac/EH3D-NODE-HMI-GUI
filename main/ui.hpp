@@ -11,8 +11,10 @@
 
 #include "../core/gate.hpp"
 #include "../core/hmi_config.hpp"
+#include "../core/job_card.hpp"
 #include "../core/job_tools.hpp"
 #include "../core/orientation.hpp"
+#include "../core/rack.hpp"
 #include "../core/quality.hpp"
 #include "../core/sdfiles.hpp"
 #include "../core/server_link.hpp"
@@ -38,7 +40,7 @@ struct State {
     std::string position;   // the line of the bar of the position (`hmi::position_line`)
 };
 
-enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, SetDrillFormat, SettingOpen, SettingAsk };
+enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, JogPress, JogRelease, JogStep, JogMode, JogSpeed, JogPlace, JogHome, RackSet, SetDrillFormat, SettingOpen, SettingAsk };
 
 /// What the operator did on the screen; the application runs it through the gate.
 struct Request {
@@ -56,14 +58,19 @@ struct Request {
     char setting[48] = {0};  // SettingOpen and SettingAsk: the key of the setting of the server the operator touched
     long long number = 0;    // SettingAsk: the whole number typed on the pad
     bool flag = false;       // SettingAsk: the choice of a switch
+    int index = 0;        // JogPress: the arrow (0 X-, 1 X+, 2 Y-, 3 Y+, 4 Z down, 5 Z up); JogStep: the step; JogSpeed: 0 slow, 1 medium, 2 fast; JogPlace: the place 0..3
+    bool save = false;    // JogPlace: keep the place of the head there instead of going to it
+    bool route_tool = false;  // RackSet: the tool is a cutter (a routing pen), not a drill
+    int slot = 0;         // RackSet: the place of the bar (0 takes it away)
 };
 
 /// Builds the screens for a layout (with the LVGL lock taken). `post` is called, in the LVGL task, for each request of the operator.
 void build(const hmi::Settings& settings, const hmi::Layout& layout, void (*post)(const Request&));
 /// Shows the state (with the LVGL lock taken).
 void show(const State& state, const hmi::Settings& settings);
-/// Shows the question of the gate with the order in the language of the operator and the seconds left before it aborts by itself, or hides it when `action` is null.
-void ask(const hmi::Action* action, const hmi::Settings& settings, std::uint32_t remaining_ms = 0);
+/// Shows the question of the gate with the order in the language of the operator and the seconds left before it aborts by itself, or hides it when `action` is null. `extra` is
+/// the summary of the plan under the question (the estimated time and what looks wrong in the work) when the order is the start of a job.
+void ask(const hmi::Action* action, const hmi::Settings& settings, std::uint32_t remaining_ms = 0, const std::string& extra = "");
 /// Updates the countdown of the question that is showing.
 void ask_tick(std::uint32_t remaining_ms, const hmi::Settings& settings);
 /// The version of the firmware, shown in the title bar and in the settings (set it before `build`).
@@ -91,16 +98,18 @@ struct FlowState {
     bool resume_wait = false;  // the job goes on after a stop and waits before its first move: what letting it go does is said
     bool tool_wait = false;  // the job waits at a tool change: the button that answers it
     bool route = false;     // the program in turn is a routing one
-    bool gcode = false;     // the program in turn is a G-code one: its counts are lines, shown without a unit
     int done = 0;           // stopped: the holes (paths) the stopped job did
     int total = 0;          // stopped: the holes (paths) it had
     int skipped = 0;        // the holes (paths) already done before the job in turn
     std::string next;       // the name of the file of the program that comes next, empty when none
     std::string message;    // why the job stopped, as the server says it
     std::string resumed_from;  // the id of the stopped job that the job in turn goes on from, empty when none
+    bool gcode = false;     // the program in turn is a G-code one: its counts are lines, shown without a unit
 };
 /// Shows where the job is: what a stopped job did and the button to go on from there, and the program that comes next.
 void show_flow(const FlowState& flow, const hmi::Settings& settings);
+/// Shows the lines of the machine page about the work in hand (the model, the tool at work, the next one, the tools finished and the time left); empty text clears them.
+void show_hud(const std::string& text);
 /// Shows the settings of the server drawn from its contract (see core/settings_page.hpp): where the values come from, why the copy of the screen is shown instead of the live contract,
 /// the lines about what the server says and hmi.cfg says do not fit, and every setting by group with its value in force (the ones that differ from the default in amber). The
 /// rows that the screen may change (the seven of core/settings_page.hpp, only for an administrator with the switches of hmi.cfg on) are marked and open the editor when touched; every other
@@ -115,5 +124,33 @@ void close_setting_editor();
 void ask_text(const std::string& question, const hmi::Settings& settings, std::uint32_t remaining_ms);
 /// Shows the files of the card.
 void show_card(const std::vector<hmi::Entry>& files, const hmi::Settings& settings);
+
+/// The panel that moves the machine by hand, as the application keeps it.
+struct JogView {
+    std::vector<double> steps;
+    int step = 0;
+    bool continuous = false;
+    int speed = 1;            // 0 slow, 1 medium, 2 fast
+    double feeds[3] = {0, 0, 0};
+    bool has_place[4] = {false, false, false, false};
+    bool pos_known = false;   // the head is where the panel has put it (the machine does not tell it)
+    double x = 0, y = 0, z = 0;
+    std::string note;         // why the last press did not move the machine
+};
+/// Shows the panel that moves the machine by hand.
+void show_jog(const JogView& view, const hmi::Settings& settings);
+/// Shows the four blocks of the card of the work in hand (the tool and its step, the times, the position and the depth, the counters).
+void show_job_card(const hmi::CardText& card);
+/// The bar of the tool changer: the squares of the tools with their places and states, and the window to give each tool its place.
+struct RackView {
+    std::vector<hmi::BarTool> tools;
+    std::vector<int> places;      // the places of the bar the machine defines
+    std::string problems;         // what stops the start (empty when all is well)
+    std::string not_chained;      // the red line when the server did not chain the tool changes (empty otherwise)
+    bool atc = false;             // the machine changes the tools itself: the bar and its window show only then
+};
+void show_rack(const RackView& view, const hmi::Settings& settings);
+/// The window between the stages: the drilling is done and the routing comes next, with the buttons to follow the routing or to stop; an empty text hides it.
+void show_stage(const std::string& text, const hmi::Settings& settings);
 
 }  // namespace ui

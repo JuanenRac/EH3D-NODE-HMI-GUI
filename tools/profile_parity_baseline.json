@@ -1,23 +1,7 @@
 {
   "_comment": "Known differences between EH3D-NODE-HMI-GUI (the generic screen) and EH3D-NODE-BUNGARD-HMI (the same screen for one machine); see docs/PROFILES.md. Take a line out when the difference is closed.",
-  "different": [
-    "tests/test_more.cpp",
-    "tests/test_status.cpp"
-  ],
-  "only_generic": [
-    "tests/test_machine.cpp",
-    "tests/test_rack.cpp"
-  ],
-  "only_bungard": [
-    "core/job_card.hpp",
-    "core/jog_panel.hpp",
-    "tests/test_parity.cpp"
-  ],
-  "settings_not_yet_in_bungard": [
-    "server_user",
-    "server_password",
-    "server_timeout_s",
-    "server_retries",
-    "server_mdns"
-  ]
+  "different": [],
+  "only_generic": [],
+  "only_bungard": [],
+  "settings_not_yet_in_bungard": []
 }

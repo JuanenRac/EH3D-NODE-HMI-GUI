@@ -22,14 +22,14 @@ that has been closed.
 
 ## What is still different
 
-| Difference | Where | What is needed to close it |
-|---|---|---|
-| The panel that moves the machine by hand, its page and its buttons | `core/jog_panel.hpp`, the pages in `main/ui.cpp` and `main/app_main.cpp` of the Bungard screen | Write the page in the generic screen behind `jog_*` and `machine_kind = cnc` (its settings are already read by the shared core), then the Bungard screen needs no code of its own for it |
-| The card under the progress bar (tool, times, position, counters) | `core/job_card.hpp` and the machine page of the Bungard screen | The same: write it in the generic screen, shown for the CNC kind with `tool_bar` on |
-| The parity tests of the desktop program | `tests/test_parity.cpp` | Move with the two parts above |
-| The tests of the kind of machine and of the bar of the tool changer | `tests/test_machine.cpp`, `tests/test_rack.cpp` exist only here | Copy to the Bungard screen with the next copy of the firmware base |
-| The lines of the connection settings (`server_user`, `server_password`, `server_timeout_s`, `server_retries`, `server_mdns`) in `hmi.cfg.example` | The generic file has them; the Bungard one does not yet (its core reads them) | Add the lines and the rules of `tools/selftest.py` to the Bungard files, then empty `settings_not_yet_in_bungard` of the baseline |
-| The screens themselves | `main/app_main.cpp`, `main/ui.cpp` | They are not compared; after the two panels above are in the generic screen the Bungard ones are the same file |
+Nothing in the code: `main/app_main.cpp` and `main/ui.cpp` are one text in both repositories once the names of the projects are made equal. What only a CNC machine has (the panel
+that moves the machine by hand, the card of the work in hand, the bar of the tool changer and the visual check of the board) is chosen at run time by `machine_kind` and `tool_bar`,
+so a laser or a pick and place screen gets the plain jog pad and none of them.
 
-When every line above is closed, EH3D-NODE-BUNGARD-HMI holds only its manifest, its profile and its documentation, and the firmware of the Bungard machine is built from the generic
-screen with `profiles/bungard.cfg`. Nothing of the Bungard repository is deleted before that.
+| Difference | Where | Why it stays |
+|---|---|---|
+| The name in the bar of the pages | `EH3D_SCREEN_TITLE` in `main/CMakeLists.txt` of the Bungard screen | The screen of one machine says which one it is |
+| The settings file | `hmi.cfg.example` | The Bungard one is the generic one plus `profiles/bungard.cfg` |
+
+EH3D-NODE-BUNGARD-HMI can now be replaced by this screen with `profiles/bungard.cfg` and its title. That has not been tried on a panel, and the panel by hand still sends nothing to the
+machine (the link for it to the node is not written), so nothing of the Bungard repository is deleted before the screen of the generic repository has run on the hardware.

@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- The README now starts with the name and e-mail of the author.
 - The screen now does what the Bungard screen does: with `machine_kind = cnc` it shows the panel that moves the machine by hand (its moves are not sent to the machine yet), the card of the work in hand under the progress bar and the settings `jog_*`, `tool_bar` and `clock_utc_offset_min` take effect. A laser or a pick and place screen keeps the plain jog pad. The two repositories now build from the same code.
 - **The documents count the 140 settings of the contract:** `docs/SETTINGS_CONTRACT.md` and the README in the eight languages said 111 settings (57 in the file only, 20 through the policy and 34 through the settings route) and now say 140 (69 in the file only, 31 through the policy and 40 through the settings route, 8 of which take any value and 7 of those are the ones the screen may send), as the tests already counted. The unused global `g_selected_file` of `main/ui.cpp`, which the build warned about, is removed. Nothing was tried on a screen.
 

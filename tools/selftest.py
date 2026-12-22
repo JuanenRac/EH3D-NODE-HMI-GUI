@@ -363,7 +363,7 @@ RULES = {
     "jog_speed_slow": _dec(1, 20000), "jog_speed_medium": _dec(1, 20000), "jog_speed_fast": _dec(1, 20000),
     "jog_speed": lambda v: "" if v in ("slow", "medium", "fast") else "not slow, medium or fast",
     "jog_chunk_mm": _dec(0.1, 20), "jog_clearance_mm": _dec(0, 100), "jog_board_z_mm": _dec(0, 500), "jog_below_board_mm": _dec(0, 50),
-    "jog_block_running": _flag, "jog_limits": _flag, "jog_safe_z": _flag,
+    "jog_block_running": _flag, "jog_limits": _flag, "jog_safe_z": _flag, "jog_send": _flag,
     "rack_places": _places, "rack_check": _flag, "rack_chain": _flag, "stage_window": _flag, "clock_utc_offset_min": _offset,
 }
 def _keys(v):

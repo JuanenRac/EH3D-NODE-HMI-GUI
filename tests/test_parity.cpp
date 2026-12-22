@@ -8,6 +8,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 #include <cmath>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "../core/hmi_config.hpp"
 #include "../core/job_card.hpp"
 #include "../core/jog_panel.hpp"
+#include "../core/jog_send.hpp"
 #include "../core/notices.hpp"
 #include "../core/rack.hpp"
 #include "../core/stage_notice.hpp"
@@ -624,6 +626,115 @@ static void the_settings_of_the_panel_the_bar_and_the_stages() {
     CHECK(p[0].key == "jog_steps" && p[0].reason == CfgReason::Range && p[4].reason == CfgReason::Choice && p[10].reason == CfgReason::OnOff);
 }
 
+// ---- the moves of the panel as jogs of the server ------------------------------------------------------------------------------------------
+
+static std::vector<JogOrder> one_move(double dx, double dy, double dz, double feed) {
+    std::vector<JogOrder> v;
+    v.push_back(JogOrder{dx, dy, dz, feed});
+    return v;
+}
+
+static void the_moves_of_the_panel_become_jogs_of_the_server() {
+    std::vector<Request> out;
+    // a step to the right is one request: the path of the machine, one axis, a signed distance and the feed
+    CHECK(jog_requests("m1", one_move(1.5, 0, 0, 1200), 20, out) && out.size() == 1);
+    CHECK(out[0].method == "POST" && out[0].path == "/api/v1/work/machines/m1/jog" && out[0].body == "{\"axis\":\"x\",\"distance_mm\":1.5,\"feed\":1200}");
+    CHECK(jog_requests("m1", one_move(-2, 0, 0, 300), 20, out) && out.size() == 1 && out[0].body == "{\"axis\":\"x\",\"distance_mm\":-2,\"feed\":300}");
+    CHECK(jog_requests("m1", one_move(0, 0.25, 0, 300), 20, out) && out.size() == 1 && out[0].body == "{\"axis\":\"y\",\"distance_mm\":0.25,\"feed\":300}");
+    // Z is positive downwards on the panel and upwards at the server: down is negative there
+    CHECK(jog_requests("m1", one_move(0, 0, 1, 300), 20, out) && out.size() == 1 && out[0].body == "{\"axis\":\"z\",\"distance_mm\":-1,\"feed\":300}");
+    CHECK(jog_requests("m1", one_move(0, 0, -5, 300), 20, out) && out.size() == 1 && out[0].body == "{\"axis\":\"z\",\"distance_mm\":5,\"feed\":300}");
+    // several axes: up first, then across, then down; never down before the head has crossed
+    CHECK(jog_requests("m1", one_move(10, -2, -3, 600), 20, out) && out.size() == 3);
+    CHECK(has(out[0].body, "\"axis\":\"z\"") && has(out[0].body, "\"distance_mm\":3,") && has(out[1].body, "\"axis\":\"x\"") && has(out[2].body, "\"axis\":\"y\"") && has(out[2].body, "\"distance_mm\":-2,"));
+    CHECK(jog_requests("m1", one_move(10, 0, 3, 600), 20, out) && out.size() == 2 && has(out[0].body, "\"axis\":\"x\"") && has(out[1].body, "\"axis\":\"z\"") && has(out[1].body, "\"distance_mm\":-3,"));
+    // a long move goes in stretches of at most the longest jog, and the stretches add up to it
+    CHECK(jog_requests("m1", one_move(45, 0, 0, 1200), 20, out) && out.size() == 3);
+    CHECK(out[0].body == "{\"axis\":\"x\",\"distance_mm\":20,\"feed\":1200}" && out[1].body == out[0].body && out[2].body == "{\"axis\":\"x\",\"distance_mm\":5,\"feed\":1200}");
+    CHECK(jog_requests("m1", one_move(-45, 0, 0, 1200), 20, out) && out.size() == 3 && out[2].body == "{\"axis\":\"x\",\"distance_mm\":-5,\"feed\":1200}");
+    CHECK(jog_requests("m1", one_move(40, 0, 0, 1200), 20, out) && out.size() == 2);
+    // more stretches than the limit: refused as a whole, nothing is sent in part
+    CHECK(!jog_requests("m1", one_move(820, 0, 0, 1200), 20, out) && out.empty());
+    CHECK(jog_requests("m1", one_move(800, 0, 0, 1200), 20, out) && out.size() == 40);
+    // a move too small to be written is left out; if every move is, the answer is yes and there is nothing to send
+    CHECK(jog_requests("m1", one_move(0.00004, 0, 0, 1200), 20, out) && out.empty());
+    CHECK(jog_requests("m1", one_move(0.00004, 3, 0, 1200), 20, out) && out.size() == 1 && has(out[0].body, "\"axis\":\"y\""));
+}
+
+static void a_move_that_cannot_be_sent_safely_is_refused_whole() {
+    const double infinite = std::numeric_limits<double>::infinity();
+    const double not_a_number = std::numeric_limits<double>::quiet_NaN();
+    std::vector<Request> out;
+    Request junk;
+    junk.path = "junk";
+    out.push_back(junk);
+    // the machine: none, or a name that could change the path of the request
+    CHECK(!jog_requests("", one_move(1, 0, 0, 300), 20, out) && out.empty());
+    for (const char* name : {"a/b", "..", "a..b", "m 1", "m?x=1", "m#", "m%2f", "m\n1", "\\m", "m1/../x", "ma\xC3\xB1q"}) {
+        CHECK(!jog_requests(name, one_move(1, 0, 0, 300), 20, out) && out.empty());
+    }
+    CHECK(!jog_requests(std::string(65, 'a'), one_move(1, 0, 0, 300), 20, out));
+    CHECK(jog_requests(std::string(64, 'a'), one_move(1, 0, 0, 300), 20, out) && out.size() == 1);
+    CHECK(jog_requests("Bungard_1.a-b", one_move(1, 0, 0, 300), 20, out) && out.size() == 1 && out[0].path == "/api/v1/work/machines/Bungard_1.a-b/jog");
+    // numbers that are not numbers, feeds out of range, limits out of range, nothing to send
+    CHECK(!jog_requests("m1", one_move(not_a_number, 0, 0, 300), 20, out) && out.empty());
+    CHECK(!jog_requests("m1", one_move(0, infinite, 0, 300), 20, out));
+    CHECK(!jog_requests("m1", one_move(0, 0, -infinite, 300), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, not_a_number), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, infinite), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 0), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, -300), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 30001), 20, out));
+    CHECK(jog_requests("m1", one_move(1, 0, 0, 30000), 20, out) && out.size() == 1);
+    CHECK(!jog_requests("m1", one_move(2.0e6, 0, 0, 300), 20, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 300), 0, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 300), -1, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 300), not_a_number, out));
+    CHECK(!jog_requests("m1", one_move(1, 0, 0, 300), 501, out));
+    CHECK(jog_requests("m1", one_move(1, 0, 0, 300), 500, out) && out.size() == 1);
+    CHECK(!jog_requests("m1", std::vector<JogOrder>(), 20, out) && out.empty());
+    // one bad move among good ones refuses all of them
+    std::vector<JogOrder> two = one_move(1, 0, 0, 300);
+    two.push_back(JogOrder{1, 0, 0, 0});
+    CHECK(!jog_requests("m1", two, 20, out) && out.empty());
+    CHECK(!jog_requests("m1", std::vector<JogOrder>(9, JogOrder{1, 0, 0, 300}), 20, out));
+    // the budget of requests is for the whole set, not for each move
+    CHECK(!jog_requests("m1", std::vector<JogOrder>(8, JogOrder{120, 0, 0, 300}), 20, out) && out.empty());
+}
+
+static void the_panel_and_the_requests_agree() {
+    const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    std::vector<JogOrder> o;
+    std::vector<Request> out;
+    const JogGate free;
+    CHECK(jog.press(JogDir::XPlus, free, o) == JogRefusal::None && jog_requests("m1", o, static_cast<double>(s.jog_max_mm), out) && out.size() == 1);
+    CHECK(out[0].body == "{\"axis\":\"x\",\"distance_mm\":1,\"feed\":1200}");
+    // the longest single move of the panel (the setting jog_max_mm) is one request
+    jog.set_step(4);
+    CHECK(jog.press(JogDir::YPlus, free, o) == JogRefusal::None && jog_requests("m1", o, static_cast<double>(s.jog_max_mm), out) && out.size() == 1);
+    CHECK(out[0].body == "{\"axis\":\"y\",\"distance_mm\":20,\"feed\":1200}");
+    // the way home from there is one move across the table for the panel and one request for each axis of it
+    CHECK(jog.home(free, o) == JogRefusal::None && o.size() == 1 && jog_requests("m1", o, static_cast<double>(s.jog_max_mm), out) && out.size() == 2);
+    CHECK(out[0].body == "{\"axis\":\"x\",\"distance_mm\":-1,\"feed\":1200}" && out[1].body == "{\"axis\":\"y\",\"distance_mm\":-20,\"feed\":1200}");
+}
+
+static void what_came_of_the_moves() {
+    CHECK(jog_outcome(1, 1) == JogSent::Done && jog_outcome(3, 3) == JogSent::Done && jog_outcome(0, 0) == JogSent::Done);
+    CHECK(jog_outcome(0, 1) == JogSent::Refused && jog_outcome(0, 3) == JogSent::Refused);
+    CHECK(jog_outcome(1, 3) == JogSent::Partial && jog_outcome(2, 3) == JogSent::Partial);
+}
+
+static void the_switch_that_sends_the_moves_is_off_by_default() {
+    std::vector<Problem> p;
+    CHECK(!parse_settings("", p).jog_send && p.empty());
+    CHECK(parse_settings("jog_send = on\n", p).jog_send && p.empty());
+    CHECK(!parse_settings("jog_send = off\n", p).jog_send && p.empty());
+    // a typing mistake never turns it on
+    const Settings bad = parse_settings("jog_send = maybe\n", p);
+    CHECK(!bad.jog_send && p.size() == 1 && p[0].key == "jog_send" && p[0].reason == CfgReason::OnOff);
+}
+
 int main() {
     places_of_the_bar();
     chaining_the_programs();
@@ -640,6 +751,11 @@ int main() {
     the_four_places_and_the_orders();
     the_gate_and_a_move_by_hand();
     the_settings_of_the_panel_the_bar_and_the_stages();
+    the_moves_of_the_panel_become_jogs_of_the_server();
+    a_move_that_cannot_be_sent_safely_is_refused_whole();
+    the_panel_and_the_requests_agree();
+    what_came_of_the_moves();
+    the_switch_that_sends_the_moves_is_off_by_default();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

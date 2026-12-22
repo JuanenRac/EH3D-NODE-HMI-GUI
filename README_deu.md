@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Ehrlichkeitscheck - was heute läuft:** Die Regeln des Bildschirms sind in C++17 geschrieben und auf einem Computer getestet: die Einstellungsdatei mit sicheren Standardwerten, das Tor, das jede Bewegung und jeder Spindelbefehl passieren muss (eine Bestätigung auf dem Bildschirm, die Hardware-Stopp-Sperre, die scharfe Verbindung), die gesprochenen Befehle und Hinweise in acht Sprachen, die Bildschirmtexte, die Hoch- und Querformat-Layouts, die Dateien der microSD-Karte und der Client von EH3D-SERVER (die Anfragen, das Lesen der Flotte und der Ablauf eines Auftrags von einer Datei der Karte bis zu seinem Ende). Die ESP-IDF-Firmware mit den LVGL-Bildschirmen ist für das Modul Guition JC8012P4A1C geschrieben und ihre Abbilder werden in GitHub Actions gebaut und mit jeder Version veröffentlicht, **sie wurde aber weder geflasht noch auf einem Modul ausgeführt**; sie hat nie mit einem echten Server gesprochen, und die Bewegungen der Maschine selbst (Tippen, Referenz) warten auf die Verbindung zum Knoten, die noch nicht geschrieben ist.
+**Ehrlichkeitscheck - was heute läuft:** Die Regeln des Bildschirms sind in C++17 geschrieben und auf einem Computer getestet: die Einstellungsdatei mit sicheren Standardwerten, das Tor, das jede Bewegung und jeder Spindelbefehl passieren muss (eine Bestätigung auf dem Bildschirm, die Hardware-Stopp-Sperre, die scharfe Verbindung), die gesprochenen Befehle und Hinweise in acht Sprachen, die Bildschirmtexte, die Hoch- und Querformat-Layouts, die Dateien der microSD-Karte und der Client von EH3D-SERVER (die Anfragen, das Lesen der Flotte und der Ablauf eines Auftrags von einer Datei der Karte bis zu seinem Ende). Die ESP-IDF-Firmware mit den LVGL-Bildschirmen ist für das Modul Guition JC8012P4A1C geschrieben und ihre Abbilder werden in GitHub Actions gebaut und mit jeder Version veröffentlicht, **sie wurde aber weder geflasht noch auf einem Modul ausgeführt**; sie hat nie mit einem echten Server gesprochen, und die Bewegungen der Maschine selbst (Tippen, Referenz) gehen nur mit dem Schalter `jog_send` (standardmäßig aus) an den Server; die direkte Verbindung zum Knoten ist noch nicht geschrieben.
 
 ---
 
@@ -155,7 +155,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Ein Tippfehler in den Einstellungen | ein Wert außerhalb des Bereichs oder ein unbekannter Schlüssel wird gemeldet und der sichere Standard bleibt; kein Schalter öffnet sich durch einen Fehler |
 | Ein Geheimnis in der Firmware oder im Repository | nichts Geheimes ist einkompiliert; das Token ist eine Einstellung in seiner Partition und wird nie angezeigt oder protokolliert |
 
-**Was nicht abgesichert ist:** Der Bildschirm ist kein Sicherheitsgerät und kann den Antrieb der Maschine nicht abschalten; das muss der Hardware-Stopp von selbst tun. Der Bildschirm ist nie auf einem Modul gelaufen, daher bewegt er heute keine Maschine: Sein Client von EH3D-SERVER ist nur auf einem Computer getestet, und die direkte Verbindung für seine eigenen Bewegungen ist nicht geschrieben. Die Spracherkennung wird als Text getestet; der echte Mikrofonweg (Echounterdrückung, Rauschen, Akzente) wurde nicht erprobt. Wer das Modul in der Hand hat, kann die Einstellungsdatei ändern.
+**Was nicht abgesichert ist:** Der Bildschirm ist kein Sicherheitsgerät und kann den Antrieb der Maschine nicht abschalten; das muss der Hardware-Stopp von selbst tun. Der Bildschirm ist nie auf einem Modul gelaufen, daher bewegt er heute keine Maschine: Sein Client von EH3D-SERVER ist nur auf einem Computer getestet, und seine Handbewegungen gehen nur mit dem Schalter `jog_send` (standardmäßig aus) an den Server, und die Spindelbefehle haben noch keine Verbindung. Die Spracherkennung wird als Text getestet; der echte Mikrofonweg (Echounterdrückung, Rauschen, Akzente) wurde nicht erprobt. Wer das Modul in der Hand hat, kann die Einstellungsdatei ändern.
 
 ## 🔌 Schnittstellen
 
@@ -180,6 +180,7 @@ Alles Abgestimmte ist eine Zeile in `hmi.cfg` (kopiere `hmi.cfg.example` in die 
 | `confirm_moves` | on | on / off | verlangt Bestätigung zum Bewegen: nur auf dem Prüfstand ausschalten |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | wie lange eine Bestätigung wartet |
 | `jog_max_mm` | 20 | 1 - 200 | die längste einzelne Tippbewegung, die der Bildschirm sendet |
+| `jog_send` | off | on / off | die Bewegungen des Handbedienfelds als Tippbewegungen der Maschine an den Server senden (ein Schritt auf einmal; eine gehaltene Taste wird nie gesendet) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | die höchste angeforderte Spindeldrehzahl (0: startet nie die Spindel) |
 | `spindle_rpm` | 12000 | 0 - 65535 | die Drehzahl, die die Spindeltaste anfordert (0: die Drehzahl des Auftrags); das Tor kürzt sie auf das, was die Spindel liefert |
 | `spindle_over` | clip | clip / refuse | ein Befehl mit mehr Drehzahl, als die Spindel liefert: auf ihre Höchstdrehzahl kürzen und melden, oder ablehnen |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Bekannte Grenzen heute**
 
 * Nichts hat auf einem Modul gelaufen: Die Firmware lässt sich bauen, wurde aber weder geflasht noch erprobt; Panel-Timing und Initialisierungsbefehle sind die Vorgaben des JD9365-Treibers und brauchen vielleicht die dieses Panels.
-* Der Bildschirm erreicht die Maschine nur über einen Auftrag von EH3D-SERVER; seine eigenen Bewegungen (Tippen, Referenz, Spindel) fragen das Tor und warten dann auf die Verbindung zum Knoten, die noch nicht geschrieben ist. Der Client des Servers und die Karte liefen nie auf einem Modul.
+* Der Bildschirm erreicht die Maschine nur über einen Auftrag von EH3D-SERVER; seine Handbewegungen (Tippen, Referenz, ein gemerkter Ort) fragen das Tor und gehen dann, nur mit eingeschaltetem Schalter `jog_send` (standardmäßig aus), als Tippbewegungen der Maschine an den Server, jeweils eine Achse; eine gehaltene Taste wird nie gesendet, und eine Bewegung, die mittendrin scheitert, lässt den Bildschirm vergessen, wo der Kopf ist. Die Spindelbefehle haben noch keine Verbindung. Der Client des Servers und die Karte liefen nie auf einem Modul.
 * Die Pins des Hardware-Stopps, der Hintergrundbeleuchtung und des Verstärkers müssen am Schaltplan der Einheit geprüft werden. Der Touch ist ein GT911 oder ein GSL3680 mit einer Tabelle, die du selbst bereitstellst (sie wird hier nicht verteilt); keiner wurde auf einem Modul erprobt.
 * Spracherkenner und Lautsprecher sind noch nicht in der Firmware; Befehle und Hinweise werden als Text getestet.
 * Die Logik der Desktop-Programme (Formate, Controller, Flotte) wird nicht wiederverwendet: Die Bildschirme folgen dem Desktop-Programm, die Regeln sind aber in C++ neu geschrieben.

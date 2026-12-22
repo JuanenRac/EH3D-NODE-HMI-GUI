@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Honesty check - what actually runs today:** the rules of the screen are written in C++17 and tested on a computer: the settings file with its safe defaults, the gate that every move and every spindle order must pass (a confirmation on the screen, the hardware-stop latch, the armed link), the spoken orders and alerts in eight languages, the texts of the screens, the standing and lying layouts, the files of the microSD card, and the client of EH3D-SERVER (the requests, the reading of the fleet and the flow of a job from a file of the card to its end). The ESP-IDF firmware with the LVGL screens is written for the Guition JC8012P4A1C module and its images are built in GitHub Actions and published with each release, but **it has not been flashed or run on a module**; it has never talked to a real server, and the moves of the machine itself (jog, home) wait for the link to the node, which is not written yet.
+**Honesty check - what actually runs today:** the rules of the screen are written in C++17 and tested on a computer: the settings file with its safe defaults, the gate that every move and every spindle order must pass (a confirmation on the screen, the hardware-stop latch, the armed link), the spoken orders and alerts in eight languages, the texts of the screens, the standing and lying layouts, the files of the microSD card, and the client of EH3D-SERVER (the requests, the reading of the fleet and the flow of a job from a file of the card to its end). The ESP-IDF firmware with the LVGL screens is written for the Guition JC8012P4A1C module and its images are built in GitHub Actions and published with each release, but **it has not been flashed or run on a module**; it has never talked to a real server, and the moves of the machine itself (jog, home) go to the server as jogs only with the switch `jog_send` (off by default); the direct link to the node is not written yet.
 
 ---
 
@@ -155,7 +155,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | A typing mistake in the settings | a value out of range or an unknown key is reported and the safe default stays; no switch opens by a mistake |
 | A secret in the firmware or in the repository | nothing secret is compiled in; the token is a setting in its partition and is never shown or logged |
 
-**What is not defended:** the screen is not a safety device and has no way to cut the machine's drive; the hardware stop must do that on its own. The screen has never run on a module, so today it moves no machine: its client of EH3D-SERVER is only tested on a computer and the direct link for its own moves is not written. Speech recognition runs as text in the tests; the real microphone path (echo cancellation, noise, accents) has not been tried. Someone with the module in their hands can change the settings file.
+**What is not defended:** the screen is not a safety device and has no way to cut the machine's drive; the hardware stop must do that on its own. The screen has never run on a module, so today it moves no machine: its client of EH3D-SERVER is only tested on a computer and its moves by hand go to the server only with the switch `jog_send` (off by default) and the spindle orders have no link yet. Speech recognition runs as text in the tests; the real microphone path (echo cancellation, noise, accents) has not been tried. Someone with the module in their hands can change the settings file.
 
 ## 🔌 Interfaces
 
@@ -180,6 +180,7 @@ Everything tuned is a line of `hmi.cfg` (copy `hmi.cfg.example` to the `config` 
 | `confirm_moves` | on | on / off | the touch alone confirms a move: turn off only on the bench |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | how long a confirmation waits |
 | `jog_max_mm` | 20 | 1 - 200 | the longest single jog the screen sends |
+| `jog_send` | off | on / off | send the moves of the panel that moves the machine by hand to the server as jogs of the machine (one step at a time; a held arrow is never sent) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | the highest spindle speed it asks for (0: it never starts the spindle) |
 | `spindle_rpm` | 12000 | 0 - 65535 | the turns the spindle button asks for (0: the speed the job says); the gate cuts it to what the spindle gives |
 | `spindle_over` | clip | clip / refuse | an order for more turns than the spindle gives: cut to its top speed and say so, or refuse it |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Known limits today**
 
 * Nothing has run on a module: the firmware builds, but it has not been flashed or tried; the panel timing and its initialisation commands are the defaults of the JD9365 driver and may need those of this panel.
-* The screen reaches the machine only through a job of EH3D-SERVER; its own moves (jog, home, spindle) ask the gate and then wait for the link to the node, which is not written yet. The client of the server and the card have never run on a module.
+* The screen reaches the machine only through a job of EH3D-SERVER; its moves by hand (jog, home, a kept place) ask the gate and then, only with the switch `jog_send` on (off by default), go to the server as jogs of the machine, one axis at a time; a held arrow is never sent, and a move that fails part-way makes the screen forget where the head is. The spindle orders have no link yet. The client of the server and the card have never run on a module.
 * The pins of the hardware stop, the backlight and the amplifier must be checked against the schematic of the unit. The touch is a GT911, or a GSL3680 with a table you provide yourself (it is not distributed here); neither has been tried on a module.
 * The speech recogniser and the speaker are not in the firmware yet; the orders and alerts are tested as text.
 * The logic of the desktop programs (formats, controller, fleet) is not reused: the screens follow the desktop program, but the rules are rewritten in C++.

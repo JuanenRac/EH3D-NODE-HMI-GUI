@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verificação de honestidade - o que corre hoje:** as regras do ecrã estão escritas em C++17 e testadas num computador: o ficheiro de definições com os valores seguros por omissão, a comporta que cada movimento e cada ordem do fuso tem de passar (uma confirmação no ecrã, o trinco da paragem por hardware, a ligação armada), as ordens e avisos por voz em oito idiomas, os textos dos ecrãs, os esquemas na vertical e na horizontal, os ficheiros do microSD e o cliente do EH3D-SERVER (os pedidos, a leitura da frota e o fluxo de um trabalho desde um ficheiro do cartão até ao fim). O firmware ESP-IDF com os ecrãs LVGL está escrito para o módulo Guition JC8012P4A1C e as suas imagens são compiladas no GitHub Actions e publicadas com cada versão, mas **não foi gravado nem executado num módulo**; nunca falou com um servidor real, e os movimentos da própria máquina (movimento manual, origem) esperam pela ligação ao nó, que ainda não está escrita.
+**Verificação de honestidade - o que corre hoje:** as regras do ecrã estão escritas em C++17 e testadas num computador: o ficheiro de definições com os valores seguros por omissão, a comporta que cada movimento e cada ordem do fuso tem de passar (uma confirmação no ecrã, o trinco da paragem por hardware, a ligação armada), as ordens e avisos por voz em oito idiomas, os textos dos ecrãs, os esquemas na vertical e na horizontal, os ficheiros do microSD e o cliente do EH3D-SERVER (os pedidos, a leitura da frota e o fluxo de um trabalho desde um ficheiro do cartão até ao fim). O firmware ESP-IDF com os ecrãs LVGL está escrito para o módulo Guition JC8012P4A1C e as suas imagens são compiladas no GitHub Actions e publicadas com cada versão, mas **não foi gravado nem executado num módulo**; nunca falou com um servidor real, e os movimentos da própria máquina (movimento manual, origem) só vão para o servidor com o interruptor `jog_send` (desligado de origem); a ligação direta ao nó ainda não está escrita.
 
 ---
 
@@ -155,7 +155,7 @@ Como as partes deste repositório se encaixam: quem fala com ele, o que contém 
 | Um erro de escrita nas definições | um valor fora do intervalo ou uma chave desconhecida é assinalado e fica o valor seguro por omissão; nenhum interruptor se abre por engano |
 | Um segredo no firmware ou no repositório | nada de secreto é compilado; o token é uma definição na sua partição e nunca é mostrado nem registado |
 
-**O que não está defendido:** o ecrã não é um dispositivo de segurança e não pode cortar o acionamento da máquina; isso tem de o fazer a paragem por hardware por si. O ecrã nunca correu num módulo, por isso hoje não move nenhuma máquina: o seu cliente do EH3D-SERVER só foi testado num computador e a ligação direta para os seus próprios movimentos não está escrita. O reconhecimento de voz é testado como texto; o caminho real do microfone (cancelamento de eco, ruído, sotaques) não foi experimentado. Quem tiver o módulo nas mãos pode alterar o ficheiro de definições.
+**O que não está defendido:** o ecrã não é um dispositivo de segurança e não pode cortar o acionamento da máquina; isso tem de o fazer a paragem por hardware por si. O ecrã nunca correu num módulo, por isso hoje não move nenhuma máquina: o seu cliente do EH3D-SERVER só foi testado num computador e os seus movimentos à mão só vão para o servidor com o interruptor `jog_send` (desligado de origem) e as ordens do fuso ainda não têm ligação. O reconhecimento de voz é testado como texto; o caminho real do microfone (cancelamento de eco, ruído, sotaques) não foi experimentado. Quem tiver o módulo nas mãos pode alterar o ficheiro de definições.
 
 ## 🔌 Interfaces
 
@@ -180,6 +180,7 @@ Tudo o que é afinado é uma linha de `hmi.cfg` (copia `hmi.cfg.example` para a 
 | `confirm_moves` | on | on / off | pede confirmação para mover: desligar só na bancada |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | quanto tempo espera uma confirmação |
 | `jog_max_mm` | 20 | 1 - 200 | o movimento manual mais longo que o ecrã envia |
+| `jog_send` | off | on / off | enviar ao servidor os movimentos do painel manual como movimentos da máquina (um passo de cada vez; uma seta mantida nunca é enviada) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | a velocidade máxima do fuso que pede (0: nunca arranca o fuso) |
 | `spindle_rpm` | 12000 | 0 - 65535 | as rotações que o botão do fuso pede (0: a velocidade do trabalho); a comporta reduz-as ao que o fuso dá |
 | `spindle_over` | clip | clip / refuse | uma ordem com mais rotações do que o fuso dá: reduzida à sua velocidade máxima com aviso, ou recusada |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Limites conhecidos hoje**
 
 * Nada correu num módulo: o firmware compila, mas não foi gravado nem experimentado; a temporização do painel e os comandos de arranque são os predefinidos do controlador JD9365 e podem ser precisos os deste painel.
-* O ecrã só chega à máquina através de um trabalho do EH3D-SERVER; os seus próprios movimentos (movimento manual, origem, fuso) consultam a comporta e depois esperam pela ligação ao nó, que ainda não está escrita. O cliente do servidor e o cartão nunca correram num módulo.
+* O ecrã só chega à máquina através de um trabalho do EH3D-SERVER; os seus movimentos à mão (movimento manual, origem, um lugar guardado) consultam a comporta e depois, só com o interruptor `jog_send` ligado (desligado de origem), vão para o servidor como movimentos da máquina, um eixo de cada vez; uma seta mantida nunca é enviada, e um movimento que falha a meio faz o ecrã esquecer onde está a cabeça. As ordens do fuso ainda não têm ligação. O cliente do servidor e o cartão nunca correram num módulo.
 * Os pinos da paragem por hardware, da retroiluminação e do amplificador têm de ser verificados com o esquema da unidade. O tátil é um GT911, ou um GSL3680 com uma tabela que é o utilizador a fornecer (aqui não é distribuída); nenhum foi experimentado num módulo.
 * O reconhecedor de voz e o altifalante ainda não estão no firmware; as ordens e avisos são testados como texto.
 * A lógica dos programas de secretária (formatos, controlador, frota) não é reutilizada: os ecrãs seguem o programa de secretária, mas as regras são reescritas em C++.

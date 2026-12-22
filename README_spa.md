@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Comprobación de honestidad - lo que se ejecuta hoy:** las reglas de la pantalla están escritas en C++17 y probadas en un ordenador: el fichero de ajustes con sus valores seguros por defecto, la compuerta que debe pasar cada movimiento y cada orden de husillo (una confirmación en la pantalla, el pestillo de la parada por hardware, el enlace armado), las órdenes y avisos por voz en ocho idiomas, los textos de las pantallas, los diseños en vertical y en horizontal, los ficheros de la microSD y el cliente de EH3D-SERVER (las peticiones, la lectura de la flota y el flujo de un trabajo desde un fichero de la tarjeta hasta su final). El firmware de ESP-IDF con las pantallas LVGL está escrito para el módulo Guition JC8012P4A1C y sus imágenes se compilan en GitHub Actions y se publican con cada versión, pero **no se ha grabado ni ejecutado en un módulo**; nunca ha hablado con un servidor real, y los movimientos de la propia máquina (movimiento manual, origen) esperan al enlace con el nodo, que todavía no está escrito.
+**Comprobación de honestidad - lo que se ejecuta hoy:** las reglas de la pantalla están escritas en C++17 y probadas en un ordenador: el fichero de ajustes con sus valores seguros por defecto, la compuerta que debe pasar cada movimiento y cada orden de husillo (una confirmación en la pantalla, el pestillo de la parada por hardware, el enlace armado), las órdenes y avisos por voz en ocho idiomas, los textos de las pantallas, los diseños en vertical y en horizontal, los ficheros de la microSD y el cliente de EH3D-SERVER (las peticiones, la lectura de la flota y el flujo de un trabajo desde un fichero de la tarjeta hasta su final). El firmware de ESP-IDF con las pantallas LVGL está escrito para el módulo Guition JC8012P4A1C y sus imágenes se compilan en GitHub Actions y se publican con cada versión, pero **no se ha grabado ni ejecutado en un módulo**; nunca ha hablado con un servidor real, y los movimientos de la propia máquina (movimiento manual, origen) van al servidor solo con el interruptor `jog_send` (apagado de serie); el enlace directo con el nodo todavía no está escrito.
 
 ---
 
@@ -155,7 +155,7 @@ Cómo encajan las partes de este repositorio: quién habla con él, qué contien
 | Un error de escritura en los ajustes | un valor fuera de rango o una clave desconocida se avisa y se queda el valor seguro por defecto; ningún interruptor se abre por un error |
 | Un secreto en el firmware o en el repositorio | no se compila nada secreto; el token es un ajuste en su partición y nunca se muestra ni se registra |
 
-**Lo que no se defiende:** la pantalla no es un dispositivo de seguridad y no puede cortar el accionamiento de la máquina; eso debe hacerlo la parada por hardware por sí sola. La pantalla nunca se ha ejecutado en un módulo, así que hoy no mueve ninguna máquina: su cliente de EH3D-SERVER solo se ha probado en un ordenador y el enlace directo para sus propios movimientos no está escrito. El reconocimiento de voz se prueba como texto; el camino real del micrófono (cancelación de eco, ruido, acentos) no se ha probado. Quien tenga el módulo en las manos puede cambiar el fichero de ajustes.
+**Lo que no se defiende:** la pantalla no es un dispositivo de seguridad y no puede cortar el accionamiento de la máquina; eso debe hacerlo la parada por hardware por sí sola. La pantalla nunca se ha ejecutado en un módulo, así que hoy no mueve ninguna máquina: su cliente de EH3D-SERVER solo se ha probado en un ordenador y sus movimientos a mano solo van al servidor con el interruptor `jog_send` (apagado de serie) y las órdenes del husillo aún no tienen enlace. El reconocimiento de voz se prueba como texto; el camino real del micrófono (cancelación de eco, ruido, acentos) no se ha probado. Quien tenga el módulo en las manos puede cambiar el fichero de ajustes.
 
 ## 🔌 Interfaces
 
@@ -180,6 +180,7 @@ Todo lo afinado es una línea de `hmi.cfg` (copia `hmi.cfg.example` a la partici
 | `confirm_moves` | on | on / off | pide confirmación para mover: desactívalo solo en el banco de pruebas |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | cuánto espera una confirmación |
 | `jog_max_mm` | 20 | 1 - 200 | el movimiento manual más largo que envía la pantalla |
+| `jog_send` | off | on / off | enviar al servidor los movimientos del panel manual como movimientos de la máquina (un paso cada vez; una flecha mantenida nunca se envía) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | la velocidad máxima de husillo que pide (0: nunca arranca el husillo) |
 | `spindle_rpm` | 12000 | 0 - 65535 | las vueltas que pide el botón del husillo (0: la velocidad que dice el trabajo); la compuerta las recorta a lo que da el husillo |
 | `spindle_over` | clip | clip / refuse | una orden con más vueltas de las que da el husillo: se recorta a su velocidad máxima y se avisa, o se rechaza |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Límites conocidos hoy**
 
 * Nada se ha ejecutado en un módulo: el firmware se compila, pero no se ha grabado ni probado; los tiempos del panel y sus órdenes de arranque son los del controlador JD9365 por defecto y pueden necesitar los de este panel.
-* La pantalla llega a la máquina solo a través de un trabajo de EH3D-SERVER; sus movimientos propios (movimiento manual, origen, husillo) pasan por la compuerta y luego esperan al enlace con el nodo, que todavía no está escrito. El cliente del servidor y la tarjeta nunca se han ejecutado en un módulo.
+* La pantalla llega a la máquina solo a través de un trabajo de EH3D-SERVER; sus movimientos a mano (movimiento manual, origen, un lugar guardado) pasan por la compuerta y luego, solo con el interruptor `jog_send` encendido (apagado de serie), van al servidor como movimientos de la máquina, un eje cada vez; una flecha mantenida nunca se envía, y un movimiento que falla a medias hace que la pantalla olvide dónde está el cabezal. Las órdenes del husillo aún no tienen enlace. El cliente del servidor y la tarjeta nunca se han ejecutado en un módulo.
 * Los pines de la parada por hardware, la retroiluminación y el amplificador hay que comprobarlos con el esquema de la unidad. El táctil es un GT911, o un GSL3680 con una tabla que aportas tú (aquí no se distribuye); ninguno se ha probado en un módulo.
 * El reconocedor de voz y el altavoz todavía no están en el firmware; las órdenes y avisos se prueban como texto.
 * La lógica de los programas de escritorio (formatos, controlador, flota) no se reutiliza: las pantallas siguen al programa de escritorio, pero las reglas se reescriben en C++.

@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Vérification d'honnêteté - ce qui tourne aujourd'hui :** les règles de l'écran sont écrites en C++17 et testées sur un ordinateur : le fichier de réglages avec ses valeurs sûres par défaut, la porte que tout déplacement et tout ordre de broche doit franchir (une confirmation à l'écran, le verrou de l'arrêt matériel, la liaison armée), les ordres et alertes vocaux en huit langues, les textes des écrans, les dispositions en portrait et en paysage, les fichiers de la microSD et le client d'EH3D-SERVER (les requêtes, la lecture de la flotte et le déroulement d'un travail depuis un fichier de la carte jusqu'à sa fin). Le firmware ESP-IDF avec les écrans LVGL est écrit pour le module Guition JC8012P4A1C et ses images sont compilées dans GitHub Actions et publiées avec chaque version, mais **il n'a pas été flashé ni exécuté sur un module** ; il n'a jamais parlé à un vrai serveur, et les déplacements de la machine elle-même (jog, origine) attendent la liaison avec le nœud, pas encore écrite.
+**Vérification d'honnêteté - ce qui tourne aujourd'hui :** les règles de l'écran sont écrites en C++17 et testées sur un ordinateur : le fichier de réglages avec ses valeurs sûres par défaut, la porte que tout déplacement et tout ordre de broche doit franchir (une confirmation à l'écran, le verrou de l'arrêt matériel, la liaison armée), les ordres et alertes vocaux en huit langues, les textes des écrans, les dispositions en portrait et en paysage, les fichiers de la microSD et le client d'EH3D-SERVER (les requêtes, la lecture de la flotte et le déroulement d'un travail depuis un fichier de la carte jusqu'à sa fin). Le firmware ESP-IDF avec les écrans LVGL est écrit pour le module Guition JC8012P4A1C et ses images sont compilées dans GitHub Actions et publiées avec chaque version, mais **il n'a pas été flashé ni exécuté sur un module** ; il n'a jamais parlé à un vrai serveur, et les déplacements de la machine elle-même (jog, origine) ne partent vers le serveur qu'avec l'interrupteur `jog_send` (éteint de série) ; la liaison directe avec le nœud n'est pas encore écrite.
 
 ---
 
@@ -155,7 +155,7 @@ Comment s'assemblent les parties de ce dépôt : qui lui parle, ce qu'il contien
 | Une faute de frappe dans les réglages | une valeur hors plage ou une clé inconnue est signalée et la valeur sûre par défaut reste ; aucun interrupteur ne s'ouvre par erreur |
 | Un secret dans le firmware ou dans le dépôt | rien de secret n'est compilé ; le jeton est un réglage dans sa partition et n'est jamais affiché ni journalisé |
 
-**Ce qui n'est pas défendu :** l'écran n'est pas un dispositif de sécurité et ne peut pas couper l'entraînement de la machine ; l'arrêt matériel doit le faire seul. L'écran n'a jamais tourné sur un module, il ne déplace donc aucune machine aujourd'hui : son client d'EH3D-SERVER n'est testé que sur un ordinateur et la liaison directe pour ses propres déplacements n'est pas écrite. La reconnaissance vocale est testée comme du texte ; le vrai chemin du micro (annulation d'écho, bruit, accents) n'a pas été essayé. Qui a le module en main peut changer le fichier de réglages.
+**Ce qui n'est pas défendu :** l'écran n'est pas un dispositif de sécurité et ne peut pas couper l'entraînement de la machine ; l'arrêt matériel doit le faire seul. L'écran n'a jamais tourné sur un module, il ne déplace donc aucune machine aujourd'hui : son client d'EH3D-SERVER n'est testé que sur un ordinateur et ses déplacements à la main ne partent vers le serveur qu'avec l'interrupteur `jog_send` (éteint de série) et les ordres de broche n'ont pas encore de liaison. La reconnaissance vocale est testée comme du texte ; le vrai chemin du micro (annulation d'écho, bruit, accents) n'a pas été essayé. Qui a le module en main peut changer le fichier de réglages.
 
 ## 🔌 Interfaces
 
@@ -180,6 +180,7 @@ Tout ce qui est ajusté est une ligne de `hmi.cfg` (copiez `hmi.cfg.example` dan
 | `confirm_moves` | on | on / off | demande une confirmation pour déplacer : à désactiver seulement sur le banc |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | combien de temps une confirmation attend |
 | `jog_max_mm` | 20 | 1 - 200 | le plus long jog que l'écran envoie |
+| `jog_send` | off | on / off | envoyer au serveur les déplacements du panneau manuel comme des jogs de la machine (un pas à la fois ; une flèche maintenue n'est jamais envoyée) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | la vitesse de broche maximale demandée (0 : ne démarre jamais la broche) |
 | `spindle_rpm` | 12000 | 0 - 65535 | les tours que demande le bouton de la broche (0 : la vitesse du travail) ; la porte les ramène à ce que donne la broche |
 | `spindle_over` | clip | clip / refuse | un ordre qui demande plus de tours que la broche n'en donne : ramené à sa vitesse maximale avec avertissement, ou refusé |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Limites connues aujourd'hui**
 
 * Rien n'a tourné sur un module : le firmware se compile, mais il n'a été ni flashé ni essayé ; la temporisation de la dalle et ses commandes d'initialisation sont celles par défaut du pilote JD9365 et il faudra peut-être celles de cette dalle.
-* L'écran n'atteint la machine que par un travail d'EH3D-SERVER ; ses propres déplacements (jog, origine, broche) interrogent la porte puis attendent la liaison avec le nœud, pas encore écrite. Le client du serveur et la carte n'ont jamais tourné sur un module.
+* L'écran n'atteint la machine que par un travail d'EH3D-SERVER ; ses déplacements à la main (jog, origine, un emplacement mémorisé) interrogent la porte puis, seulement avec l'interrupteur `jog_send` activé (éteint de série), partent vers le serveur comme des jogs de la machine, un axe à la fois ; une flèche maintenue n'est jamais envoyée, et un déplacement qui échoue à mi-chemin fait oublier à l'écran où est la tête. Les ordres de broche n'ont pas encore de liaison. Le client du serveur et la carte n'ont jamais tourné sur un module.
 * Les broches de l'arrêt matériel, du rétroéclairage et de l'amplificateur sont à vérifier sur le schéma de l'unité. Le tactile est un GT911, ou un GSL3680 avec une table que vous fournissez vous-même (elle n'est pas distribuée ici) ; aucun n'a été essayé sur un module.
 * Le reconnaisseur vocal et le haut-parleur ne sont pas encore dans le firmware ; les ordres et alertes sont testés comme du texte.
 * La logique des programmes de bureau (formats, contrôleur, flotte) n'est pas réutilisée : les écrans suivent le programme de bureau, mais les règles sont réécrites en C++.

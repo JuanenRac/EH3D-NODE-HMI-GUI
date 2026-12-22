@@ -51,6 +51,8 @@ confirm_moves = on
 confirm_timeout_ms = 8000
 # 1..200
 jog_max_mm = 20
+# the moves of the panel that moves the machine by hand go to the server as jogs of the machine (one step at a time, never a held arrow); off, they are refused as not sent
+jog_send = off
 # 0 = the screen never starts the spindle
 spindle_max_rpm = 24000
 # the turns the spindle button asks for (0 = the speed the job says); the gate cuts it to what the spindle of the machine gives

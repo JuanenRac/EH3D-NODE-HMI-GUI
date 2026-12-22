@@ -29,6 +29,7 @@
 #include "../core/job_card.hpp"
 #include "../core/job_memory.hpp"
 #include "../core/jog_panel.hpp"
+#include "../core/jog_send.hpp"
 #include "../core/orientation.hpp"
 #include "../core/quality.hpp"
 #include "../core/sdfiles.hpp"
@@ -61,7 +62,7 @@ static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the 
 
 // what the link task is asked to do
 struct ServerJob {
-    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
+    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
 };
 
 static hmi::FleetView g_fleet;
@@ -99,6 +100,13 @@ static std::atomic<bool> g_cancel_edit{false};  // a stop was touched: a change 
 static hmi::TableSize g_table;  // the table of the machine, as the server says it (asked with the spindle)
 static hmi::JogPanel* g_jog = nullptr;  // the panel that moves the machine by hand (only the application task touches it)
 static std::string g_jog_note;          // why the last press did not move the machine
+// The moves of the panel that go to the server (setting `jog_send`): the application task leaves the moves and the panel that will hold them if they went, the task of the link sends them one
+// request at a time (never again after a failure) and leaves what came of it, and the application task takes it. The moves in `g_jog_moves` and the answer text are guarded by g_lock;
+// `g_jog_state` is the hand-over between the two tasks.
+static std::vector<hmi::JogOrder> g_jog_moves;
+static std::string g_jog_answer;
+static std::atomic<int> g_jog_state{static_cast<int>(hmi::JogSent::Idle)};
+static hmi::JogPanel* g_jog_trial = nullptr;  // the panel as it will be when the moves have gone (only the application task touches it)
 static bool g_finger_down = false;      // an arrow of the panel is under a finger now
 static bool g_estop_now = true;         // the hardware stop is pressed or not yet acknowledged (set by the application loop)
 static std::vector<hmi::WorkMachine> g_work;  // the machines of the plugins, read now and then by the task of the link (only that task touches it)
@@ -408,10 +416,93 @@ static const char* jog_refusal_text(hmi::JogRefusal r) {
     return "";
 }
 
-// The moves of the panel go to the machine through the link to the node, which is not written yet: nothing is sent, so the position the panel keeps is not changed either.
+// The stretches of a held arrow are never sent: a held arrow needs a link that stops the machine when the finger lifts, and a request to the server answers after the move. Nothing is sent, so
+// the position the panel keeps is not changed either.
 static bool send_jog_orders(const std::vector<hmi::JogOrder>& orders) {
-    for (const hmi::JogOrder& o : orders) ESP_LOGI(TAG, "jog %.3f %.3f %.3f at %.0f (not sent: no link to the node)", o.dx, o.dy, o.dz, o.feed);
+    for (const hmi::JogOrder& o : orders) ESP_LOGI(TAG, "jog %.3f %.3f %.3f at %.0f (not sent: a held arrow is not sent)", o.dx, o.dy, o.dz, o.feed);
     return false;
+}
+
+// The moves of one press, to the server (setting `jog_send`): they are left for the task of the link and the panel that will hold them if they went is kept aside; the position the panel shows
+// changes only when the link says they went (`take_jog_answer`). False when the moves cannot be left (another set is on its way, the queue is full).
+static bool queue_jog(const std::vector<hmi::JogOrder>& orders, const hmi::JogPanel& after) {
+    if (g_jog_state.load() == static_cast<int>(hmi::JogSent::Waiting)) return false;
+    delete g_jog_trial;
+    g_jog_trial = new hmi::JogPanel(after);
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_jog_moves = orders;
+    g_jog_answer.clear();
+    xSemaphoreGive(g_lock);
+    g_jog_state.store(static_cast<int>(hmi::JogSent::Waiting));
+    ServerJob job;
+    job.what = ServerJob::Do::Jog;
+    if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
+        g_jog_state.store(static_cast<int>(hmi::JogSent::Idle));
+        return false;
+    }
+    return true;
+}
+
+// What the link said about the moves left for it: they went (the panel takes the new position), none went (the position is kept and the reason is shown) or only a part went (where the head
+// is is not known: the panel forgets its position and the person is told).
+static void take_jog_answer() {
+    const int state = g_jog_state.load();
+    if (state != static_cast<int>(hmi::JogSent::Done) && state != static_cast<int>(hmi::JogSent::Refused) && state != static_cast<int>(hmi::JogSent::Partial)) return;
+    std::string answer;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    answer = g_jog_answer;
+    xSemaphoreGive(g_lock);
+    if (g_jog != nullptr) {
+        if (state == static_cast<int>(hmi::JogSent::Done) && g_jog_trial != nullptr) {
+            *g_jog = *g_jog_trial;
+            g_jog_note.clear();
+        } else if (state == static_cast<int>(hmi::JogSent::Partial)) {
+            g_jog->park();
+            g_jog_note = answer.empty() ? std::string(hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language)) : answer;
+        } else {
+            g_jog_note = answer.empty() ? std::string(hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language)) : answer;
+        }
+    }
+    delete g_jog_trial;
+    g_jog_trial = nullptr;
+    g_jog_state.store(static_cast<int>(hmi::JogSent::Idle));
+    board::lvgl_lock();
+    refresh_jog();
+    board::lvgl_unlock();
+}
+
+// The task of the link sends the moves the panel left for it: each request once, in order, and the first one that is not answered with a 200 ends it. A request is never sent again after a
+// failure (whether the head moved is not known); the answer of the server is shown in the language of the operator.
+static void jog_job() {
+    std::vector<hmi::JogOrder> moves;
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    moves = g_jog_moves;
+    xSemaphoreGive(g_lock);
+    std::vector<hmi::Request> requests;
+    std::string answer;
+    std::size_t answered = 0;
+    const bool built = hmi::jog_requests(g_settings.server_machine, moves, static_cast<double>(g_settings.jog_max_mm), requests);
+    if (!built) {
+        answer = hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language);
+    } else {
+        for (const hmi::Request& req : requests) {
+            hmi::Response r;
+            hmi::CallError error = hmi::CallError::None;
+            if (!srvlink::call(g_settings, req, r, error, 0, 0)) {
+                answer = said(error);
+                break;
+            }
+            if (r.status != 200) {
+                answer = hmi::error_note(r, g_settings.language);
+                break;
+            }
+            ++answered;
+        }
+    }
+    xSemaphoreTake(g_lock, portMAX_DELAY);
+    g_jog_answer = answer;
+    xSemaphoreGive(g_lock);
+    g_jog_state.store(static_cast<int>(built ? hmi::jog_outcome(answered, requests.size()) : hmi::JogSent::Refused));
 }
 
 // A confirmed order of the panel: the moves it makes are worked out on a copy, and the copy is kept only if the moves went.
@@ -445,6 +536,12 @@ static void run_jog(const hmi::Action& go) {
     }
     if (r != hmi::JogRefusal::None) {
         g_jog_note = jog_refusal_text(r);
+        refresh_jog();
+        return;
+    }
+    if (!orders.empty() && g_settings.jog_send) {
+        // to the server: the position the panel shows changes when the link says the moves went (take_jog_answer), not now
+        g_jog_note = queue_jog(orders, trial) ? std::string() : std::string(hmi::note_with(hmi::ScreenNote::Busy, "", g_settings.language));
         refresh_jog();
         return;
     }
@@ -509,6 +606,8 @@ static void link_task(void*) {
         hmi::Response r;
         if (asked && job.what == ServerJob::Do::SettingWrite) {
             setting_write_job();
+        } else if (asked && job.what == ServerJob::Do::Jog) {
+            jog_job();
         } else if (asked && job.what >= ServerJob::Do::Light) {
             quality_job(job);
         } else if (asked) {
@@ -523,6 +622,7 @@ static void link_task(void*) {
                 case ServerJob::Do::Release: req = g_flow.release_request(g_pressed_question); break;
                 // the quality check has its own function (quality_job) and the change of a setting has setting_write_job: they never get here
                 case ServerJob::Do::SettingWrite:
+                case ServerJob::Do::Jog:
                 case ServerJob::Do::Light:
                 case ServerJob::Do::Inspect:
                 case ServerJob::Do::Preset:
@@ -882,6 +982,7 @@ extern "C" void app_main() {
         }
 
         g_estop_now = gate.latched() || pressed;
+        take_jog_answer();  // the moves the link sent to the server: the panel takes the new position, or shows why they did not go
         if (g_jog != nullptr && g_jog->held()) {
             // the stretches of a held arrow, worked out on a copy that is kept only if they went; a stop, a job or the end of the travel ends the hold
             hmi::JogPanel trial = *g_jog;

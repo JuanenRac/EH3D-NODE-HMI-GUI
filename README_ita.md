@@ -24,7 +24,7 @@ GPL-3.0-or-later - see LICENSE
 
 ---
 
-**Verifica di onestà - cosa gira oggi:** le regole dello schermo sono scritte in C++17 e provate su un computer: il file delle impostazioni con i valori sicuri di default, il varco che ogni movimento e ogni ordine al mandrino deve superare (una conferma sullo schermo, il blocco dell'arresto hardware, il collegamento armato), gli ordini e gli avvisi vocali in otto lingue, i testi delle schermate, i layout in verticale e in orizzontale, i file della microSD e il client di EH3D-SERVER (le richieste, la lettura della flotta e il flusso di un lavoro da un file della scheda fino alla fine). Il firmware ESP-IDF con le schermate LVGL è scritto per il modulo Guition JC8012P4A1C e le sue immagini si compilano in GitHub Actions e si pubblicano con ogni versione, ma **non è stato scritto né eseguito su un modulo**; non ha mai parlato con un server reale, e i movimenti della macchina stessa (spostamento, origine) aspettano il collegamento con il nodo, non ancora scritto.
+**Verifica di onestà - cosa gira oggi:** le regole dello schermo sono scritte in C++17 e provate su un computer: il file delle impostazioni con i valori sicuri di default, il varco che ogni movimento e ogni ordine al mandrino deve superare (una conferma sullo schermo, il blocco dell'arresto hardware, il collegamento armato), gli ordini e gli avvisi vocali in otto lingue, i testi delle schermate, i layout in verticale e in orizzontale, i file della microSD e il client di EH3D-SERVER (le richieste, la lettura della flotta e il flusso di un lavoro da un file della scheda fino alla fine). Il firmware ESP-IDF con le schermate LVGL è scritto per il modulo Guition JC8012P4A1C e le sue immagini si compilano in GitHub Actions e si pubblicano con ogni versione, ma **non è stato scritto né eseguito su un modulo**; non ha mai parlato con un server reale, e i movimenti della macchina stessa (spostamento, origine) vanno al server solo con l'interruttore `jog_send` (spento di serie); il collegamento diretto con il nodo non è ancora scritto.
 
 ---
 
@@ -155,7 +155,7 @@ Come si incastrano le parti di questo repository: chi parla con esso, cosa conti
 | Un errore di battitura nelle impostazioni | un valore fuori intervallo o una chiave sconosciuta viene segnalata e resta il valore sicuro di default; nessun interruttore si apre per errore |
 | Un segreto nel firmware o nel repository | nulla di segreto è compilato; il token è un'impostazione nella sua partizione e non viene mai mostrato né registrato |
 
-**Ciò che non è difeso:** lo schermo non è un dispositivo di sicurezza e non può togliere l'azionamento della macchina; deve farlo da solo l'arresto hardware. Lo schermo non ha mai girato su un modulo, quindi oggi non muove alcuna macchina: il suo client di EH3D-SERVER è provato solo su un computer e il collegamento diretto per i suoi movimenti non è scritto. Il riconoscimento vocale è provato come testo; il percorso reale del microfono (cancellazione dell'eco, rumore, accenti) non è stato provato. Chi ha il modulo in mano può cambiare il file delle impostazioni.
+**Ciò che non è difeso:** lo schermo non è un dispositivo di sicurezza e non può togliere l'azionamento della macchina; deve farlo da solo l'arresto hardware. Lo schermo non ha mai girato su un modulo, quindi oggi non muove alcuna macchina: il suo client di EH3D-SERVER è provato solo su un computer e i suoi movimenti a mano vanno al server solo con l'interruttore `jog_send` (spento di serie) e gli ordini del mandrino non hanno ancora un collegamento. Il riconoscimento vocale è provato come testo; il percorso reale del microfono (cancellazione dell'eco, rumore, accenti) non è stato provato. Chi ha il modulo in mano può cambiare il file delle impostazioni.
 
 ## 🔌 Interfacce
 
@@ -180,6 +180,7 @@ Tutto ciò che si regola è una riga di `hmi.cfg` (copia `hmi.cfg.example` nella
 | `confirm_moves` | on | on / off | chiede conferma per muovere: spegnere solo sul banco |
 | `confirm_timeout_ms` | 8000 | 1000 - 60000 | quanto attende una conferma |
 | `jog_max_mm` | 20 | 1 - 200 | il movimento manuale più lungo che lo schermo invia |
+| `jog_send` | off | on / off | inviare al server i movimenti del pannello manuale come spostamenti della macchina (un passo alla volta; una freccia tenuta premuta non viene mai inviata) |
 | `spindle_max_rpm` | 24000 | 0 - 65535 | la velocità massima del mandrino richiesta (0: non avvia mai il mandrino) |
 | `spindle_rpm` | 12000 | 0 - 65535 | i giri che chiede il pulsante del mandrino (0: la velocità del lavoro); il varco li riduce a ciò che il mandrino dà |
 | `spindle_over` | clip | clip / refuse | un ordine con più giri di quelli che il mandrino dà: ridotto alla sua velocità massima con avviso, oppure rifiutato |
@@ -302,7 +303,7 @@ EH3D-NODE-HMI-GUI/
 **Limiti noti oggi**
 
 * Nulla ha girato su un modulo: il firmware si compila, ma non è stato scritto né provato; la temporizzazione del pannello e i comandi di inizializzazione sono quelli predefiniti del driver JD9365 e potrebbero servire quelli di questo pannello.
-* Lo schermo raggiunge la macchina solo tramite un lavoro di EH3D-SERVER; i suoi movimenti diretti (spostamento, origine, mandrino) passano dal varco e poi aspettano il collegamento con il nodo, non ancora scritto. Il client del server e la scheda non hanno mai girato su un modulo.
+* Lo schermo raggiunge la macchina solo tramite un lavoro di EH3D-SERVER; i suoi movimenti a mano (spostamento, origine, un posto salvato) passano dal varco e poi, solo con l'interruttore `jog_send` acceso (spento di serie), vanno al server come spostamenti della macchina, un asse alla volta; una freccia tenuta premuta non viene mai inviata, e uno spostamento che fallisce a metà fa dimenticare allo schermo dove si trova la testa. Gli ordini del mandrino non hanno ancora un collegamento. Il client del server e la scheda non hanno mai girato su un modulo.
 * I pin dell'arresto hardware, della retroilluminazione e dell'amplificatore vanno verificati sullo schema dell'unità. Il touch è un GT911, o un GSL3680 con una tabella che fornisci tu (qui non è distribuita); nessuno dei due è stato provato su un modulo.
 * Il riconoscitore vocale e l'altoparlante non sono ancora nel firmware; ordini e avvisi sono provati come testo.
 * La logica dei programmi desktop (formati, controller, flotta) non è riutilizzata: le schermate seguono il programma desktop, ma le regole sono riscritte in C++.

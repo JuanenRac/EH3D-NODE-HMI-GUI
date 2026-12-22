@@ -337,7 +337,7 @@ static void the_ids_in_a_path_cannot_add_to_it() {
     CHECK(path_id("..").empty() && path_id(".").empty() && path_id("").empty());
     CHECK(path_id(std::string(200, 'a')).size() == 64);
     CHECK(job_cancel_request("x/../../machines/m1/stop").path == "/api/v1/jobs/x....machinesm1stop/cancel");
-    CHECK(machine_stop_request("m1/../x").path == "/api/v1/machines/m1....x/stop");
+    CHECK(machine_stop_request("m1/../x").path == "/api/v1/machines/m1..x/stop");
     CHECK(spindle_request("m 1").path == "/api/v1/machines/m1/spindle");
     CHECK(job_report_request("abc").path == "/api/v1/jobs/abc");
     CHECK(machine_stop_request("bungard-1").path == "/api/v1/machines/bungard-1/stop");

@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.1] - Moves by hand can go to the server, and a stop latches them
+
 ### Added
 
 - **The moves of the panel that moves the machine by hand can go to the server (setting `jog_send`, off by default; written and tested on a computer; the firmware of this change builds in the firmware build (dry run) but nothing was seen on a module):** a step, a home or a go to a kept place goes through the gate as before and, with the switch on, `core/jog_send.hpp` turns it into jogs of the machine (`POST /work/machines/{id}/jog`, one axis, a signed distance and a feed): up first, then across, then down, in stretches of at most `jog_max_mm`. A move that cannot be sent safely (no machine, a name that could change the path, a number that is not one, a feed above 30000, more than 40 requests) is refused as a whole and nothing is sent. The task of the link sends each request once and never sends one again after a failure; the position of the panel changes only when the server answers 200 to all of them, stays where it was when none went, and is forgotten when only a part went. A held arrow is never sent. The tests cover the requests, the order of the axes, the stretches, every refusal, the outcome and the switch.

@@ -1,0 +1,144 @@
+# EH3D-NODE-HMI-GUI: manuale utente
+
+[English](USER_MANUAL.md) · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · **Italiano** · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · [Português](USER_MANUAL_por.md)
+
+Il touch screen generico da 10,1 pollici (Guition JC8012P4A1C, ESP32-P4) per CNC, laser o pick and place. È un client di EH3D-SERVER con lo stesso codice dello schermo Bungard; `machine_kind` e i profili di impostazioni scelgono cosa mostra. Solo una CNC ha il mandrino e il controllo visivo; lo schermo non fa mai sparare un laser né avvia una testa pick and place.
+
+Stato: regole provate al computer contro un server simulato; le immagini si compilano. **Mai scritto o eseguito su un modulo, né collegato a un server o una macchina reali.**
+
+## Cablaggio
+
+**Tutti i pin e i collegamenti seguenti sono quelli definiti dal codice. Nessuno è stato verificato su una scheda reale: considerarli non confermati e controllarli con lo schema della scheda e un multimetro.**
+
+Pin presi dalla demo del produttore del modulo (nuova variante di pannello). Alla macchina non si collega nulla salvo un ingresso di arresto facoltativo.
+
+| Segnale | GPIO |
+|---|---|
+| I2C SDA / SCL | 7 / 8 |
+| I2S MCLK / SCLK / LRCK / DOUT / DIN | 13 / 12 / 10 / 9 / 11 |
+| LCD reset | 27 |
+| Touch reset / INT | 22 / 21 |
+| Backlight (HMI_BACKLIGHT_GPIO) | 23 |
+| Amplifier (HMI_AMP_GPIO) | -1 |
+| Stop (HMI_HW_STOP_GPIO) | -1 |
+
+- Ingresso di arresto: attivo basso con pull-up, letto come contatto normalmente aperto. **Un filo tagliato si legge come un pulsante non premuto.** Il pulsante che toglie potenza deve essere un circuito separato che non dipende dallo schermo.
+- Un modulo con controller touch GSL3680 richiede una tabella fornita da voi: convertirla con `python tools/gsl3680_table.py` in `gsl3680.fw` e metterla sulla scheda o nella partizione config. Non viene distribuita.
+
+## Prima configurazione
+
+1. Prendere l'immagine della release o compilare con `idf.py set-target esp32p4` e `idf.py build`.
+2. In menuconfig impostare `HMI_HW_STOP_GPIO`. Con `hw_stop_required = on` (predefinito) e senza pin, lo schermo rifiuta di comandare la macchina.
+3. Copiare `hmi.cfg.example` in `hmi.cfg` e scriverlo nella partizione `config`. I commenti su righe proprie. Il repository non ha uno strumento che scriva quella partizione.
+4. Impostare `server_host` e `token`, oppure `server_user` e `server_password`; per HTTPS `server_tls = on` e `server_pin`.
+5. Una microSD porta i file dei lavori (e voci facoltative).
+6. Impostare `machine_kind` (`cnc`, `laser` o `pnp`) e aggiungere un profilo come `profiles/bungard.cfg` se adatto.
+
+**Lacuna trovata nel codice: il firmware non attiva alcuna interfaccia di rete (né Wi-Fi tramite l'ESP32-C6 né Ethernet) e non ha un'impostazione per il nome di rete. Così com'è scritto, non ci si può aspettare che lo schermo raggiunga un server su hardware reale finché non viene aggiunta.**
+
+## Schermate
+
+| Pagina | Significato |
+|---|---|
+| Macchine e postazioni | La flotta letta dal server ogni `poll_s` secondi. |
+| Lavoro | File della scheda, quello scelto, dimensione rispetto al piano, invio come lavoro in attesa. |
+| Macchina | Avvio, pausa, arresto, avanzamento; su CNC anche scheda del lavoro, barra utensili e movimenti manuali. |
+| Impostazioni | Lingua, voce, luminosità, valori di `hmi.cfg` e impostazioni del server (sola lettura salvo abilitazione). |
+| Visore | Ancora una scheda vuota. |
+
+La barra in alto mostra il collegamento e segnala dati vecchi. Un movimento o comando mandrino apre una conferma con conto alla rovescia. Una riga di `hmi.cfg` inutilizzabile compare sotto la barra.
+
+## Lo schermo non offre API. Chiama EH3D-SERVER (porta 18200) per flotta, lavori e arresti; tra le richieste:
+
+Lo schermo non offre API. Chiama EH3D-SERVER (porta 18200) per flotta, lavori e arresti; tra le richieste:
+
+```text
+POST /auth/login
+POST /work/machines/{id}/jog
+GET  /api/v1/settings/contract
+GET  /api/v1/settings/values
+```
+
+## Impostazioni
+
+Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta il predefinito sicuro. `hmi.cfg.example` elenca chiavi e intervalli.
+
+| Chiave | Predefinito | Significato |
+|---|---|---|
+| `machine_kind` | `cnc` | `cnc`, `laser` o `pnp`. |
+| `language / theme` | `en / forge` | Lingua e tema. |
+| `orientation` | `auto` | `auto`, `landscape`, `portrait` (`auto` è orizzontale finché non c'è un sensore di inclinazione). |
+| `brightness_percent / idle_dim_s` | `80 / 120` | Luminosità e attenuazione. |
+| `server_host / server_port` | `— / 18200` | Il server; vuoto: non si comanda nulla. Senza TLS solo indirizzo locale. |
+| `server_tls / server_pin` | `off / —` | HTTPS con chiave pubblica fissata. |
+| `server_machine` | — | Macchina del server. |
+| `token` | — | Token, sola scrittura. |
+| `server_user / server_password` | — | Accesso come applicazione `hmi`. |
+| `server_station_key` | — | Chiave di postazione, perché un avvio conti come fatto alla macchina. |
+| `confirm_moves / confirm_timeout_ms` | `on / 8000` | Conferma di movimenti e mandrino. |
+| `jog_max_mm` | `20` | Jog massimo, mm. |
+| `jog_send` | `off` | Inviare al server i movimenti manuali. |
+| `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocità massima (0: mai), richiesta, `clip` o `refuse`. |
+| `drill_format` | `ask` | Formato dei file di foratura che non lo dichiarano. |
+| `hw_stop_required` | `on` | Richiedere l'ingresso di arresto cablato. |
+| `link_idle_ms / stale_after_s` | `3000 / 15` | Collegamento inattivo ed età dei dati. |
+| `stop_retries / stop_retry_ms` | `10 / 1000` | Nuovi tentativi di un arresto non arrivato. |
+| `settings_write / settings_write_keys` | `off / —` | Consentire di cambiare impostazioni del server (amministratore). |
+| `voice_alerts / voice_orders / voice_confirm` | `on / off / off` | Avvisi, comandi e «sì» vocali. |
+| `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Nessun movimento durante un lavoro, limiti, prima alzare Z. |
+| `jog_board_z_mm` | `0` | Profondità della scheda sotto lo zero; 0: Z non si muove a mano. |
+| `rack_places / rack_check` | `1-14 / on` | Posti del cambio utensili e controllo. |
+
+## Sicurezza e comportamento all'arresto
+
+- Arresto, pausa e informazioni passano sempre. Un arresto da schermo, voce o ingresso si aggancia finché non lo si riconosce sullo schermo a pulsante rilasciato.
+- L'arresto ha una sua task e viene ripetuto (`stop_retries`); se non arriva, lo schermo lo dice. **Un arresto via rete può fallire: usare il pulsante fisico.**
+- Movimenti e mandrino chiedono conferma; un comando vocale sempre, e i comandi vocali sono spenti.
+- Senza ingresso di arresto cablato (con `hw_stop_required`) non si comanda la macchina.
+- Una freccia tenuta premuta non viene mai inviata; un movimento fallito a metà fa dimenticare la posizione.
+- Le impostazioni del server cambiano solo con `settings_write`, una chiave elencata e un amministratore; mai a voce.
+- **Questo schermo non è un sistema di sicurezza.**
+
+## Codici di errore
+
+Motivi per cui lo schermo rifiuta un comando (mostrati tradotti):
+
+| Codice | Significato |
+|---|---|
+| `HardwareStop` | Arresto premuto o non riconosciuto. |
+| `NoHardwareStop` | Nessun ingresso di arresto cablato. |
+| `NotArmed` | Macchina non armata. |
+| `VoiceOrdersOff` | Comandi vocali spenti. |
+| `SpindleDisabled` | `spindle_max_rpm = 0`. |
+| `NoSpindleHere` | Questo tipo di macchina non ha mandrino. |
+| `SpindleTooFast` | Oltre il limite e `spindle_over = refuse`. |
+| `JobRunning` | Un lavoro è in corso: niente movimento manuale. |
+
+Un rifiuto del server appare nella vostra lingua se il codice è noto; un problema di `hmi.cfg` indica riga, chiave e motivo.
+
+## Risoluzione dei problemi
+
+| Sintomo | Cosa controllare o fare |
+|---|---|
+| Schermo acceso senza touch. | Modulo GSL3680 senza `gsl3680.fw`; vedere il registro. La tabella di un altro pannello dà posizioni errate. |
+| Nessuna connessione. | Vedere la lacuna di rete sopra; poi `server_host`, porta, regola dell'indirizzo locale, pin. |
+| Ogni movimento rifiutato. | Leggere il motivo: di solito manca il pin di arresto o l'armamento. |
+| Un'impostazione sembra ignorata. | Leggere la riga sotto la barra; niente commento `#` dopo un valore. |
+| Impostazioni del server in sola lettura. | Serve un amministratore con `admin:policy` e `settings_write` qui e sul server. |
+| File di foratura rifiutato. | Impostare `drill_format`; il file non dichiara il formato. |
+| Dati segnati come vecchi. | Il server non aggiorna da `stale_after_s`; controllarlo. |
+
+## Limiti
+
+- File di al massimo 512 KB dalla scheda.
+- Riconoscimento vocale e percorso altoparlante non sono nel firmware.
+- Non sono scritti il collegamento diretto al nodo macchina né i comandi mandrino.
+- Nessun sensore di inclinazione; visore vuoto.
+- Nessuna attivazione della rete (vedere Prima configurazione).
+- Non è stato provato su un pannello che questo schermo con `profiles/bungard.cfg` sostituisca quello Bungard.
+
+## Display, touch, audio, scheda, ingresso di arresto, rete, collegamento al server, aggiornamento e ritorno: nulla ha funzionato su un modulo.
+
+Display, touch, audio, scheda, ingresso di arresto, rete, collegamento al server, aggiornamento e ritorno: nulla ha funzionato su un modulo.
+
+Seguire HARDWARE_CHECKLIST.md; `python tools/selftest.py` controlla `hmi.cfg` senza hardware.

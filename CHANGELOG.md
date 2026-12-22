@@ -10,6 +10,9 @@ All notable changes to this project are documented here.
 ### Security
 
 - **CHANGE OF BEHAVIOUR: the hardware stop input now expects a normally closed (NC) contact (written and tested on a computer; the firmware of this change is NOT compiled and nothing was seen on a module):** until now the input was read as a normally open contact, so a cut wire read as a released button. From this version a closed loop to ground is "released", and an open one (a press, a cut wire, nothing connected to a named pin) stops. **Whoever has a normally open button must set `hw_stop_normally_open = on` in `hmi.cfg`**, or the screen stays stopped; with that setting a cut wire is not detected. A pin that cannot be set up counts as pressed. A screen with no stop pin (`HMI_HW_STOP_GPIO` -1, the factory build) behaves as before. `HMI_HW_STOP_ACTIVE_LOW` now only says whether the contact closes to ground or to 3V3. `docs/HARDWARE.md` has the wiring and the bench test with the wire pulled off.
+### Added
+
+- A user manual in eight languages (`docs/USER_MANUAL.md` and its translations), written from the code: wiring as the code defines it, first setup, interfaces, settings, safety, errors, limits and what was never tried on real boards.
 
 ## [0.2.1] - Moves by hand can go to the server, and a stop latches them
 

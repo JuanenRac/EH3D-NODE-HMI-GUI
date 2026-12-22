@@ -15,7 +15,7 @@
 
 namespace hmi {
 
-inline Request work_position_request(const std::string& machine) { return {"GET", "/api/v1/work/machines/" + machine + "/position", ""}; }
+inline Request work_position_request(const std::string& machine) { return {"GET", "/api/v1/work/machines/" + path_id(machine) + "/position", ""}; }
 
 /// The work position in mm. `known` is false while there is nothing to show.
 struct PositionView {

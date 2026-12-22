@@ -13,3 +13,11 @@ The release images are compiled by GitHub Actions, not on the maintainer's compu
 - **A build that never ends:** `build-watchdog.yml` runs every hour and opens an issue `build-stuck` (with the link and how to cancel it) when a run has been queued or running for more than `max_minutes` of `.github/build-watchdog.json` (120). It closes the issue when none is stuck; a scheduled workflow stops after 60 days without activity in the repository, so start it by hand once if it did.
 
 The local build (`build.bat`, `build.sh` and the compiler script of the maintainer) stays for development and for flashing a board by cable.
+
+## The room of the boot loader
+
+On the ESP32-P4 the boot loader sits at `0x2000` and the partition table at `0x8000`, so the boot loader has `0x6000` bytes (24 KiB). The build that was measured (the dry run of the firmware build, ESP-IDF 5.5.5, default log level, with the rollback of a new image on) printed `Bootloader binary size 0x5d40 bytes. 0x2c0 bytes (3%) free.`: any new feature of the boot loader would not fit.
+
+- **What is done:** the log level of the boot loader is `warning` (`CONFIG_BOOTLOADER_LOG_LEVEL_WARN` in `sdkconfig.defaults`), so the boot loader writes only warnings and errors to the serial line. This changes no address: the partition table, the two application slots and the settings partition stay where they are, and an update from the panel still works. The boot loader is written only by flashing through the cable (the update from the panel replaces the application, not the boot loader), so a board that is already in use keeps its old boot loader until it is flashed once.
+- **How to read the result:** the step "Build" of the firmware build prints the same line `Bootloader binary size ... bytes. ... bytes (N%) free.`; compare it with the figure above.
+- **If it is still not enough:** the partition table can be moved up (`CONFIG_PARTITION_TABLE_OFFSET`, for example `0x10000`, with every partition after it moved by the same amount). That is a change of layout: every board must be flashed once through the cable with the complete image (`...-complete.bin`) and the settings partition is not kept, so it is not done without the decision of the owner.

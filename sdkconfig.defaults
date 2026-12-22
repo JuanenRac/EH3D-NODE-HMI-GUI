@@ -28,3 +28,7 @@ CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 
 # An image written by an update is confirmed by the screen after a while (main/image_confirm.hpp); if it resets before that, the boot loader goes back to the previous one.
 CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
+
+# The boot loader of the ESP32-P4 has 0x6000 bytes (from 0x2000 to the partition table at 0x8000) and with the default log level it filled all but 3 %: only warnings and errors are logged, which leaves room
+# for the next change of the boot loader without moving the partition table (docs/BUILD.md, "The room of the boot loader").
+CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y

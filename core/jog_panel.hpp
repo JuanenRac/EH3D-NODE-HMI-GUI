@@ -30,7 +30,7 @@ struct JogPos {
 enum class JogDir { XMinus, XPlus, YMinus, YPlus, ZUp, ZDown };
 
 /// Why a press did not move the machine.
-enum class JogRefusal { None, Job, Estop, Limit, RaiseZ };
+enum class JogRefusal { None, Job, Estop, Limit, RaiseZ, Unknown };
 
 /// What forbids a move at this moment, told by the application.
 struct JogGate {
@@ -118,12 +118,27 @@ public:
 
     // ---- where the head is
     const JogPos& pos() const { return pos_; }
-    /// The place the machine reports (the server says it), when the head was moved by something else.
-    void set_pos(const JogPos& p) { pos_ = p; }
+    /// True when the place of the head is known: a panel that has just started does not know it, and neither does one after a move whose result is not known. No move is made, and no
+    /// limit of the travel is trusted, from a place that is not known.
+    bool known() const { return known_; }
+    /// The place the machine reports (the server says it), when the head was moved by something else; the place is known from then on.
+    void set_pos(const JogPos& p) {
+        pos_ = p;
+        known_ = true;
+    }
+    /// The place of the head is not known (a start, or a move that may or may not have gone): nothing moves until the server has said it. The kept places stay.
+    void forget() {
+        pos_ = JogPos{};
+        held_ = false;
+        touched_ = false;
+        known_ = false;
+    }
+    /// The head is at the zero of the machine, as a person has just brought it there (a test of the panel); a start is not that.
     void park() {
         pos_ = JogPos{};
         held_ = false;
         touched_ = false;
+        known_ = true;
     }
     bool touched() const { return touched_; }
     bool held() const { return held_; }
@@ -251,6 +266,7 @@ private:
     JogRefusal check(const JogGate& g) const {
         if (g.estop) return JogRefusal::Estop;
         if (g.job_running && block_running_) return JogRefusal::Job;
+        if (!known_) return JogRefusal::Unknown;
         return JogRefusal::None;
     }
 
@@ -303,6 +319,7 @@ private:
     JogDir dir_ = JogDir::XPlus;
     double owed_s_ = 0;
     bool touched_ = false;
+    bool known_ = false;
     JogPos places_[kPlaces];
     bool has_place_[kPlaces] = {false, false, false, false};
 };

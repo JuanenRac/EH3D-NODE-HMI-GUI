@@ -68,6 +68,8 @@ struct ServerJob {
 static hmi::FleetView g_fleet;
 static bool g_fleet_new = false;
 static hmi::PositionView g_position;  // where the CNC machine is, as the task of the link last read it (guarded by g_lock)
+static std::uint32_t g_position_seq = 0;    // the number of that reading (guarded by g_lock)
+static std::uint32_t g_position_after = 0;  // the first reading that was taken after the last jog was answered (guarded by g_lock): an earlier one is not where the head is now
 static bool g_server_ok = false;
 static hmi::LinkTracker g_link;                    // the state of the link and the age of the data (guarded by g_lock)
 static hmi::Link g_link_said = hmi::Link::Unknown; // the state the operator was last told about
@@ -106,6 +108,10 @@ static std::string g_jog_note;          // why the last press did not move the m
 static std::vector<hmi::JogOrder> g_jog_moves;
 static std::string g_jog_answer;
 static std::atomic<int> g_jog_state{static_cast<int>(hmi::JogSent::Idle)};
+static hmi::JogHalt g_jog_halt;                   // a stop was asked: the jog on its way sends no more requests, and none starts until the operator acknowledges
+static hmi::JogSync g_jog_sync;                   // brings the place of the head from the readings of the server (the application task only)
+static std::atomic<bool> g_gate_stop{false};      // a stop of the screen or the voice: the application task latches the gate with it
+static bool g_halt_release_due = false;           // the operator acknowledged the stop: the halt of the jogs ends once no jog is on its way (the application task only)
 static hmi::JogPanel* g_jog_trial = nullptr;  // the panel as it will be when the moves have gone (only the application task touches it)
 static bool g_finger_down = false;      // an arrow of the panel is under a finger now
 static bool g_estop_now = true;         // the hardware stop is pressed or not yet acknowledged (set by the application loop)
@@ -231,6 +237,8 @@ static std::string said(hmi::CallError e) { return hmi::call_error_text(e, g_set
 // the task is woken. Any other request is queued; one that does not fit is remembered, and the application task tells the operator that a touch was not taken.
 static void post(const ui::Request& r) {
     if (r.what == ui::What::Action && r.action.kind == hmi::Kind::Stop) {
+        g_jog_halt.ask();
+        g_gate_stop.store(true);
         g_stop_latch.ask();
         g_cancel_edit.store(true);
         if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
@@ -378,6 +386,8 @@ static void stop_task(void*) {
 
 // A stop from the voice or the hardware input (the touch screen sets the flag itself, in `post`): asks the stop task to cancel the job of the machine at once.
 static void request_stop() {
+    g_jog_halt.ask();
+    g_gate_stop.store(true);
     g_stop_latch.ask();
     if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
 }
@@ -396,8 +406,8 @@ static void refresh_jog() {
     v.feeds[1] = g_jog->feed_of(hmi::JogSpeed::Medium);
     v.feeds[2] = g_jog->feed_of(hmi::JogSpeed::Fast);
     for (int i = 0; i < 4; ++i) v.has_place[i] = g_jog->has_place(static_cast<std::size_t>(i));
-    // the head is where the panel put it, and only after it moved it (the machine does not report its position here)
-    v.pos_known = g_jog->touched();
+    // the place of the head is shown only when it is known: a panel that has just started, or whose last move is not known, shows dashes until the server says where the head is
+    v.pos_known = g_jog->known();
     v.x = g_jog->pos().x;
     v.y = g_jog->pos().y;
     v.z = g_jog->pos().z;
@@ -411,6 +421,7 @@ static const char* jog_refusal_text(hmi::JogRefusal r) {
         case hmi::JogRefusal::Estop: return hmi::why_text(hmi::Why::HardwareStop, g_settings.language);
         case hmi::JogRefusal::Limit: return hmi::text(hmi::T::JogLimit, g_settings.language);
         case hmi::JogRefusal::RaiseZ: return hmi::text(hmi::T::JogRaise, g_settings.language);
+        case hmi::JogRefusal::Unknown: return hmi::text(hmi::T::JogUnknown, g_settings.language);
         case hmi::JogRefusal::None: break;
     }
     return "";
@@ -426,7 +437,7 @@ static bool send_jog_orders(const std::vector<hmi::JogOrder>& orders) {
 // The moves of one press, to the server (setting `jog_send`): they are left for the task of the link and the panel that will hold them if they went is kept aside; the position the panel shows
 // changes only when the link says they went (`take_jog_answer`). False when the moves cannot be left (another set is on its way, the queue is full).
 static bool queue_jog(const std::vector<hmi::JogOrder>& orders, const hmi::JogPanel& after) {
-    if (g_jog_state.load() == static_cast<int>(hmi::JogSent::Waiting)) return false;
+    if (g_jog_state.load() == static_cast<int>(hmi::JogSent::Waiting) || g_jog_halt.asked()) return false;
     delete g_jog_trial;
     g_jog_trial = new hmi::JogPanel(after);
     xSemaphoreTake(g_lock, portMAX_DELAY);
@@ -457,7 +468,8 @@ static void take_jog_answer() {
             *g_jog = *g_jog_trial;
             g_jog_note.clear();
         } else if (state == static_cast<int>(hmi::JogSent::Partial)) {
-            g_jog->park();
+            g_jog->forget();  // some of the moves went and some did not, or one was not answered: where the head is is not known until the server says it
+            g_jog_sync.reset();
             g_jog_note = answer.empty() ? std::string(hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language)) : answer;
         } else {
             g_jog_note = answer.empty() ? std::string(hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language)) : answer;
@@ -480,29 +492,31 @@ static void jog_job() {
     xSemaphoreGive(g_lock);
     std::vector<hmi::Request> requests;
     std::string answer;
-    std::size_t answered = 0;
+    hmi::JogRun run;
     const bool built = hmi::jog_requests(g_settings.server_machine, moves, static_cast<double>(g_settings.jog_max_mm), requests);
     if (!built) {
         answer = hmi::note_with(hmi::ScreenNote::MoveNoLink, "", g_settings.language);
     } else {
-        for (const hmi::Request& req : requests) {
-            hmi::Response r;
-            hmi::CallError error = hmi::CallError::None;
-            if (!srvlink::call(g_settings, req, r, error, 0, 0)) {
-                answer = said(error);
-                break;
-            }
-            if (r.status != 200) {
-                answer = hmi::error_note(r, g_settings.language);
-                break;
-            }
-            ++answered;
-        }
+        // before each request the stop is looked at (a jog on its way is cut by the stop of the screen, the voice or the input); a request that was written and not answered is not known
+        // to have failed: the place of the head is forgotten, also when it was the first one
+        run = hmi::jog_run(
+            requests,
+            [&answer](const hmi::Request& req) {
+                hmi::Response r;
+                hmi::CallError error = hmi::CallError::None;
+                const bool reached = srvlink::call(g_settings, req, r, error, 0, 0);
+                if (!reached) answer = said(error);
+                else if (r.status != 200) answer = hmi::error_note(r, g_settings.language);
+                return hmi::jog_reply(reached, error, reached ? r.status : 0);
+            },
+            [] { return g_jog_halt.asked(); });
+        if (run.halted) answer = hmi::why_text(hmi::Why::HardwareStop, g_settings.language);
     }
     xSemaphoreTake(g_lock, portMAX_DELAY);
     g_jog_answer = answer;
+    g_position_after = g_position_seq + 1;  // a reading of the position taken before this moment is not where the head is now
     xSemaphoreGive(g_lock);
-    g_jog_state.store(static_cast<int>(built ? hmi::jog_outcome(answered, requests.size()) : hmi::JogSent::Refused));
+    g_jog_state.store(static_cast<int>(built ? hmi::jog_finish(run, requests.size()) : hmi::JogSent::Refused));
 }
 
 // A confirmed order of the panel: the moves it makes are worked out on a copy, and the copy is kept only if the moves went.
@@ -716,6 +730,7 @@ static void link_task(void*) {
             }
             xSemaphoreTake(g_lock, portMAX_DELAY);
             g_position = position.view();
+            g_position_seq = position.readings();
             xSemaphoreGive(g_lock);
             if (parsed) {
                 xSemaphoreTake(g_lock, portMAX_DELAY);
@@ -967,10 +982,17 @@ extern "C" void app_main() {
     int last_stages = 0;
     bool fleet_stale_shown = false;
     std::uint32_t next_stack_report = board::now_ms() + 5000;
+    bool machine_busy = false;  // a job of another program runs on the machine of the screen (the fleet says it): no move by hand is sent
     for (;;) {
+        // a stop of the screen or the voice latches the gate as the hardware stop does: until the operator acknowledges, no move, no jog and no start passes
+        if (g_gate_stop.exchange(false)) {
+            gate.software_stop();
+            g_halt_release_due = false;
+        }
         bool wired = false, pressed = false;
         board::read_hardware_stop(wired, pressed);
         gate.hardware_stop(wired, pressed);
+        gate.machine_busy(machine_busy);
         if (gate.take_stop_edge()) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too
         gate.link(state.armed);  // `armed` follows the job of the server; until a job runs the gate refuses every move
         gate.tick(board::now_ms());
@@ -983,6 +1005,30 @@ extern "C" void app_main() {
 
         g_estop_now = gate.latched() || pressed;
         take_jog_answer();  // the moves the link sent to the server: the panel takes the new position, or shows why they did not go
+        // the halt of the jogs ends only after the acknowledgement of a stop, and not while a jog is on its way (it must still see the stop)
+        if (g_halt_release_due && !gate.latched() && g_jog_state.load() != static_cast<int>(hmi::JogSent::Waiting)) {
+            g_jog_halt.clear();
+            g_halt_release_due = false;
+        }
+        if (g_jog != nullptr) {
+            // the place of the head comes from the server: a reading taken after the last jog was answered, the same twice in a row; the panel forgets a place the server does not confirm
+            hmi::PositionView reading;
+            std::uint32_t reading_seq = 0, reading_after = 0;
+            xSemaphoreTake(g_lock, portMAX_DELAY);
+            reading = g_position;
+            reading_seq = g_position_seq;
+            reading_after = g_position_after;
+            xSemaphoreGive(g_lock);
+            const bool known_before = g_jog->known();
+            const hmi::JogPos pos_before = g_jog->pos();
+            const bool idle = g_jog_state.load() == static_cast<int>(hmi::JogSent::Idle) && !g_jog->held();
+            g_jog_sync.offer(*g_jog, reading, reading_seq, reading_seq >= reading_after, idle);
+            if (known_before != g_jog->known() || !(pos_before == g_jog->pos())) {
+                board::lvgl_lock();
+                refresh_jog();
+                board::lvgl_unlock();
+            }
+        }
         if (g_jog != nullptr && g_jog->held()) {
             // the stretches of a held arrow, worked out on a copy that is kept only if they went; a stop, a job or the end of the travel ends the hold
             hmi::JogPanel trial = *g_jog;
@@ -1050,7 +1096,7 @@ extern "C" void app_main() {
                     break;
                 }
                 case ui::What::AckRelease:
-                    gate.acknowledge_release();
+                    if (gate.acknowledge_release()) g_halt_release_due = true;
                     break;
                 case ui::What::Cancel:
                     g_editor.cancel();  // the question of a change of a setting, when that is the one on the screen
@@ -1216,7 +1262,8 @@ extern "C" void app_main() {
                     if (ok) {
                         // the tool table of the same name, when the card has one
                         std::string base = r.file;
-                        base.resize(base.rfind('.'));
+                        const std::size_t dot = base.rfind('.');
+                        if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
                         std::string tools;
                         if (hmi::kind_of_file(r.file) != hmi::FileKind::Gcode) board::sd_read(base + (hmi::kind_of_file(r.file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
                         g_flow.set_tools(tools);
@@ -1329,6 +1376,12 @@ extern "C" void app_main() {
         state.percent = g_flow.percent();
         // the machine counts as armed while the job of this screen runs or waits for the operator
         state.armed = g_flow.stage() == hmi::Stage::Running || g_flow.stage() == hmi::Stage::Waiting;
+        // a job of another program on the machine (the fleet shows a job on it, or it is busy or waiting) also blocks the moves by hand
+        machine_busy = false;
+        for (const hmi::MachineRow& m : fleet.machines)
+            if (m.id == g_settings.server_machine && (!m.job_id.empty() || m.state == "busy" || m.state == "waiting")) machine_busy = true;
+        for (const hmi::WorkMachine& w : fleet.work)
+            if (w.id == g_settings.server_machine && !w.job.empty()) machine_busy = true;
         // over for good: finished well, or stopped or failed (kept to go on from). A job that left the machine and that the server has not been asked about is neither
         const bool over = g_flow.settled();
         const bool ended_well = g_flow.ended_well();

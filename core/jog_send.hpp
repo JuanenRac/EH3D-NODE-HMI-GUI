@@ -12,13 +12,16 @@
 // refused as a whole and nothing is sent. A jog is never sent again after a failure: whether it moved is not known. No sockets here: the firmware sends the requests (main/app_main.cpp).
 #pragma once
 
+#include <atomic>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "jog_panel.hpp"
+#include "machine_position.hpp"
 #include "server_link.hpp"
 
 namespace hmi {
@@ -114,5 +117,115 @@ inline JogSent jog_outcome(std::size_t answered, std::size_t total) {
     if (answered >= total) return JogSent::Done;
     return answered == 0 ? JogSent::Refused : JogSent::Partial;
 }
+
+/// What one request told: it went (`Ok`), it certainly did not move the machine (`NotMoved`: nothing was sent, or the server refused it with a 4xx) or nobody knows (`Unknown`: it was
+/// sent and no answer came, or the answer was cut or is not one a jog gets, or the server failed with a 5xx; the machine may have moved).
+enum class JogReply { Ok, NotMoved, Unknown };
+
+/// The meaning of what the link gave back for one request: `reached` is what the call returned, `error` why not, `status` the status of the answer.
+inline JogReply jog_reply(bool reached, CallError error, int status) {
+    if (!reached) {
+        // no server named and no client to send with: nothing left the screen; anything else (no answer, a cut write, a cut answer) may have come after the request was written
+        return (error == CallError::NoServer || error == CallError::Client) ? JogReply::NotMoved : JogReply::Unknown;
+    }
+    if (status == 200) return JogReply::Ok;
+    if (status >= 400 && status <= 499) return JogReply::NotMoved;
+    return JogReply::Unknown;
+}
+
+/// The stop of the screen, the voice or the input, told to the task that sends a jog: it looks at the flag before each request and sends no more. The application task clears it when
+/// a new order is left for the link (a stop that comes before it is the person's refusal of what it was going to send, and the gate holds the next order back until it is acknowledged).
+class JogHalt {
+public:
+    void ask() noexcept { asked_.store(true, std::memory_order_release); }
+    bool asked() const noexcept { return asked_.load(std::memory_order_acquire); }
+    void clear() noexcept { asked_.store(false, std::memory_order_release); }
+
+private:
+    std::atomic<bool> asked_{false};
+};
+
+/// What the sending of the requests of an order came to.
+struct JogRun {
+    std::size_t answered = 0;  // requests that got a 200
+    bool unknown = false;      // one of them may or may not have moved the machine
+    bool halted = false;       // a stop was asked and the rest was not sent
+};
+
+/// Sends the requests one by one, in order: `send(request)` gives the `JogReply` of one and `halted()` says whether a stop was asked. A request is never sent after a stop, after a failure or
+/// after one that is not known; none is ever sent twice.
+template <class Send, class Halted>
+inline JogRun jog_run(const std::vector<Request>& requests, Send&& send, Halted&& halted) {
+    JogRun run;
+    for (const Request& req : requests) {
+        if (halted()) {
+            run.halted = true;
+            break;
+        }
+        const JogReply reply = send(req);
+        if (reply == JogReply::Ok) {
+            ++run.answered;
+            continue;
+        }
+        run.unknown = reply == JogReply::Unknown;
+        break;
+    }
+    return run;
+}
+
+/// How the order ended. Everything went: `Done`. Something is not known (a reply that was lost) or a part went and the rest did not: `Partial`, the place of the head is not known
+/// (also when no request was answered, because the one that was lost may have moved it). Nothing went and nothing is in doubt: `Refused`, the place is as it was.
+inline JogSent jog_finish(const JogRun& run, std::size_t total) {
+    if (run.unknown) return JogSent::Partial;
+    if (run.answered >= total && !run.halted) return JogSent::Done;
+    return run.answered == 0 ? JogSent::Refused : JogSent::Partial;
+}
+
+/// The place of the head in the frame of the panel (Z positive downwards from the zero of the machine) out of the work position the server reports (Z is positive upwards there, as in
+/// the jogs it takes). The two frames share the zero of the machine: this was not seen on a machine.
+inline JogPos jog_pos_from_work(const PositionView& w) { return JogPos{w.x, w.y, w.z == 0.0 ? 0.0 : -w.z}; }
+
+/// Brings the place of the panel from the readings of the server. The panel does not know where the head is at the start nor after a move that may or may not have gone: it takes a
+/// reading only when the same place comes twice in a row (a head that is still moving does not give the same place twice), and a reading that is not where the panel believes the head
+/// is makes the panel forget it first, so nothing moves from a place the server does not confirm.
+class JogSync {
+public:
+    static constexpr double kAgreeMm = 0.2;   // the panel and the server say the same place within this
+    static constexpr double kSteadyMm = 0.05;  // two readings in a row are one place within this
+
+    /// A reading (`seq` is its number, which grows with each reading), taken after the last order of the panel was answered when `settled`; `idle` is true when no order is on its way and
+    /// no arrow is held. True when the panel took the place.
+    bool offer(JogPanel& jog, const PositionView& reading, std::uint32_t seq, bool settled, bool idle) {
+        if (!reading.known || !settled || !idle) return false;
+        if (have_seq_ && seq == seq_) return false;
+        have_seq_ = true;
+        seq_ = seq;
+        const JogPos p = jog_pos_from_work(reading);
+        if (jog.known() && same_place(jog.pos(), p, kAgreeMm)) {
+            have_prev_ = false;
+            return false;
+        }
+        if (jog.known()) jog.forget();
+        if (have_prev_ && same_place(prev_, p, kSteadyMm)) {
+            jog.set_pos(p);
+            have_prev_ = false;
+            return true;
+        }
+        prev_ = p;
+        have_prev_ = true;
+        return false;
+    }
+    /// The readings that were waiting for a second one are dropped (the link was lost, an order went).
+    void reset() { have_prev_ = false; }
+
+private:
+    static bool same_place(const JogPos& a, const JogPos& b, double mm) {
+        return std::fabs(a.x - b.x) <= mm && std::fabs(a.y - b.y) <= mm && std::fabs(a.z - b.z) <= mm;
+    }
+    bool have_seq_ = false;
+    bool have_prev_ = false;
+    std::uint32_t seq_ = 0;
+    JogPos prev_;
+};
 
 }  // namespace hmi

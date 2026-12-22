@@ -41,6 +41,8 @@ Without the file the screen starts without touch and says so in its log. A table
 
 The emergency stop of a machine is a hardware button wired to cut the drive on its own. This screen is not part of that chain: it reads one input to show the state and to refuse moves, and nothing it does can clear a stop. See the README for the rules of the gate.
 
+The input is active low with a pull-up and is read as a normal open contact: a wire that has come loose reads as "not pressed", exactly like a button that is up, so the screen cannot tell a cut wire from a free one, and `wired` only says that a pin is named, not that anything is connected to it. The button that cuts the drive does not depend on the screen; do not rely on this input as the only stop. A stop asked on the screen, by voice or by this input latches the gate: no move by hand, no spindle order and no start passes until the operator acknowledges the stop on the screen, and a move by hand that is on its way sends no more requests after it.
+
 ## Standing up and lying down
 
 The panel is a portrait panel (800 x 1280). Lying down the picture is turned 90 degrees by the display driver (`board::set_rotation`) and the touch is turned with it (`touch_to_screen`, tested). `orientation = auto` follows the way the module is mounted as the application tells it; there is no tilt sensor read yet, so `auto` means lying down until one is.

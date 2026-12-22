@@ -365,6 +365,7 @@ static Settings jog_settings(const char* text) {
 static void the_jog_panel_moves_one_step() {
     const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     const JogGate free;
     CHECK(jog.steps().size() == 5 && jog.step_index() == 2 && close_to(jog.step_mm(), 1) && !jog.continuous() && jog.speed() == JogSpeed::Medium && close_to(jog.feed(), 1200));
@@ -395,6 +396,7 @@ static void the_jog_panel_moves_one_step() {
 static void a_head_outside_a_smaller_table_is_not_thrown_across() {
     const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     const JogGate free{};
     jog.set_pos(JogPos{250, 150, 0});
@@ -410,6 +412,7 @@ static void a_head_outside_a_smaller_table_is_not_thrown_across() {
 static void the_jog_panel_keeps_the_head_clear_of_the_board() {
     const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     const JogGate free;
     jog.set_step(4);  // 20 mm
@@ -430,20 +433,24 @@ static void the_jog_panel_keeps_the_head_clear_of_the_board() {
     // the switch `jog_safe_z` off: the head crosses at any depth
     const Settings loose = jog_settings("jog_board_z_mm = 20\njog_safe_z = off\n");
     JogPanel b(loose, make_jog_limits(300, 200, loose));
+    b.set_pos(JogPos{});
     b.set_step(4);
     b.press(JogDir::ZDown, free, o);
     CHECK(b.press(JogDir::XPlus, free, o) == JogRefusal::None && close_to(o[0].dx, 20));
     // the switch `jog_limits` off: the head is not held inside the table
     const Settings open = jog_settings("jog_limits = off\n");
     JogPanel c(open, make_jog_limits(300, 200, open));
+    c.set_pos(JogPos{});
     CHECK(c.press(JogDir::XMinus, free, o) == JogRefusal::None && close_to(c.pos().x, -1));
     // with no depth of the board in the settings Z does not move by hand
     const Settings flat = jog_settings("");
     JogPanel z(flat, make_jog_limits(300, 200, flat));
+    z.set_pos(JogPos{});
     CHECK(z.press(JogDir::ZDown, free, o) == JogRefusal::Limit);
     // the depth the tool may go below the surface
     const Settings below = jog_settings("jog_board_z_mm = 20\njog_below_board_mm = 0.5\n");
     JogPanel d(below, make_jog_limits(300, 200, below));
+    d.set_pos(JogPos{});
     d.set_step(4);
     d.press(JogDir::ZDown, free, o);
     CHECK(d.press(JogDir::ZDown, free, o) == JogRefusal::None && close_to(jog_clamp(d.pos().z, 0, 100), 20.5));
@@ -452,6 +459,7 @@ static void the_jog_panel_keeps_the_head_clear_of_the_board() {
 static void the_jog_panel_is_blocked_by_a_job_or_the_stop() {
     const Settings s = jog_settings("jog_board_z_mm = 20\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     JogGate running;
     running.job_running = true;
@@ -463,6 +471,7 @@ static void the_jog_panel_is_blocked_by_a_job_or_the_stop() {
     // the switch `jog_block_running` off lets a move go while a job runs; the stop blocks all the same
     const Settings bench = jog_settings("jog_block_running = off\n");
     JogPanel b(bench, make_jog_limits(300, 200, bench));
+    b.set_pos(JogPos{});
     CHECK(b.press(JogDir::XPlus, running, o) == JogRefusal::None);
     JogGate both;
     both.job_running = true;
@@ -473,6 +482,7 @@ static void the_jog_panel_is_blocked_by_a_job_or_the_stop() {
 static void a_held_arrow_goes_in_stretches() {
     const Settings s = jog_settings("jog_continuous = on\njog_chunk_mm = 2\njog_board_z_mm = 20\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     const JogGate free;
     CHECK(jog.continuous());
@@ -515,6 +525,7 @@ static void a_held_arrow_goes_in_stretches() {
 static void the_four_places_and_the_orders() {
     const Settings s = jog_settings("jog_board_z_mm = 20\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     const JogGate free;
     jog.set_step(4);
@@ -705,6 +716,7 @@ static void a_move_that_cannot_be_sent_safely_is_refused_whole() {
 static void the_panel_and_the_requests_agree() {
     const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
     JogPanel jog(s, make_jog_limits(300, 200, s));
+    jog.set_pos(JogPos{});
     std::vector<JogOrder> o;
     std::vector<Request> out;
     const JogGate free;
@@ -735,6 +747,205 @@ static void the_switch_that_sends_the_moves_is_off_by_default() {
     CHECK(!bad.jog_send && p.size() == 1 && p[0].key == "jog_send" && p[0].reason == CfgReason::OnOff);
 }
 
+// ---- the place of the head, a lost answer and the stop ---------------------------------------------------------------------------------------
+
+static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
+    const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    std::vector<JogOrder> o;
+    const JogGate free;
+    // a panel that has just started believes nothing: no press, no home and no place is worked out from a head at 0, 0, 0
+    CHECK(!jog.known());
+    CHECK(jog.press(JogDir::XPlus, free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(jog.press(JogDir::ZDown, free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(jog.home(free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(jog.goto_pos(JogPos{10, 10, 0}, free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(jog.save_place(0) && jog.goto_place(0, free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(!jog.touched());
+    // a held arrow is not held either
+    JogPanel held(jog_settings("jog_continuous = on\n"), make_jog_limits(300, 200, s));
+    CHECK(held.press(JogDir::XPlus, free, o) == JogRefusal::Unknown && !held.held());
+    // the stop and a job still come first
+    JogGate stop;
+    stop.estop = true;
+    CHECK(jog.press(JogDir::XPlus, stop, o) == JogRefusal::Estop);
+    // the server says where the head is: the limits are those of the place, not of the zero
+    jog.set_pos(JogPos{250, 150, 30});
+    CHECK(jog.known() && jog.press(JogDir::XPlus, free, o) == JogRefusal::RaiseZ && o.empty());
+    jog.set_pos(JogPos{250, 150, 0});
+    CHECK(jog.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, 1));
+    // a move that may or may not have gone: the place is forgotten, the places that were kept stay
+    jog.forget();
+    CHECK(!jog.known() && jog.has_place(0) && jog.press(JogDir::XMinus, free, o) == JogRefusal::Unknown && o.empty());
+    // a person who has brought the head to the zero says so
+    jog.park();
+    CHECK(jog.known() && jog.press(JogDir::XPlus, free, o) == JogRefusal::None);
+    // the place the server reports becomes the place of the panel: Z is upwards there and downwards in the panel
+    PositionView w;
+    w.known = true;
+    w.x = 12;
+    w.y = 7;
+    w.z = 3;
+    const JogPos p = jog_pos_from_work(w);
+    CHECK(close_to(p.x, 12) && close_to(p.y, 7) && close_to(p.z, -3));
+    w.z = 0;
+    CHECK(jog_pos_from_work(w).z == 0.0 && !std::signbit(jog_pos_from_work(w).z));
+}
+
+static PositionView reading_at(double x, double y, double z) {
+    PositionView w;
+    w.known = true;
+    w.x = x;
+    w.y = y;
+    w.z = z;
+    return w;
+}
+
+static void the_panel_takes_the_place_of_the_head_from_the_server_only_when_it_is_sure() {
+    const Settings s = jog_settings("jog_board_z_mm = 20\njog_clearance_mm = 5\n");
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    JogSync sync;
+    // nothing known, nothing settled and no reading: nothing is taken
+    CHECK(!sync.offer(jog, PositionView{}, 1, true, true) && !jog.known());
+    CHECK(!sync.offer(jog, reading_at(100, 50, 0), 2, false, true) && !jog.known());  // taken before the last jog was answered
+    CHECK(!sync.offer(jog, reading_at(100, 50, 0), 3, true, false) && !jog.known());  // an order is on its way
+    // one reading is waited on; a second one that is the same place is taken
+    CHECK(!sync.offer(jog, reading_at(100, 50, 0), 4, true, true) && !jog.known());
+    CHECK(!sync.offer(jog, reading_at(100, 50, 0), 4, true, true) && !jog.known());  // the same reading again is not a second one
+    CHECK(sync.offer(jog, reading_at(100.01, 50, 0), 5, true, true) && jog.known() && close_to(jog.pos().x, 100.01) && close_to(jog.pos().y, 50));
+    // a head that is still moving gives two different places: not taken
+    JogPanel moving(s, make_jog_limits(300, 200, s));
+    JogSync sync_moving;
+    CHECK(!sync_moving.offer(moving, reading_at(10, 0, 0), 1, true, true));
+    CHECK(!sync_moving.offer(moving, reading_at(20, 0, 0), 2, true, true) && !moving.known());
+    CHECK(sync_moving.offer(moving, reading_at(20, 0, 0), 3, true, true) && moving.known() && close_to(moving.pos().x, 20));
+    // a reading that agrees with the panel changes nothing
+    CHECK(!sync.offer(jog, reading_at(100.1, 50, 0), 6, true, true) && jog.known() && close_to(jog.pos().x, 100.01));
+    // a reading that does not: the panel forgets its place at once and takes the new one when it is sure
+    CHECK(!sync.offer(jog, reading_at(180, 50, 0), 7, true, true) && !jog.known());
+    CHECK(sync.offer(jog, reading_at(180, 50, 0), 8, true, true) && jog.known() && close_to(jog.pos().x, 180));
+    // the limits then are those of the place the server said: at the end of the table nothing more goes that way
+    std::vector<JogOrder> o;
+    const JogGate free;
+    CHECK(!sync.offer(jog, reading_at(300, 50, 0), 9, true, true) && !jog.known());
+    CHECK(sync.offer(jog, reading_at(300, 50, 0), 10, true, true) && jog.press(JogDir::XPlus, free, o) == JogRefusal::Limit);
+    // a head that is low is raised before it crosses: the Z of the server is upwards
+    CHECK(!sync.offer(jog, reading_at(300, 50, -18), 11, true, true));
+    CHECK(sync.offer(jog, reading_at(300, 50, -18), 12, true, true) && close_to(jog.pos().z, 18));
+    CHECK(jog.press(JogDir::XMinus, free, o) == JogRefusal::RaiseZ);
+    // a reading dropped by reset() does not count as the first of two
+    JogPanel fresh(s, make_jog_limits(300, 200, s));
+    JogSync reset;
+    CHECK(!reset.offer(fresh, reading_at(5, 5, 0), 1, true, true));
+    reset.reset();
+    CHECK(!reset.offer(fresh, reading_at(5, 5, 0), 2, true, true) && !fresh.known());
+}
+
+static void a_lost_answer_is_not_a_jog_that_did_not_move() {
+    // what each way of failing means for the place of the head
+    CHECK(jog_reply(true, CallError::None, 200) == JogReply::Ok);
+    CHECK(jog_reply(true, CallError::None, 409) == JogReply::NotMoved && jog_reply(true, CallError::None, 400) == JogReply::NotMoved && jog_reply(true, CallError::None, 499) == JogReply::NotMoved);
+    CHECK(jog_reply(true, CallError::None, 500) == JogReply::Unknown && jog_reply(true, CallError::None, 503) == JogReply::Unknown);
+    CHECK(jog_reply(true, CallError::None, 0) == JogReply::Unknown && jog_reply(true, CallError::None, -1) == JogReply::Unknown && jog_reply(true, CallError::None, 202) == JogReply::Unknown);
+    CHECK(jog_reply(true, CallError::None, 302) == JogReply::Unknown);
+    CHECK(jog_reply(false, CallError::NoServer, 0) == JogReply::NotMoved && jog_reply(false, CallError::Client, 0) == JogReply::NotMoved);
+    CHECK(jog_reply(false, CallError::NoAnswer, 0) == JogReply::Unknown && jog_reply(false, CallError::Broke, 0) == JogReply::Unknown);
+    CHECK(jog_reply(false, CallError::Send, 0) == JogReply::Unknown && jog_reply(false, CallError::TooLong, 0) == JogReply::Unknown);
+    // the first and only request of a step is lost after it was written: not Refused, the place is forgotten
+    std::vector<Request> one(1, Request{"POST", "/api/v1/work/machines/m1/jog", "{}"});
+    int sent = 0;
+    JogRun run = jog_run(one, [&sent](const Request&) { ++sent; return JogReply::Unknown; }, [] { return false; });
+    CHECK(sent == 1 && run.unknown && run.answered == 0 && !run.halted && jog_finish(run, one.size()) == JogSent::Partial);
+    // the same request refused by the server (a 4xx): nothing moved, the place is kept
+    run = jog_run(one, [](const Request&) { return JogReply::NotMoved; }, [] { return false; });
+    CHECK(!run.unknown && run.answered == 0 && jog_finish(run, one.size()) == JogSent::Refused);
+    // three requests: the third one is lost, the first two went, nothing is sent after it
+    std::vector<Request> three(3, one[0]);
+    sent = 0;
+    run = jog_run(three, [&sent](const Request&) { return ++sent < 3 ? JogReply::Ok : JogReply::Unknown; }, [] { return false; });
+    CHECK(sent == 3 && run.answered == 2 && run.unknown && jog_finish(run, three.size()) == JogSent::Partial);
+    // the second is refused: the third is not sent, and what went is not taken as a whole
+    sent = 0;
+    run = jog_run(three, [&sent](const Request&) { return ++sent < 2 ? JogReply::Ok : JogReply::NotMoved; }, [] { return false; });
+    CHECK(sent == 2 && run.answered == 1 && !run.unknown && jog_finish(run, three.size()) == JogSent::Partial);
+    // all of them went
+    run = jog_run(three, [](const Request&) { return JogReply::Ok; }, [] { return false; });
+    CHECK(run.answered == 3 && jog_finish(run, three.size()) == JogSent::Done);
+    CHECK(jog_finish(JogRun{}, 0) == JogSent::Done);
+}
+
+static void a_stop_cuts_the_jog_on_its_way() {
+    std::vector<Request> forty(kJogSendMaxRequests, Request{"POST", "/api/v1/work/machines/m1/jog", "{}"});
+    // the stop is asked while the fourth request is on its way: it still gets its answer, no fifth is sent, and the place of the head is not known
+    JogHalt halt;
+    int sent = 0;
+    JogRun run = jog_run(forty, [&sent, &halt](const Request&) { if (++sent == 4) halt.ask(); return JogReply::Ok; }, [&halt] { return halt.asked(); });
+    CHECK(sent == 4 && run.halted && run.answered == 4 && !run.unknown && jog_finish(run, forty.size()) == JogSent::Partial);
+    // the stop was asked before the first request: nothing is sent and the place is as it was
+    sent = 0;
+    run = jog_run(forty, [&sent](const Request&) { ++sent; return JogReply::Ok; }, [&halt] { return halt.asked(); });
+    CHECK(sent == 0 && run.halted && run.answered == 0 && jog_finish(run, forty.size()) == JogSent::Refused);
+    // the halt stays until it is cleared, and a clear after the acknowledgement lets the next order go
+    CHECK(halt.asked());
+    halt.clear();
+    CHECK(!halt.asked());
+    sent = 0;
+    run = jog_run(forty, [&sent](const Request&) { ++sent; return JogReply::Ok; }, [&halt] { return halt.asked(); });
+    CHECK(sent == static_cast<int>(forty.size()) && !run.halted && jog_finish(run, forty.size()) == JogSent::Done);
+}
+
+static void a_stop_of_the_screen_latches_the_gate_and_a_job_of_another_program_blocks_the_jog() {
+    Settings s;
+    s.hw_stop_required = false;
+    Gate g(s);
+    CHECK(g.acknowledge_release());
+    const Action jog{Kind::Jog, "jog X +1 mm"};
+    g.link(false);
+    CHECK(g.request(jog, Origin::Touch, 1000).verdict == Verdict::NeedConfirm);
+    // the stop of the screen (or the voice) latches: the order that waited is dropped, nothing new passes, the refusal is that of the stop
+    g.software_stop();
+    Action out;
+    CHECK(g.latched() && !g.pending() && !g.confirm(Origin::Touch, 1100, out));
+    Decision d = g.request(jog, Origin::Touch, 1200);
+    CHECK(d.verdict == Verdict::Refused && d.why == Why::HardwareStop);
+    CHECK(g.request(Action{Kind::Start, "start"}, Origin::Touch, 1200).why == Why::HardwareStop);
+    // a stop is still never held back
+    CHECK(g.request(Action{Kind::Stop, "stop"}, Origin::Touch, 1200).verdict == Verdict::Run);
+    // the operator acknowledges and the next move asks again
+    CHECK(g.acknowledge_release() && !g.latched());
+    CHECK(g.request(jog, Origin::Touch, 1300).verdict == Verdict::NeedConfirm);
+    // a job that another program runs on the machine: the move by hand is refused as for the job of the screen, and a question that waited is not confirmed
+    g.machine_busy(true);
+    CHECK(!g.confirm(Origin::Touch, 1400, out));
+    d = g.request(jog, Origin::Touch, 1400);
+    CHECK(d.verdict == Verdict::Refused && d.why == Why::JobRunning);
+    // it changes nothing else: the other orders keep their rules (they need the job of the screen)
+    CHECK(g.request(Action{Kind::Motion, "home"}, Origin::Touch, 1400).why == Why::NotArmed);
+    g.machine_busy(false);
+    CHECK(g.request(jog, Origin::Touch, 1500).verdict == Verdict::NeedConfirm);
+    // the switch of a bench lets it through, as for the job of the screen
+    Settings bench = s;
+    bench.jog_block_running = false;
+    Gate b(bench);
+    b.acknowledge_release();
+    b.machine_busy(true);
+    CHECK(b.request(jog, Origin::Touch, 1000).verdict == Verdict::NeedConfirm);
+}
+
+static void the_position_watch_counts_its_readings() {
+    PositionWatch w;
+    CHECK(w.readings() == 0);
+    Response r;
+    r.status = 200;
+    r.body = "{\"work_mm\":{\"x\":1,\"y\":2,\"z\":3}}";
+    w.on_answer(true, r);
+    CHECK(w.readings() == 1 && w.view().known);
+    w.on_answer(false, Response());
+    CHECK(w.readings() == 2 && !w.view().known);
+    w.forget();
+    CHECK(w.readings() == 2);
+}
+
 int main() {
     places_of_the_bar();
     chaining_the_programs();
@@ -756,6 +967,12 @@ int main() {
     the_panel_and_the_requests_agree();
     what_came_of_the_moves();
     the_switch_that_sends_the_moves_is_off_by_default();
+    a_panel_that_does_not_know_where_the_head_is_moves_nothing();
+    the_panel_takes_the_place_of_the_head_from_the_server_only_when_it_is_sure();
+    a_lost_answer_is_not_a_jog_that_did_not_move();
+    a_stop_cuts_the_jog_on_its_way();
+    a_stop_of_the_screen_latches_the_gate_and_a_job_of_another_program_blocks_the_jog();
+    the_position_watch_counts_its_readings();
     std::printf("%d checks, %d failed\n", g_checks, g_failed);
     return g_failed == 0 ? 0 : 1;
 }

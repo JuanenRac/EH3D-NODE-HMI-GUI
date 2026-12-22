@@ -8,6 +8,7 @@
 // questions are here, so all of it is tested on a computer.
 #pragma once
 
+#include <cstdint>
 #include <cstdio>
 #include <string>
 
@@ -69,6 +70,7 @@ public:
         return false;
     }
     void on_answer(bool reached, const Response& r) {
+        ++readings_;
         view_ = PositionView{};
         if (!reached) return;
         if (r.status == 200) parse_work_position(r.body, view_);
@@ -77,10 +79,13 @@ public:
     /// The link is lost: what was read is not current any more.
     void forget() { view_ = PositionView{}; }
     const PositionView& view() const { return view_; }
+    /// How many answers have been taken (also those with no position): a number that grows with each one, so a reader can tell a new reading from the one it already has.
+    std::uint32_t readings() const { return readings_; }
 
 private:
     PositionView view_;
     int wait_ = 0;
+    std::uint32_t readings_ = 0;
 };
 
 }  // namespace hmi

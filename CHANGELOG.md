@@ -11,6 +11,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- The total of checks in the README now counts the host tests of the network of the screen (315482 in all).
 - **The screen starts the network stack before it asks the server, also in the image with no network** (found by reading the code, not reproduced on a board): with `server_host` set, the first request was made with no TCP/IP stack started, which stops an ESP32 program. Now it just gets no answer.
 
 ## [0.2.2] - The pinned server certificate can no longer be bypassed (not tried on a board)

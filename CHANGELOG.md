@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.3] - Wi-Fi in the normal image and the amplifier on GPIO 20 (not tried on a board)
+
 ### Changed
 
 - **The normal `p4` image now has the Wi-Fi of the module:** what was the profile `p4-wifi` is the profile `p4`. A build without a board profile still has no network. The Wi-Fi password is kept unencrypted in the flash of the screen. Never run on a module.

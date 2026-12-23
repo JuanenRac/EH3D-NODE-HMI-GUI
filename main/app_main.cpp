@@ -45,6 +45,7 @@
 #include "../core/workflow.hpp"
 #include "board.hpp"
 #include "image_confirm.hpp"
+#include "screen_net.hpp"
 #include "server_link.hpp"
 #include "ui.hpp"
 
@@ -940,6 +941,8 @@ extern "C" void app_main() {
     board::set_brightness(g_settings.brightness_percent);
     if (!board::audio_start()) ESP_LOGW(TAG, "no sound: the alerts are only shown");
     if (!board::sd_mount()) ESP_LOGW(TAG, "no microSD card: files cannot be opened or saved");
+
+    screen_net::start();   // before the tasks that ask the server: a request with no network stack stops the program
 
     g_requests = xQueueCreate(8, sizeof(ui::Request));
     g_to_server = xQueueCreate(4, sizeof(ServerJob));

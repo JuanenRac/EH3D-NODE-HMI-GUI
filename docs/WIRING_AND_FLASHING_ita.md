@@ -39,7 +39,7 @@ Display, touch e audio sono cablati nel modulo; si aggiunge solo l'ingresso di a
 | Abilitazione amplificatore (HMI_AMP_GPIO) | -1 |
 | Ingresso di arresto (HMI_HW_STOP_GPIO) | -1 |
 
-**Il firmware non avvia alcuna rete**: né Wi-Fi (ESP32-C6) né Ethernet, e non c'è un'impostazione per il nome di una rete. Così com'è scritto, lo schermo non può raggiungere EH3D-SERVER su un modulo reale. Programmarlo oggi permette solo di provare lo schermo.
+**Rete.** Il modulo non ha una porta Ethernet (lo schema del produttore non ne mostra), quindi l'unico collegamento è il Wi-Fi del suo ESP32-C6. L'immagine della scheda `p4` **non ha rete**. L'immagine della scheda `p4-wifi` si collega alla rete Wi-Fi indicata sullo schermo (Impostazioni, `Wi-Fi: Imposta`) o sulla console seriale (`wifi set "nome" "password"`, `wifi status`, `wifi forget`). Questa immagine compila ma non ha mai girato su un modulo. La password è conservata non cifrata nella flash dello schermo, mai in `hmi.cfg`.
 
 ## 4. Arresto fisico
 
@@ -73,7 +73,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
 ```
 
-L'immagine completa va all'indirizzo `0x0`; cancella ciò che lo schermo aveva salvato (non la partizione impostazioni a `0xC20000`). `-app.bin` è pensato per aggiornamenti via rete, che questo schermo non ha ancora.
+L'immagine completa va all'indirizzo `0x0`; cancella ciò che lo schermo aveva salvato (non la partizione impostazioni a `0xC20000`). `-app.bin` è pensato per aggiornamenti via rete, che questo schermo non fa ancora.
 
 I file `.sig` sono le firme che il firmware controlla nei propri aggiornamenti; la programmazione via cavo non le controlla, quindi verificare lo SHA-256.
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - I pin liberi del connettore del modulo, il pin dell'amplificatore e la presa della console.
 - Se i pin di retroilluminazione e touch corrispondono al proprio esemplare e quale controller touch monta.
-- Come si comporta lo schermo con `server_host` impostato, dato che non si avvia alcuna rete.
+- Se il Wi-Fi dell'immagine `p4-wifi` funziona: con il firmware presente nell'ESP32-C6 e con la scheda microSD in uso nello stesso momento.

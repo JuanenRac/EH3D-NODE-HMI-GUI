@@ -37,7 +37,7 @@ The display, touch and sound are wired inside the module; you only add the optio
 | Amplifier enable (HMI_AMP_GPIO) | -1 |
 | Stop input (HMI_HW_STOP_GPIO) | -1 |
 
-**The firmware starts no network**: neither Wi-Fi (ESP32-C6) nor Ethernet, and there is no setting for a network name. As written, the screen cannot be expected to reach EH3D-SERVER on a real module. Flashing it today only lets you try the screen itself.
+**Network.** The module has no Ethernet port (the maker's schematic shows none), so the only link is Wi-Fi through its ESP32-C6. The image of the board `p4` has **no network**. The image of the board `p4-wifi` joins the Wi-Fi network you give on the screen (Settings, `Wi-Fi: Set up`) or on the serial console (`wifi set "name" "password"`, `wifi status`, `wifi forget`). That image compiles but has never run on a module. The password is kept unencrypted in the flash of the screen, never in `hmi.cfg`.
 
 ## 4. Physical stop
 
@@ -71,7 +71,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
 ```
 
-The complete image is written at address `0x0`; it erases what the screen had stored (not the settings partition at `0xC20000`). The `-app.bin` file is meant for updates over a network, which this screen does not have yet.
+The complete image is written at address `0x0`; it erases what the screen had stored (not the settings partition at `0xC20000`). The `-app.bin` file is meant for updates over a network, which this screen does not do yet.
 
 The `.sig` files are the signatures that the firmware checks in its own updates; flashing by cable does not check them, so check the SHA-256.
 
@@ -112,4 +112,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - The free pins of the module's header, the amplifier pin and the console socket.
 - Whether the backlight and touch pins match your unit, and which touch controller it carries.
-- How the screen behaves with `server_host` set, given that no network is started.
+- Whether the Wi-Fi of the `p4-wifi` image works: with the firmware the ESP32-C6 comes with, and with the microSD card in use at the same time.

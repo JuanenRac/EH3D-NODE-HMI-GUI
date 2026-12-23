@@ -39,7 +39,7 @@ Display, Touch und Ton sind im Modul verdrahtet; ergänzt wird nur der optionale
 | Verstärker-Freigabe (HMI_AMP_GPIO) | -1 |
 | Stoppeingang (HMI_HW_STOP_GPIO) | -1 |
 
-**Die Firmware startet kein Netzwerk**: weder WLAN (ESP32-C6) noch Ethernet, und es gibt keine Einstellung für einen Netzwerknamen. So wie geschrieben kann der Bildschirm EH3D-SERVER auf einem echten Modul nicht erreichen. Flashen erlaubt heute nur, den Bildschirm selbst auszuprobieren.
+**Netzwerk.** Das Modul hat keinen Ethernet-Anschluss (der Schaltplan des Herstellers zeigt keinen), die einzige Verbindung ist daher das WLAN über seinen ESP32-C6. Das Image des Boards `p4` hat **kein Netzwerk**. Das Image des Boards `p4-wifi` verbindet sich mit dem WLAN, das am Bildschirm (Einstellungen, `Wi-Fi: Einrichten`) oder an der seriellen Konsole (`wifi set "Name" "Passwort"`, `wifi status`, `wifi forget`) angegeben wird. Dieses Image wird gebaut, lief aber nie auf einem Modul. Das Passwort liegt unverschlüsselt im Flash des Bildschirms, nie in `hmi.cfg`.
 
 ## 4. Physischer Stopp
 
@@ -73,7 +73,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
 ```
 
-Das vollständige Image kommt an die Adresse `0x0`; es löscht, was der Bildschirm gespeichert hatte (nicht die Einstellungspartition bei `0xC20000`). `-app.bin` ist für Updates über ein Netzwerk gedacht, das dieser Bildschirm noch nicht hat.
+Das vollständige Image kommt an die Adresse `0x0`; es löscht, was der Bildschirm gespeichert hatte (nicht die Einstellungspartition bei `0xC20000`). `-app.bin` ist für Updates über ein Netzwerk gedacht, die dieser Bildschirm noch nicht ausführt.
 
 Die `.sig`-Dateien sind die Signaturen, die die Firmware bei ihren eigenen Updates prüft; beim Flashen per Kabel werden sie nicht geprüft, also SHA-256 kontrollieren.
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - Freie Pins der Modul-Stiftleiste, der Verstärkerpin und die Konsolenbuchse.
 - Ob Beleuchtungs- und Touchpins zum Exemplar passen und welcher Touch-Controller verbaut ist.
-- Wie sich der Bildschirm mit gesetztem `server_host` verhält, da kein Netzwerk gestartet wird.
+- Ob das WLAN des Images `p4-wifi` funktioniert: mit der Firmware, die der ESP32-C6 mitbringt, und bei gleichzeitig genutzter microSD-Karte.

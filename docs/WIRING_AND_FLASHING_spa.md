@@ -39,7 +39,7 @@ Pantalla, táctil y sonido van cableados dentro del módulo; solo se añade la e
 | Habilitación del amplificador (HMI_AMP_GPIO) | -1 |
 | Entrada de parada (HMI_HW_STOP_GPIO) | -1 |
 
-**El firmware no levanta ninguna red**: ni Wi-Fi (ESP32-C6) ni Ethernet, y no hay ajuste para el nombre de una red. Tal como está escrito, no cabe esperar que la pantalla alcance EH3D-SERVER en un módulo real. Grabarlo hoy solo permite probar la propia pantalla.
+**Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` **no tiene red**. La imagen de la placa `p4-wifi` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
 
 ## 4. Parada física
 
@@ -73,7 +73,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
 ```
 
-La imagen completa se graba en la dirección `0x0`; borra lo que la pantalla hubiera guardado (no la partición de ajustes en `0xC20000`). El `-app.bin` está pensado para actualizaciones por red, que esta pantalla aún no tiene.
+La imagen completa se graba en la dirección `0x0`; borra lo que la pantalla hubiera guardado (no la partición de ajustes en `0xC20000`). El `-app.bin` está pensado para actualizaciones por red, que esta pantalla aún no hace.
 
 Los ficheros `.sig` son las firmas que el firmware comprueba en sus propias actualizaciones; la grabación por cable no las comprueba, así que compruebe el SHA-256.
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - Los pines libres del conector del módulo, el pin del amplificador y la toma de la consola.
 - Si los pines de retroiluminación y táctil coinciden con su unidad y qué controlador táctil lleva.
-- Cómo se comporta la pantalla con `server_host` puesto, dado que no se levanta ninguna red.
+- Si el Wi-Fi de la imagen `p4-wifi` funciona: con el firmware que trae el ESP32-C6 y con la tarjeta microSD en uso a la vez.

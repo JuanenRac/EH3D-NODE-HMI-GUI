@@ -8,6 +8,7 @@
 // has three columns above the bar of the position; standing up the columns stack. The stop button is always on the bar and always works.
 // This has not been run on a module yet. GPL-3.0-or-later.
 #include "ui.hpp"
+#include "ui_net.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -751,6 +752,9 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         lv_label_set_text(fw, hmi::firmware_label(g_version, s.language).c_str());
         lv_obj_set_style_text_color(fw, kDim, 0);
     }
+
+    // the network: what the Wi-Fi is doing and, in an image with a radio, the window to give its name and password
+    ui_net::add(set, s.language);
 
     // the spindle: an order for more turns than the spindle gives is cut to its top speed (clip) or refused (refuse); kept until the next start, hmi.cfg holds the lasting choice
     if (hmi::controls_for(s.machine).spindle) {

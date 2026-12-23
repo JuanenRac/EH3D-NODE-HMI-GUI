@@ -39,7 +39,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 | 功放使能 (HMI_AMP_GPIO) | -1 |
 | 停止输入 (HMI_HW_STOP_GPIO) | -1 |
 
-**固件不启动任何网络**：既没有 Wi-Fi（ESP32-C6）也没有以太网，也没有网络名称的设置项。按现有代码，屏幕在真实模组上无法连接 EH3D-SERVER。现在烧录只能试用屏幕本身。
+**网络。** 该模组没有以太网口（厂家原理图中没有），唯一的连接方式是其 ESP32-C6 的 Wi-Fi。板型 `p4` 的镜像**没有网络**。板型 `p4-wifi` 的镜像会连接到在屏幕上（设置中的 `Wi-Fi: 设置`）或串口控制台上（`wifi set "名称" "密码"`、`wifi status`、`wifi forget`）指定的 Wi-Fi 网络。该镜像可以编译，但从未在模组上运行过。密码未加密地保存在屏幕的闪存中，绝不写入 `hmi.cfg`。
 
 ## 4. 物理急停
 
@@ -73,7 +73,7 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
 ```
 
-完整镜像写入地址 `0x0`；会清除屏幕已保存的内容（不含 `0xC20000` 处的设置分区）。`-app.bin` 用于网络升级，而本屏幕目前还没有网络。
+完整镜像写入地址 `0x0`；会清除屏幕已保存的内容（不含 `0xC20000` 处的设置分区）。`-app.bin` 用于网络升级，而本屏幕目前还不支持。
 
 `.sig` 文件是固件在自身升级时校验的签名；用数据线烧录不会校验它们，因此请核对 SHA-256。
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - 模组排针的空闲引脚、功放引脚和控制台插座。
 - 背光和触摸引脚是否与你的个体一致，以及用的是哪款触摸芯片。
-- 在不启动网络的情况下设置 `server_host` 后屏幕的表现。
+- `p4-wifi` 镜像的 Wi-Fi 是否可用：配合 ESP32-C6 出厂固件，以及同时使用 microSD 卡时。

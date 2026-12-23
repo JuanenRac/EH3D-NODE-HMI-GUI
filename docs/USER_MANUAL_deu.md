@@ -36,7 +36,7 @@ Pins aus dem Demo des Modulherstellers (neue Panel-Variante). Mit der Maschine w
 5. Eine microSD trägt die Auftragsdateien (und optional Stimmen).
 6. `machine_kind` (`cnc`, `laser`, `pnp`) setzen und gegebenenfalls ein Profil wie `profiles/bungard.cfg` anhängen.
 
-**Lücke im Code: Die Firmware startet keine Netzwerkschnittstelle (weder WLAN über den ESP32-C6 noch Ethernet) und hat keine Einstellung für einen Netzwerknamen. So wie geschrieben ist nicht zu erwarten, dass der Bildschirm auf echter Hardware einen Server erreicht, bis das ergänzt ist.**
+**Netzwerk.** Das Modul hat keinen Ethernet-Anschluss (der Schaltplan des Herstellers zeigt keinen), die einzige Verbindung ist daher das WLAN über seinen ESP32-C6. Das Image des Boards `p4` hat **kein Netzwerk**. Das Image des Boards `p4-wifi` verbindet sich mit dem WLAN, das am Bildschirm (Einstellungen, `Wi-Fi: Einrichten`) oder an der seriellen Konsole (`wifi set "Name" "Passwort"`, `wifi status`, `wifi forget`) angegeben wird. Dieses Image wird gebaut, lief aber nie auf einem Modul. Das Passwort liegt unverschlüsselt im Flash des Bildschirms, nie in `hmi.cfg`.
 
 ## Bildschirme
 
@@ -124,7 +124,7 @@ Eine Ablehnung des Servers erscheint in Ihrer Sprache, wenn der Code bekannt ist
 | Symptom | Was prüfen oder tun |
 |---|---|
 | Bild, aber kein Touch. | GSL3680 ohne `gsl3680.fw`; Protokoll lesen. Tabelle eines anderen Panels gibt falsche Positionen. |
-| Keine Verbindung. | Siehe die Netzwerklücke oben; dann `server_host`, Port, Regel für lokale Adresse, Pin. |
+| Keine Verbindung. | Prüfen, ob das Image das von `p4-wifi` ist und was die WLAN-Zeile der Einstellungen sagt (siehe Erste Einrichtung); dann `server_host`, Port, Regel für lokale Adresse, Pin. |
 | Jede Bewegung abgelehnt. | Grund lesen: meist fehlt der Stopp-Pin oder das Scharfschalten. |
 | Einstellung scheint ignoriert. | Zeile unter der Leiste lesen; kein `#`-Kommentar hinter einem Wert. |
 | Servereinstellungen nur lesbar. | Administrator mit `admin:policy` und `settings_write` hier und am Server nötig. |
@@ -137,7 +137,7 @@ Eine Ablehnung des Servers erscheint in Ihrer Sprache, wenn der Code bekannt ist
 - Spracherkennung und Lautsprecherpfad fehlen in der Firmware.
 - Direkte Verbindung zum Maschinenknoten und Spindelbefehle sind nicht geschrieben.
 - Kein Neigungssensor; Betrachter leer.
-- Kein Netzwerkstart (siehe Erste Einrichtung).
+- Das WLAN des Images `p4-wifi` wurde an keinem Modul erprobt; das Image `p4` hat kein Netzwerk, und Ethernet gibt es nicht.
 - Dass dieser Bildschirm mit `profiles/bungard.cfg` den Bungard-Bildschirm ersetzt, wurde an keinem Panel erprobt.
 
 ## Nicht an Hardware erprobt

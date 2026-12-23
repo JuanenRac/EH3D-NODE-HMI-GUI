@@ -643,6 +643,33 @@
           "tree_name": "sdkconfig.board.p4"
         },
         {
+          "name": "sdkconfig.board.p4-wifi",
+          "tree_name": "sdkconfig.board.p4-wifi",
+          "desc": {
+            "en": "the board profile with the Wi-Fi of the module",
+            "es": "el perfil de placa con el Wi-Fi del módulo",
+            "de": "das Board-Profil mit dem WLAN des Moduls",
+            "fr": "le profil de carte avec le Wi-Fi du module",
+            "it": "il profilo di scheda con il Wi-Fi del modulo",
+            "ja": "モジュールの Wi-Fi を使うボードプロファイル",
+            "zh": "使用模组 Wi-Fi 的板型配置",
+            "pt": "o perfil de placa com o Wi-Fi do módulo"
+          }
+        },
+        {
+          "name": "net/",
+          "desc": {
+            "en": "the radio: none, or the ESP32-C6 (p4-wifi)",
+            "es": "la radio: ninguna, o el ESP32-C6 (p4-wifi)",
+            "de": "das Funkmodul: keines oder der ESP32-C6 (p4-wifi)",
+            "fr": "la radio : aucune, ou l'ESP32-C6 (p4-wifi)",
+            "it": "la radio: nessuna, o l'ESP32-C6 (p4-wifi)",
+            "ja": "無線：なし、または ESP32-C6（p4-wifi）",
+            "zh": "无线：无，或 ESP32-C6（p4-wifi）",
+            "pt": "o rádio: nenhum, ou o ESP32-C6 (p4-wifi)"
+          }
+        },
+        {
           "desc": {
             "en": "the exact versions of the components",
             "es": "las versiones exactas de los componentes",

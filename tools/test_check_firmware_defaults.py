@@ -17,7 +17,7 @@ CONFIG_ESP_MAIN_TASK_STACK_SIZE=12288
 CONFIG_FREERTOS_CHECK_STACKOVERFLOW_CANARY=y
 CONFIG_FREERTOS_USE_TRACE_FACILITY=y
 """
-SRC = {"app_main.cpp": 'xTaskCreate(say_task, "say", 8192, nullptr, 3, nullptr);\nxTaskCreate(link_task, "link", 8192, nullptr, 4, nullptr);\nxTaskCreate(stop_task, "stop", 6144, nullptr, 6, &h);\n'}
+SRC = {"app_main.cpp": 'xTaskCreate(say_task, "say", 8192, nullptr, 3, nullptr);\nxTaskCreate(link_task, "link", 8192, nullptr, 4, nullptr);\nxTaskCreate(stop_task, "stop", 6144, nullptr, 6, &h);\n', "screen_net.cpp": 'xTaskCreate(net_task, "net", 6144, nullptr, 3, nullptr);\n'}
 
 
 class FirmwareDefaultsTest(unittest.TestCase):
@@ -49,7 +49,7 @@ class FirmwareDefaultsTest(unittest.TestCase):
         self.assertTrue(any("literal" in b for b in chk.problems_of(GOOD, symbolic)))
 
     def test_a_task_in_a_comment_does_not_count(self):
-        commented = {"app_main.cpp": SRC["app_main.cpp"] + '// xTaskCreate(old_task, "old", 1024, nullptr, 3, nullptr);\n'}
+        commented = {**SRC, "app_main.cpp": SRC["app_main.cpp"] + '// xTaskCreate(old_task, "old", 1024, nullptr, 3, nullptr);\n'}
         self.assertEqual(chk.problems_of(GOOD, commented), [])
 
     def test_a_task_that_is_no_longer_created_fails(self):

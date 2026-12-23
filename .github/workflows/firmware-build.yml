@@ -27,7 +27,7 @@ on:
         required: true
         default: true
       board:
-        description: "Board (empty = every board of this repository: p4)"
+        description: "Board (empty = every board of this repository: p4, p4-wifi)"
         type: string
         required: false
         default: ""
@@ -230,6 +230,36 @@ jobs:
             (cd out && sha256sum ./*.bin | sed 's/^/- /')
             echo "- container: \`$IDF_IMAGE\`"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Every setting of the board profile is in the build
+        shell: bash
+        run: |
+          set -euo pipefail
+          # a setting whose name the components no longer know is dropped without a word: a pin would silently take its default
+          missing=0
+          while IFS= read -r line; do
+            [[ "$line" == CONFIG_* ]] || continue
+            grep -qxF -- "$line" "build/$BOARD/sdkconfig" || { echo "::error::$line of sdkconfig.board.$BOARD is not in the build"; missing=1; }
+          done < "sdkconfig.board.$BOARD"
+          exit "$missing"
+
+      - name: Third-party notices of the components this build holds
+        shell: bash
+        run: |
+          set -eo pipefail
+          . "$IDF_PATH/export.sh" >/dev/null
+          set -u
+          python3 tools/third_party_notices.py "build/$BOARD/project_description.json"
+          mkdir -p notices
+          cp docs/THIRD_PARTY_NOTICES "notices/THIRD_PARTY_NOTICES-$BOARD"
+
+      - name: Upload the notices of this board
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: notices-${{ matrix.board }}
+          path: notices/*
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload the images of this board
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

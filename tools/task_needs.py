@@ -11,6 +11,7 @@ NEEDS = {
     "say": (8192, "plays a recorded notice: the samples of a whole file are in memory"),
     "link": (8192, "every request to the server, the JSON of the fleet and the copies of the job"),
     "stop": (6144, "the stop: short requests with three tries"),
+    "net": (6144, "joins the stored Wi-Fi network: the calls to the radio and the copies of its name and password"),
 }
 
 # The settings of sdkconfig.defaults that keep the screen from freezing or corrupting memory: (key, the least value or the exact one).

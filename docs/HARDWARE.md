@@ -5,7 +5,7 @@ The screen is built on the Guition JC8012P4A1C module:
 | Part | What it is |
 |---|---|
 | Processor | ESP32-P4 with 16 MB of flash and 32 MB of external RAM |
-| Wireless | ESP32-C6 for Wi-Fi and Bluetooth, reached through ESP-Hosted |
+| Wireless | ESP32-C6 for Wi-Fi and Bluetooth, reached through ESP-Hosted (see "The network") |
 | Display | 10.1 inch, 800 x 1280, JD9365 controller on MIPI-DSI, capacitive touch |
 | Sound | ES8311 codec, NS4150 speaker amplifier, ES7210 microphone input with echo cancellation |
 | Storage | a card slot and a battery connector |
@@ -36,6 +36,19 @@ A GSL3680 keeps no program: it is given a table at each start. That table comes 
 3. Put `gsl3680.fw` in the root of the microSD card, or in the settings partition next to `hmi.cfg` (looked at first). `HMI_TOUCH_TABLE_FROM_CARD` switches the card off.
 
 Without the file the screen starts without touch and says so in its log. A table made for another panel gives wrong positions: use the one of your module.
+
+## The network
+
+The module has **no Ethernet port**: the maker's schematic (PWR, LCD, P4, connectors, C6, USB, codec) has no PHY and no RJ45, so there is nothing to drive for a cable. The only link is the Wi-Fi of the ESP32-C6, reached over SDIO with ESP-Hosted. The rule of the screen is in `core/screen_net.hpp`: a wired port wins while its cable is in, else Wi-Fi; on this module only Wi-Fi exists.
+
+| Image (board) | Network |
+|---|---|
+| `p4` | none: `net/off`, no pin towards the C6 is driven |
+| `p4-wifi` | `net/hosted`: Wi-Fi station through the C6 (`esp_hosted` 2.11.7, `esp_wifi_remote` 1.2) |
+
+`p4-wifi` uses these pins of the ESP32-P4, taken from the maker's schematic and demo, **not measured on a unit**: SDIO slot 1, 4 bits, 40 MHz: CLK 18, CMD 19, D0 14, D1 15, D2 16, D3 17; reset of the C6 54 (active high). The C6 needs a firmware of ESP-Hosted of the same major version; what the module comes with has not been checked, and it is re-flashed through the 6-pin connector of the C6 (its UART, IO9 and EN). The microSD card (slot 0) and the C6 (slot 1) share the SDMMC controller: both at once is the first thing to check on the bench.
+
+The network is given on the screen (Settings, Wi-Fi) or on the UART console: `wifi set "name" "password"`, `wifi status`, `wifi forget`. It is kept in NVS, **not encrypted**, never in `hmi.cfg`, the repository or the log. Bench test before use: set a network, check the address in Settings, ask the server, take the access point away and give it back, and repeat with a card in the slot.
 
 ## The stop
 

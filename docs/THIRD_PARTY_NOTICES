@@ -14,11 +14,16 @@ Components
 
 idf | 5.5.5 | Apache-2.0
 espressif/cmake_utilities | 0.5.3 | Apache-2.0
+espressif/eppp_link | 1.1.7 | Apache-2.0
 espressif/esp_codec_dev | 1.5.11 | Apache-2.0 and MIT
+espressif/esp_hosted | 2.11.7 | Apache-2.0 and BSD
 espressif/esp_lcd_jd9365 | 2.0.2 | Apache-2.0
 espressif/esp_lcd_touch | 1.2.1 | Apache-2.0
 espressif/esp_lcd_touch_gt911 | 1.2.1 | Apache-2.0
 espressif/esp_lvgl_port | 2.9.0 | Apache-2.0
+espressif/esp_serial_slave_link | 1.1.2 | Apache-2.0
+espressif/esp_wifi_remote | 1.2.5 | Apache-2.0
+espressif/wifi_remote_over_eppp | 0.3.3 | Apache-2.0
 lvgl/lvgl | 9.3.0 | MIT and BSD
 Montserrat-Medium.ttf | font | OFL-1.1
 DejaVuSans.ttf | font | Bitstream Vera and public domain
@@ -32,7 +37,7 @@ Copyright notices and licence texts
 -----------------------------------
 
 ==============================================================================
-Used by: ESP-IDF, ESP-IDF components/bt/controller/lib_esp32/LICENSE, ESP-IDF components/bt/controller/lib_esp32c3_family/LICENSE, ESP-IDF components/bt/esp_ble_mesh/lib/lib/LICENSE, ESP-IDF components/esp_coex/lib/LICENSE, ESP-IDF components/esp_phy/lib/LICENSE, ESP-IDF components/esp_wifi/lib/LICENSE, ESP-IDF components/openthread/lib/LICENSE, espressif/cmake_utilities: license.txt, espressif/esp_codec_dev: LICENSE, espressif/esp_lcd_jd9365: license.txt, espressif/esp_lcd_touch: license.txt, espressif/esp_lcd_touch_gt911: license.txt, espressif/esp_lvgl_port: license.txt
+Used by: ESP-IDF, ESP-IDF components/bt/controller/lib_esp32/LICENSE, ESP-IDF components/bt/controller/lib_esp32c3_family/LICENSE, ESP-IDF components/bt/esp_ble_mesh/lib/lib/LICENSE, ESP-IDF components/esp_coex/lib/LICENSE, ESP-IDF components/esp_phy/lib/LICENSE, ESP-IDF components/esp_wifi/lib/LICENSE, ESP-IDF components/openthread/lib/LICENSE, espressif/cmake_utilities: license.txt, espressif/eppp_link: LICENSE, espressif/esp_codec_dev: LICENSE, espressif/esp_hosted: LICENSE, espressif/esp_lcd_jd9365: license.txt, espressif/esp_lcd_touch: license.txt, espressif/esp_lcd_touch_gt911: license.txt, espressif/esp_lvgl_port: license.txt, espressif/esp_serial_slave_link: LICENSE, espressif/esp_wifi_remote: LICENSE, espressif/wifi_remote_over_eppp (Apache License, as stated by the component)
 ==============================================================================
 
                                  Apache License
@@ -4192,7 +4197,7 @@ ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
 POSSIBILITY OF SUCH DAMAGE.
 
 ==============================================================================
-Used by: ESP-IDF components/protobuf-c/protobuf-c/LICENSE
+Used by: ESP-IDF components/protobuf-c/protobuf-c/LICENSE, espressif/esp_hosted: common/protobuf-c/LICENSE, espressif/esp_hosted: slave/main/common/protobuf-c/LICENSE
 ==============================================================================
 
 Copyright (c) 2008-2022, Dave Benson and the protobuf-c authors.

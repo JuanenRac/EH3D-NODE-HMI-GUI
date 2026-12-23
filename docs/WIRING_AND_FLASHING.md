@@ -1,0 +1,115 @@
+# EH3D-NODE-HMI-GUI: wiring and flashing guide
+
+**English** · [Español](WIRING_AND_FLASHING_spa.md) · [Deutsch](WIRING_AND_FLASHING_deu.md) · [Français](WIRING_AND_FLASHING_fra.md) · [Italiano](WIRING_AND_FLASHING_ita.md) · [日本語](WIRING_AND_FLASHING_jpn.md) · [中文](WIRING_AND_FLASHING_zho.md) · [Português](WIRING_AND_FLASHING_por.md)
+
+[User manual](USER_MANUAL.md)
+
+> **Nothing described here has been tried on a board, a module or a machine.** Everything comes from the source code, its settings and the published files. Check every pin against the schematic of your board and with a meter, take the tool out and keep a hand on the mains switch. None of this is a safety system.
+
+The generic 10.1 inch touch screen for a CNC, a laser or a pick and place machine; a client of EH3D-SERVER.
+
+## 1. What you need
+
+- The Guition JC8012P4A1C module (ESP32-P4, 10.1 inch, new panel variant).
+- A USB data cable and a computer with Python. Optionally a microSD card.
+
+## 2. Board and power
+
+**Check the chip revision before anything else.** The published image declares ESP32-P4 revision **v3.1 to v3.99** in its header; a module with an older chip (v1.x) cannot run it. This command prints the revision:
+
+```powershell
+py -m esptool --chip esp32p4 -p COM5 flash_id
+```
+
+Power the module through its USB socket. The current it needs and the use of its battery connector have not been checked.
+
+## 3. Wiring: inputs and outputs
+
+The display, touch and sound are wired inside the module; you only add the optional stop input. The pins come from the maker's demo and are not verified:
+
+| Signal | GPIO |
+|---|---|
+| I2C SDA / SCL | 7 / 8 |
+| I2S MCLK / SCLK / LRCK / DOUT / DIN | 13 / 12 / 10 / 9 / 11 |
+| Display reset | 27 |
+| Touch reset / interrupt | 22 / 21 |
+| Backlight (HMI_BACKLIGHT_GPIO) | 23 |
+| Amplifier enable (HMI_AMP_GPIO) | -1 |
+| Stop input (HMI_HW_STOP_GPIO) | -1 |
+
+**The firmware starts no network**: neither Wi-Fi (ESP32-C6) nor Ethernet, and there is no setting for a network name. As written, the screen cannot be expected to reach EH3D-SERVER on a real module. Flashing it today only lets you try the screen itself.
+
+## 4. Physical stop
+
+The published images are built with `HMI_HW_STOP_GPIO = -1`: **no stop is wired**, so with `hw_stop_required = on` (default) the screen refuses to control the machine. To read a button you have to build from the current source:
+
+1. `idf.py set-target esp32p4`, then `idf.py menuconfig`, menu `EH3D HMI`: set `HMI_HW_STOP_GPIO`. Which header pin of the module is free is not known: check its schematic.
+2. Wire a **normally closed (NC)** contact between that pin and ground (the pin has a pull-up).
+3. `idf.py build`, then `idf.py -p COM5 flash`.
+4. Test: acknowledge with the loop closed, pull a wire (stop at once, moves refused), restart with the wire off (still stopped).
+
+- The source of the published releases up to this writing reads the contact as normally **open**, where a cut wire is not seen. Build from the current `main` branch for the NC reading.
+- With a NO button set `hw_stop_normally_open = on`; a cut wire is then not detected.
+- The screen is not part of the stop chain: the button must cut the drive by itself.
+
+## 5. Flashing
+
+Download `eh3d-node-hmi-gui-0.2.1-p4-complete.bin` and `eh3d-node-hmi-gui-0.2.1-p4-complete.bin.sha256` into one folder from the [latest release](https://github.com/JuanenRac/EH3D-NODE-HMI-GUI/releases/latest) (0.2.1 when this was written; use the newest names).
+
+Check the download in PowerShell. The two values must be equal; if not, do not use the file.
+
+```powershell
+(Get-FileHash .\eh3d-node-hmi-gui-0.2.1-p4-complete.bin -Algorithm SHA256).Hash.ToLower()
+Get-Content .\eh3d-node-hmi-gui-0.2.1-p4-complete.bin.sha256
+```
+
+Install esptool, connect the board with a USB data cable and find its port in Device Manager (`COM5` below is an example). If the port does not appear, hold BOOT, press RESET and release BOOT. `flash_id` must answer before you write anything.
+
+```powershell
+py -m pip install esptool
+py -m esptool --chip esp32p4 -p COM5 flash_id
+py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
+```
+
+The complete image is written at address `0x0`; it erases what the screen had stored (not the settings partition at `0xC20000`). The `-app.bin` file is meant for updates over a network, which this screen does not have yet.
+
+The `.sig` files are the signatures that the firmware checks in its own updates; flashing by cable does not check them, so check the SHA-256.
+
+Settings: put `hmi.cfg` in the settings partition with the SPIFFS generator of ESP-IDF (needs ESP-IDF installed; this way has not been tried):
+
+```powershell
+mkdir cfg
+Copy-Item hmi.cfg.example cfg\hmi.cfg
+notepad cfg\hmi.cfg
+py $env:IDF_PATH\components\spiffs\spiffsgen.py 0x100000 cfg config.bin
+py -m esptool --chip esp32p4 -p COM5 write_flash 0xC20000 config.bin
+```
+
+Comments in `hmi.cfg` go on their own lines. `config.bin` holds your token or password: do not share it. A module with a GSL3680 touch controller also needs `gsl3680.fw` (made with `python tools/gsl3680_table.py`, from a table of the maker that is not distributed) on the card or in the `cfg` folder.
+
+Set `machine_kind` to `cnc`, `laser` or `pnp`; for a Bungard machine add the lines of `profiles/bungard.cfg`.
+
+## 6. First start
+
+1. Power the module. The screen should light; without `hmi.cfg` it uses the safe defaults.
+2. A line of `hmi.cfg` that cannot be used is shown under the top bar.
+3. Touch a page to check the touch panel; choose the language in `hmi.cfg`.
+4. Read the serial log for warnings (115200 baud). Which socket of the module carries it is not confirmed.
+
+## 7. How to check it
+
+- The screen lights, shows the firmware version and follows touch.
+- With a microSD card, its job files are listed.
+- The log has no `the display does not start` or `no sound` line.
+- Without a wired stop every order to the machine is refused.
+- The settings file can be checked on a computer, in a copy of the repository:
+
+```powershell
+python tools/selftest.py --cfg hmi.cfg
+```
+
+## 8. What is not known
+
+- The free pins of the module's header, the amplifier pin and the console socket.
+- Whether the backlight and touch pins match your unit, and which touch controller it carries.
+- How the screen behaves with `server_host` set, given that no network is started.

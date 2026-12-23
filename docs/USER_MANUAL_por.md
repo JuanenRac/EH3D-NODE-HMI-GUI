@@ -2,6 +2,8 @@
 
 [English](USER_MANUAL.md) · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · [Italiano](USER_MANUAL_ita.md) · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · **Português**
 
+**[Guia de cablagem e gravação](WIRING_AND_FLASHING_por.md)**
+
 O ecrã tátil genérico de 10,1 polegadas (Guition JC8012P4A1C, ESP32-P4) para CNC, laser ou máquina pick and place. É um cliente do EH3D-SERVER com o mesmo código do ecrã Bungard; `machine_kind` e os perfis de definições escolhem o que mostra. Só uma CNC tem árvore e verificação visual; o ecrã nunca dispara um laser nem arranca uma cabeça pick and place.
 
 Estado: regras testadas num computador contra um servidor simulado; as imagens compilam. **Nunca foi gravado nem executado num módulo, nem ligado a um servidor ou máquina reais.**
@@ -22,7 +24,7 @@ Pinos retirados da demonstração do fabricante do módulo (nova variante de pai
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrada de paragem: ativa em baixo com pull-up, lida como contacto normalmente aberto. **Um fio cortado lê-se como um botão não premido.** O botão que corta o acionamento tem de ser um circuito à parte, independente do ecrã.
+- Entrada de paragem: de fábrica um contacto **normalmente fechado** à massa (pull-up): premir ou cortar um fio é paragem. Com um botão normalmente aberto defina `hw_stop_normally_open = on`; um fio cortado não é então visto. As releases publicadas até agora ainda a leem como normalmente aberta. O botão que corta o acionamento tem de ser um circuito separado, independente do ecrã.
 - Um módulo com controlador tátil GSL3680 precisa de uma tabela fornecida por si: converta-a com `python tools/gsl3680_table.py` para `gsl3680.fw` e coloque-a no cartão ou na partição config. Não é distribuída.
 
 ## Primeira configuração
@@ -48,7 +50,7 @@ Pinos retirados da demonstração do fabricante do módulo (nova variante de pai
 
 A barra superior mostra a ligação e assinala dados antigos. Um movimento ou ordem de árvore abre uma confirmação com contagem decrescente. Uma linha de `hmi.cfg` que não serve aparece por baixo da barra.
 
-## O ecrã não oferece API. Chama o EH3D-SERVER (porta 18200) para frota, trabalhos e paragens; entre os pedidos:
+## Interfaces
 
 O ecrã não oferece API. Chama o EH3D-SERVER (porta 18200) para frota, trabalhos e paragens; entre os pedidos:
 
@@ -81,6 +83,7 @@ Uma linha `chave = valor` em `hmi.cfg`; um valor errado é comunicado e fica a p
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocidade máxima (0: nunca), pedida, `clip` ou `refuse`. |
 | `drill_format` | `ask` | Formato de ficheiros de furação que não o declaram. |
 | `hw_stop_required` | `on` | Exigir a entrada de paragem ligada. |
+| `hw_stop_normally_open` | `off` | Contacto do botão de paragem normalmente aberto em vez de fechado. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Ligação inativa e idade dos dados. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Novas tentativas de uma paragem que não chegou. |
 | `settings_write / settings_write_keys` | `off / —` | Permitir alterar definições do servidor (administrador). |
@@ -137,7 +140,7 @@ Uma recusa do servidor aparece no seu idioma quando o código é conhecido; um p
 - Não há arranque da rede (ver Primeira configuração).
 - Não se experimentou num painel que este ecrã com `profiles/bungard.cfg` substitua o da Bungard.
 
-## Imagem, toque, som, cartão, entrada de paragem, rede, ligação ao servidor, atualização e recuo: nada correu num módulo.
+## Não experimentado em hardware
 
 Imagem, toque, som, cartão, entrada de paragem, rede, ligação ao servidor, atualização e recuo: nada correu num módulo.
 

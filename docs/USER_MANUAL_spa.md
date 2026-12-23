@@ -2,6 +2,8 @@
 
 [English](USER_MANUAL.md) · **Español** · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · [Italiano](USER_MANUAL_ita.md) · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · [Português](USER_MANUAL_por.md)
 
+**[Guía de cableado y grabación](WIRING_AND_FLASHING_spa.md)**
+
 La pantalla táctil genérica de 10,1 pulgadas (Guition JC8012P4A1C, ESP32-P4) para una CNC, un láser o una máquina pick and place. Es un cliente de EH3D-SERVER y usa el mismo código que la pantalla Bungard; `machine_kind` y los perfiles de ajustes deciden lo que muestra. Solo una CNC tiene husillo y comprobación visual; la pantalla nunca dispara un láser ni arranca un cabezal pick and place.
 
 Estado: reglas probadas en un ordenador contra un servidor simulado; las imágenes compilan. **Nunca se ha grabado ni ejecutado en un módulo, ni hablado con un servidor o una máquina reales.**
@@ -22,7 +24,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrada de paro: activa a nivel bajo con pull-up, leída como contacto normalmente abierto. **Un cable cortado se lee igual que un botón sin pulsar.** El botón que corta el accionamiento debe ser un circuito aparte que no dependa de la pantalla.
+- Entrada de paro: de fábrica contacto **normalmente cerrado** a masa (con pull-up): pulsar o cortar un cable es paro. Con un botón normalmente abierto ponga `hw_stop_normally_open = on`; entonces un cable cortado no se ve. Las releases publicadas hasta ahora aún la leen como normalmente abierta. El botón que corta el accionamiento debe ser un circuito aparte que no dependa de la pantalla.
 - Un módulo con controlador táctil GSL3680 necesita una tabla que aporta usted: conviértala con `python tools/gsl3680_table.py` en `gsl3680.fw` y póngala en la tarjeta o en la partición config. No se distribuye.
 
 ## Puesta en marcha
@@ -48,7 +50,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 
 La barra superior muestra el enlace y marca los datos antiguos. Un movimiento u orden de husillo abre una confirmación con cuenta atrás. Una línea de `hmi.cfg` que no sirve se muestra bajo la barra.
 
-## La pantalla no ofrece API. Llama a EH3D-SERVER (puerto 18200) para la flota, los trabajos y las paradas; entre sus peticiones:
+## Interfaces
 
 La pantalla no ofrece API. Llama a EH3D-SERVER (puerto 18200) para la flota, los trabajos y las paradas; entre sus peticiones:
 
@@ -81,6 +83,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocidad máxima (0: nunca), pedida, `clip` o `refuse`. |
 | `drill_format` | `ask` | Formato de ficheros de taladrado que no declaran ninguno. |
 | `hw_stop_required` | `on` | Exigir la entrada de paro cableada. |
+| `hw_stop_normally_open` | `off` | Contacto del botón de paro normalmente abierto en vez de cerrado. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Enlace inactivo y antigüedad de los datos. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Reintentos de una parada que no llegó. |
 | `settings_write / settings_write_keys` | `off / —` | Permitir cambiar ajustes del servidor (administrador). |
@@ -137,7 +140,7 @@ Un rechazo del servidor se muestra con su texto en su idioma cuando la pantalla 
 - No se levanta la red (vea Puesta en marcha).
 - No se ha probado en un panel que esta pantalla con `profiles/bungard.cfg` sustituya a la de Bungard.
 
-## Pantalla, táctil, sonido, tarjeta, entrada de paro, red, conexión con el servidor, actualización y vuelta atrás: nada ha funcionado en un módulo.
+## Sin probar en hardware
 
 Pantalla, táctil, sonido, tarjeta, entrada de paro, red, conexión con el servidor, actualización y vuelta atrás: nada ha funcionado en un módulo.
 

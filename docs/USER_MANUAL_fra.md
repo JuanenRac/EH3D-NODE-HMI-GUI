@@ -2,6 +2,8 @@
 
 [English](USER_MANUAL.md) · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · **Français** · [Italiano](USER_MANUAL_ita.md) · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · [Português](USER_MANUAL_por.md)
 
+**[Guide de câblage et de flashage](WIRING_AND_FLASHING_fra.md)**
+
 L'écran tactile générique de 10,1 pouces (Guition JC8012P4A1C, ESP32-P4) pour CNC, laser ou machine de placement. Client d'EH3D-SERVER avec le même code que l'écran Bungard ; `machine_kind` et les profils de réglages choisissent l'affichage. Seule une CNC a la broche et le contrôle visuel ; l'écran ne tire jamais un laser ni ne démarre une tête de placement.
 
 État : règles testées sur ordinateur contre un serveur simulé ; les images se construisent. **Jamais écrit ni exécuté sur un module, ni relié à un vrai serveur ou une machine.**
@@ -22,7 +24,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrée d'arrêt : active à l'état bas avec pull-up, lue comme contact normalement ouvert. **Un fil coupé se lit comme un bouton relâché.** Le bouton qui coupe l'entraînement doit être un circuit distinct, indépendant de l'écran.
+- Entrée d'arrêt : d'usine un contact **normalement fermé** vers la masse (rappel) : appui ou fil coupé = arrêt. Avec un bouton normalement ouvert, mettez `hw_stop_normally_open = on` ; un fil coupé n'est alors pas vu. Les releases publiées à ce jour la lisent encore comme normalement ouverte. Le bouton qui coupe l'entraînement doit être un circuit séparé, indépendant de l'écran.
 - Un module à contrôleur tactile GSL3680 exige une table que vous fournissez : la convertir avec `python tools/gsl3680_table.py` en `gsl3680.fw` et la placer sur la carte ou dans la partition config. Elle n'est pas distribuée.
 
 ## Première mise en service
@@ -48,7 +50,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 
 La barre du haut montre la liaison et signale les données anciennes. Un mouvement ou ordre de broche ouvre une confirmation à compte à rebours. Une ligne de `hmi.cfg` inutilisable s'affiche sous la barre.
 
-## L'écran n'offre pas d'API. Il appelle EH3D-SERVER (port 18200) pour la flotte, les travaux et les arrêts ; entre autres :
+## Interfaces
 
 L'écran n'offre pas d'API. Il appelle EH3D-SERVER (port 18200) pour la flotte, les travaux et les arrêts ; entre autres :
 
@@ -81,6 +83,7 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Vitesse maximale (0 : jamais), demandée, `clip` ou `refuse`. |
 | `drill_format` | `ask` | Format des fichiers de perçage qui n'en déclarent pas. |
 | `hw_stop_required` | `on` | Exiger l'entrée d'arrêt câblée. |
+| `hw_stop_normally_open` | `off` | Contact du bouton d'arrêt normalement ouvert au lieu de fermé. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Liaison inactive et âge des données. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Nouvelles tentatives d'un arrêt non parvenu. |
 | `settings_write / settings_write_keys` | `off / —` | Autoriser la modification des réglages serveur (administrateur). |
@@ -137,7 +140,7 @@ Un refus du serveur s'affiche dans votre langue quand le code est connu ; un pro
 - Aucun démarrage réseau (voir Première mise en service).
 - Le remplacement de l'écran Bungard par cet écran avec `profiles/bungard.cfg` n'a pas été essayé sur une dalle.
 
-## Affichage, tactile, son, carte, entrée d'arrêt, réseau, liaison serveur, mise à jour et retour arrière : rien n'a tourné sur un module.
+## Pas essayé sur du matériel
 
 Affichage, tactile, son, carte, entrée d'arrêt, réseau, liaison serveur, mise à jour et retour arrière : rien n'a tourné sur un module.
 

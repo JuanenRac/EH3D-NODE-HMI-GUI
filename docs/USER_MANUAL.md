@@ -2,6 +2,8 @@
 
 **English** · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · [Italiano](USER_MANUAL_ita.md) · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · [Português](USER_MANUAL_por.md)
 
+**[Wiring and flashing guide](WIRING_AND_FLASHING.md)**
+
 The generic 10.1 inch touch screen (Guition JC8012P4A1C, ESP32-P4) for a CNC machine, a laser or a pick and place machine. It is a client of EH3D-SERVER and runs on the same code as the Bungard screen; `machine_kind` and settings profiles choose what it shows. Only a CNC machine gets the spindle and the visual check; the screen never fires a laser or starts a pick and place head.
 
 Status: rules tested on a computer against a simulated server; images are built. **It has never been flashed or run on a module, nor talked to a real server or a machine.**
@@ -22,7 +24,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Stop input: active low with pull-up, read as a normally open contact. **A cut wire reads the same as a released button.** The button that cuts the drive must be a separate circuit that does not depend on the screen.
+- Stop input: from the factory a **normally closed** contact to ground (pull-up): a press or a cut wire is a stop. With a normally open button set `hw_stop_normally_open = on`; a cut wire is then not seen. The releases published up to this writing still read it as normally open. The button that cuts the drive must be a separate circuit that does not depend on the screen.
 - A module with a GSL3680 touch controller needs a table you provide: convert it with `python tools/gsl3680_table.py` to `gsl3680.fw` and put it on the card or in the config partition. It is not distributed.
 
 ## First setup
@@ -48,7 +50,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 
 The top bar shows the link and marks old data. A move or spindle order opens a confirmation with a countdown. A line of `hmi.cfg` that cannot be used is shown under the top bar.
 
-## The screen offers no API. It calls EH3D-SERVER (port 18200) for the fleet, jobs and stops; among its requests:
+## Interfaces
 
 The screen offers no API. It calls EH3D-SERVER (port 18200) for the fleet, jobs and stops; among its requests:
 
@@ -81,6 +83,7 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Top speed (0: never), asked speed, `clip` or `refuse`. |
 | `drill_format` | `ask` | Format of drilling files that declare none. |
 | `hw_stop_required` | `on` | Require the wired stop input. |
+| `hw_stop_normally_open` | `off` | Stop button contact normally open instead of normally closed. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Idle link and age of data. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Retries of a stop that did not arrive. |
 | `settings_write / settings_write_keys` | `off / —` | Allow changing server settings (administrator). |
@@ -137,7 +140,7 @@ A refusal of the server is shown with its text in your language when the screen 
 - No network bring-up (see First setup).
 - That this screen with `profiles/bungard.cfg` can replace the Bungard screen has not been tried on a panel.
 
-## Display, touch, sound, card, stop input, network, server connection, update and rollback: nothing has run on a module.
+## Not tried on hardware
 
 Display, touch, sound, card, stop input, network, server connection, update and rollback: nothing has run on a module.
 

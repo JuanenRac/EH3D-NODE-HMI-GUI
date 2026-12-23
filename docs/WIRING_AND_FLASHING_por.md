@@ -1,0 +1,117 @@
+# EH3D-NODE-HMI-GUI: guia de cablagem e gravação
+
+[English](WIRING_AND_FLASHING.md) · [Español](WIRING_AND_FLASHING_spa.md) · [Deutsch](WIRING_AND_FLASHING_deu.md) · [Français](WIRING_AND_FLASHING_fra.md) · [Italiano](WIRING_AND_FLASHING_ita.md) · [日本語](WIRING_AND_FLASHING_jpn.md) · [中文](WIRING_AND_FLASHING_zho.md) · **Português**
+
+[Manual do utilizador](USER_MANUAL_por.md)
+
+> **Nada do que aqui se descreve foi experimentado numa placa, num módulo ou numa máquina.** Tudo vem do código-fonte, das suas definições e dos ficheiros publicados. Confirme cada pino com o esquema da sua placa e com um multímetro, retire a ferramenta e mantenha uma mão no interruptor geral. Nada disto é um sistema de segurança.
+
+*Tradução sem revisão de um falante nativo; a página em inglês é a referência.*
+
+O ecrã tátil genérico de 10,1 polegadas para uma CNC, um laser ou uma pick and place; cliente do EH3D-SERVER.
+
+## 1. O que é preciso
+
+- O módulo Guition JC8012P4A1C (ESP32-P4, 10,1 polegadas, nova variante de painel).
+- Um cabo USB de dados e um computador com Python. Opcionalmente um cartão microSD.
+
+## 2. Placa e alimentação
+
+**Confirme primeiro a revisão do chip.** A imagem publicada declara no cabeçalho ESP32-P4 revisão **v3.1 a v3.99**; um módulo com um chip mais antigo (v1.x) não a consegue executar. Este comando mostra a revisão:
+
+```powershell
+py -m esptool --chip esp32p4 -p COM5 flash_id
+```
+
+Alimente o módulo pela sua toma USB. A corrente necessária e o uso do conector de bateria não foram verificados.
+
+## 3. Cablagem: entradas e saídas
+
+Ecrã, tátil e som estão ligados dentro do módulo; só se acrescenta a entrada de paragem opcional. Os pinos vêm da demonstração do fabricante e não estão verificados:
+
+| Sinal | GPIO |
+|---|---|
+| I2C SDA / SCL | 7 / 8 |
+| I2S MCLK / SCLK / LRCK / DOUT / DIN | 13 / 12 / 10 / 9 / 11 |
+| Reset do ecrã | 27 |
+| Reset / interrupção do tátil | 22 / 21 |
+| Retroiluminação (HMI_BACKLIGHT_GPIO) | 23 |
+| Ativação do amplificador (HMI_AMP_GPIO) | -1 |
+| Entrada de paragem (HMI_HW_STOP_GPIO) | -1 |
+
+**O firmware não levanta nenhuma rede**: nem Wi-Fi (ESP32-C6) nem Ethernet, e não há definição para o nome de uma rede. Tal como está escrito, o ecrã não consegue chegar ao EH3D-SERVER num módulo real. Gravá-lo hoje só permite experimentar o próprio ecrã.
+
+## 4. Paragem física
+
+As imagens publicadas são compiladas com `HMI_HW_STOP_GPIO = -1`: **não há paragem ligada**, pelo que com `hw_stop_required = on` (predefinição) o ecrã recusa comandar a máquina. Para ler um botão é preciso compilar a partir do código atual:
+
+1. `idf.py set-target esp32p4` e depois `idf.py menuconfig`, menu `EH3D HMI`: defina `HMI_HW_STOP_GPIO`. Não se sabe que pino do conector do módulo está livre: consulte o esquema.
+2. Ligue um contacto **normalmente fechado (NC)** entre esse pino e a massa (o pino tem resistência de pull-up).
+3. `idf.py build` e `idf.py -p COM5 flash`.
+4. Teste: reconheça com o laço fechado, solte um fio (paragem imediata, movimentos recusados), reinicie com o fio solto (continua parado).
+
+- O código das releases publicadas até agora lê o contacto como normalmente **aberto**, e um fio cortado não é visto. Compile a partir do ramo `main` atual para a leitura NC.
+- Com um botão NO defina `hw_stop_normally_open = on`; um fio cortado não é então detetado.
+- O ecrã não faz parte da cadeia de paragem: o botão tem de cortar o variador por si mesmo.
+
+## 5. Gravação do firmware
+
+Transfira `eh3d-node-hmi-gui-0.2.1-p4-complete.bin` e `eh3d-node-hmi-gui-0.2.1-p4-complete.bin.sha256` para a mesma pasta a partir da [última release](https://github.com/JuanenRac/EH3D-NODE-HMI-GUI/releases/latest) (0.2.1 à data da escrita; use os nomes mais recentes).
+
+Verifique a transferência no PowerShell. Os dois valores têm de ser iguais; caso contrário não use o ficheiro.
+
+```powershell
+(Get-FileHash .\eh3d-node-hmi-gui-0.2.1-p4-complete.bin -Algorithm SHA256).Hash.ToLower()
+Get-Content .\eh3d-node-hmi-gui-0.2.1-p4-complete.bin.sha256
+```
+
+Instale o esptool, ligue a placa com um cabo USB de dados e procure a porta no Gestor de Dispositivos (`COM5` é um exemplo). Se a porta não aparecer, mantenha BOOT, prima RESET e largue BOOT. `flash_id` deve responder antes de gravar.
+
+```powershell
+py -m pip install esptool
+py -m esptool --chip esp32p4 -p COM5 flash_id
+py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-complete.bin
+```
+
+A imagem completa é gravada no endereço `0x0`; apaga o que o ecrã tivesse guardado (não a partição de definições em `0xC20000`). O `-app.bin` destina-se a atualizações por rede, que este ecrã ainda não tem.
+
+Os ficheiros `.sig` são as assinaturas que o firmware verifica nas suas próprias atualizações; a gravação por cabo não as verifica, por isso confirme o SHA-256.
+
+Definições: coloque `hmi.cfg` na partição de definições com o gerador SPIFFS do ESP-IDF (requer ESP-IDF instalado; este caminho não foi experimentado):
+
+```powershell
+mkdir cfg
+Copy-Item hmi.cfg.example cfg\hmi.cfg
+notepad cfg\hmi.cfg
+py $env:IDF_PATH\components\spiffs\spiffsgen.py 0x100000 cfg config.bin
+py -m esptool --chip esp32p4 -p COM5 write_flash 0xC20000 config.bin
+```
+
+Em `hmi.cfg` os comentários vão em linhas próprias. `config.bin` contém o seu token ou palavra-passe: não o partilhe. Um módulo com tátil GSL3680 precisa ainda de `gsl3680.fw` (criado com `python tools/gsl3680_table.py` a partir de uma tabela do fabricante que não é distribuída) no cartão ou na pasta `cfg`.
+
+Defina `machine_kind` como `cnc`, `laser` ou `pnp`; para uma Bungard acrescente as linhas de `profiles/bungard.cfg`.
+
+## 6. Primeiro arranque
+
+1. Ligue o módulo. O ecrã deve acender; sem `hmi.cfg` usa as predefinições seguras.
+2. Uma linha de `hmi.cfg` que não sirva aparece por baixo da barra superior.
+3. Toque numa página para verificar o tátil; o idioma escolhe-se em `hmi.cfg`.
+4. Leia o registo série à procura de avisos (115200 baud). Não está confirmado por que toma do módulo sai.
+
+## 7. Como verificar
+
+- O ecrã acende, mostra a versão do firmware e responde ao toque.
+- Com um cartão microSD são listados os ficheiros de trabalho.
+- O registo não tem `the display does not start` nem `no sound`.
+- Sem paragem ligada, todas as ordens à máquina são recusadas.
+- O ficheiro de definições pode ser verificado num computador, numa cópia do repositório:
+
+```powershell
+python tools/selftest.py --cfg hmi.cfg
+```
+
+## 8. O que não se sabe
+
+- Os pinos livres do conector do módulo, o pino do amplificador e a toma da consola.
+- Se os pinos de retroiluminação e tátil coincidem com a sua unidade e que controlador tátil tem.
+- Como se comporta o ecrã com `server_host` definido, dado que nenhuma rede é levantada.

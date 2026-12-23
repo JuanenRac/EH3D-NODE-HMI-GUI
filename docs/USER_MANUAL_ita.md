@@ -2,6 +2,8 @@
 
 [English](USER_MANUAL.md) · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · **Italiano** · [日本語](USER_MANUAL_jpn.md) · [中文](USER_MANUAL_zho.md) · [Português](USER_MANUAL_por.md)
 
+**[Guida al cablaggio e alla programmazione](WIRING_AND_FLASHING_ita.md)**
+
 Il touch screen generico da 10,1 pollici (Guition JC8012P4A1C, ESP32-P4) per CNC, laser o pick and place. È un client di EH3D-SERVER con lo stesso codice dello schermo Bungard; `machine_kind` e i profili di impostazioni scelgono cosa mostra. Solo una CNC ha il mandrino e il controllo visivo; lo schermo non fa mai sparare un laser né avvia una testa pick and place.
 
 Stato: regole provate al computer contro un server simulato; le immagini si compilano. **Mai scritto o eseguito su un modulo, né collegato a un server o una macchina reali.**
@@ -22,7 +24,7 @@ Pin presi dalla demo del produttore del modulo (nuova variante di pannello). All
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Ingresso di arresto: attivo basso con pull-up, letto come contatto normalmente aperto. **Un filo tagliato si legge come un pulsante non premuto.** Il pulsante che toglie potenza deve essere un circuito separato che non dipende dallo schermo.
+- Ingresso di arresto: di fabbrica contatto **normalmente chiuso** verso massa (pull-up): premere o tagliare un filo è un arresto. Con un pulsante normalmente aperto impostare `hw_stop_normally_open = on`; un filo tagliato allora non si vede. Le release pubblicate finora lo leggono ancora come normalmente aperto. Il pulsante che interrompe l'azionamento deve essere un circuito separato, indipendente dallo schermo.
 - Un modulo con controller touch GSL3680 richiede una tabella fornita da voi: convertirla con `python tools/gsl3680_table.py` in `gsl3680.fw` e metterla sulla scheda o nella partizione config. Non viene distribuita.
 
 ## Prima configurazione
@@ -48,7 +50,7 @@ Pin presi dalla demo del produttore del modulo (nuova variante di pannello). All
 
 La barra in alto mostra il collegamento e segnala dati vecchi. Un movimento o comando mandrino apre una conferma con conto alla rovescia. Una riga di `hmi.cfg` inutilizzabile compare sotto la barra.
 
-## Lo schermo non offre API. Chiama EH3D-SERVER (porta 18200) per flotta, lavori e arresti; tra le richieste:
+## Interfacce
 
 Lo schermo non offre API. Chiama EH3D-SERVER (porta 18200) per flotta, lavori e arresti; tra le richieste:
 
@@ -81,6 +83,7 @@ Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta i
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocità massima (0: mai), richiesta, `clip` o `refuse`. |
 | `drill_format` | `ask` | Formato dei file di foratura che non lo dichiarano. |
 | `hw_stop_required` | `on` | Richiedere l'ingresso di arresto cablato. |
+| `hw_stop_normally_open` | `off` | Contatto del pulsante di arresto normalmente aperto invece che chiuso. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Collegamento inattivo ed età dei dati. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Nuovi tentativi di un arresto non arrivato. |
 | `settings_write / settings_write_keys` | `off / —` | Consentire di cambiare impostazioni del server (amministratore). |
@@ -137,7 +140,7 @@ Un rifiuto del server appare nella vostra lingua se il codice è noto; un proble
 - Nessuna attivazione della rete (vedere Prima configurazione).
 - Non è stato provato su un pannello che questo schermo con `profiles/bungard.cfg` sostituisca quello Bungard.
 
-## Display, touch, audio, scheda, ingresso di arresto, rete, collegamento al server, aggiornamento e ritorno: nulla ha funzionato su un modulo.
+## Non provato su hardware
 
 Display, touch, audio, scheda, ingresso di arresto, rete, collegamento al server, aggiornamento e ritorno: nulla ha funzionato su un modulo.
 

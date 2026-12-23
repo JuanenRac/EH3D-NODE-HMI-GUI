@@ -2,6 +2,8 @@
 
 [English](USER_MANUAL.md) · [Español](USER_MANUAL_spa.md) · [Deutsch](USER_MANUAL_deu.md) · [Français](USER_MANUAL_fra.md) · [Italiano](USER_MANUAL_ita.md) · [日本語](USER_MANUAL_jpn.md) · **中文** · [Português](USER_MANUAL_por.md)
 
+**[接线与烧录指南](WIRING_AND_FLASHING_zho.md)**
+
 通用 10.1 英寸触摸屏（Guition JC8012P4A1C，ESP32-P4），用于数控机床、激光机或贴片机。它是 EH3D-SERVER 的客户端，与 Bungard 屏幕同一套代码；`machine_kind` 和设置配置文件决定显示内容。只有数控机床有主轴和视觉检查；屏幕从不触发激光，也不启动贴片头。
 
 现状：规则已在电脑上对模拟服务器测试；镜像可编译。**从未写入或在模组上运行，也未与真实服务器或机器通信。**
@@ -22,7 +24,7 @@
 | Amplifier (HMI_AMP_GPIO) | -1 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- 急停输入：低电平有效带上拉，按常开触点读取。**断线与按钮未按下读数相同。**切断驱动的按钮必须是独立于屏幕的另一套回路。
+- 停止输入：出厂为对地**常闭**触点（带上拉）：按下或断线即停止。使用常开按钮时设置 `hw_stop_normally_open = on`，此时无法发现断线。目前已发布的版本仍按常开读取。切断驱动的按钮必须是独立于屏幕的单独回路。
 - 使用 GSL3680 触摸控制器的模组需要你自备参数表：用 `python tools/gsl3680_table.py` 转成 `gsl3680.fw`，放到存储卡或 config 分区。项目不分发该表。
 
 ## 首次设置
@@ -48,7 +50,7 @@
 
 顶栏显示链路状态并标记过期数据。运动或主轴指令会弹出带倒计时的确认。`hmi.cfg` 中无法使用的行显示在顶栏下方。
 
-## 屏幕本身不提供 API。它调用 EH3D-SERVER（端口 18200）读取设备、任务和停机，请求包括：
+## 接口
 
 屏幕本身不提供 API。它调用 EH3D-SERVER（端口 18200）读取设备、任务和停机，请求包括：
 
@@ -81,6 +83,7 @@ GET  /api/v1/settings/values
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | 最高转速（0 为禁止）、请求转速、`clip` 或 `refuse`。 |
 | `drill_format` | `ask` | 未声明格式的钻孔文件所用格式。 |
 | `hw_stop_required` | `on` | 要求接好急停输入。 |
+| `hw_stop_normally_open` | `off` | 停止按钮触点为常开而非常闭。 |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | 链路空闲与数据时效。 |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | 停机指令未送达时的重试。 |
 | `settings_write / settings_write_keys` | `off / —` | 允许修改服务器设置（管理员）。 |
@@ -137,7 +140,7 @@ GET  /api/v1/settings/values
 - 未启用网络（见首次设置）。
 - 本屏幕配合 `profiles/bungard.cfg` 能否替代 Bungard 屏幕，尚未在面板上试过。
 
-## 显示、触摸、声音、存储卡、急停输入、网络、服务器连接、升级与回退：均未在模组上运行过。
+## 未在硬件上验证
 
 显示、触摸、声音、存储卡、急停输入、网络、服务器连接、升级与回退：均未在模组上运行过。
 

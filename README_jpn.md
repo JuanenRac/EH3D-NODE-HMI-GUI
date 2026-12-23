@@ -162,7 +162,7 @@ EH3D-NODE-HMI-GUI は CNC マシン、レーザー、ピック＆プレース機
 | インターフェース | 内容 | 場所 |
 |---|---|---|
 | 設定ファイル | `config` パーティションの `hmi.cfg`：`キー = 値` の行。`hmi.cfg.example` と上の表を参照 | `core/hmi_config.hpp` |
-| ハードウェア停止入力 | GPIO 1 本（menuconfig の `HMI_HW_STOP_GPIO`、既定はアクティブロー、プルアップ付きで断線は押下扱い） | `main/board_p4.cpp` |
+| ハードウェア停止入力 | GPIO 1 本（menuconfig の `HMI_HW_STOP_GPIO`）、プルアップ付きで GND に配線。出荷時は常閉接点のため、断線は押下扱いになります（常開接点の場合は `hw_stop_normally_open`） | `main/board_p4.cpp` |
 | タッチディスプレイ | LVGL 9 経由の JD9365 800x1280 MIPI-DSI。タッチ：GT911、または利用者が用意するテーブル付きの GSL3680（docs/HARDWARE.md） | `main/module_p4.c`, `main/ui.cpp` |
 | サウンド | スピーカーアンプ付き ES8311 コーデック（再生用）。まだ録音する機能がないためマイクは起動しません | `main/module_p4.c` |
 | microSD | カードのルート `/sdcard`：穴あけ、ルーティング、Gerber、DXF、ZIP のファイルを一覧・読み取りし、レポートを書き込みます。単純なファイル名のみ受け付けます | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ EH3D-NODE-HMI-GUI は CNC マシン、レーザー、ピック＆プレース機
 | `spindle_over` | clip | clip / refuse | スピンドルが出せる回転数を超える命令：最高回転数に制限して知らせるか、拒否します |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | 書式を宣言していないドリルファイルの数値書式。ジョブの `drill_format` として送ります。次の起動までは画面の設定でも選べます |
 | `hw_stop_required` | on | on / off | ハードウェア停止入力が配線され解除されているときだけマシンを制御 |
+| `hw_stop_normally_open` | off | on / off | 停止ボタンが常開接点（出荷時は常閉）。この場合、断線は検出されません |
 | `voice_orders` | off | on / off | 音声命令を受け付ける |
 | `voice_confirm` | off | on / off | 音声の「はい」を移動の確認として受け付ける |
 | `token` | none | 8 - 64 characters | サーバーのアクセストークン。書き込み専用で、表示もログ出力もされません |

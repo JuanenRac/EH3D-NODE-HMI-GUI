@@ -8,6 +8,9 @@ menu "EH3D HMI"
     config HMI_HW_STOP_ACTIVE_LOW
         bool "The stop input is active low"
         default y
+        help
+            Which way the contact of the button closes the pin: y to ground (with the pull-up of the pin), n to 3V3 (with the pull-down). Whether the contact is normally closed
+            (the factory setting) or normally open is not chosen here: it is hw_stop_normally_open in hmi.cfg.
     config HMI_BACKLIGHT_GPIO
         int "GPIO of the backlight of the panel"
         default 23

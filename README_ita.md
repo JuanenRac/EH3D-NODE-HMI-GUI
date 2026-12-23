@@ -162,7 +162,7 @@ Come si incastrano le parti di questo repository: chi parla con esso, cosa conti
 | Interfaccia | Che cos'è | Dove |
 |---|---|---|
 | File delle impostazioni | `hmi.cfg` nella partizione `config`: righe `chiave = valore`; vedi `hmi.cfg.example` e la tabella sopra | `core/hmi_config.hpp` |
-| Ingresso arresto hardware | un GPIO (`HMI_HW_STOP_GPIO` in menuconfig, attivo basso di default, con pull-up così un filo aperto vale come premuto) | `main/board_p4.cpp` |
+| Ingresso arresto hardware | un GPIO (`HMI_HW_STOP_GPIO` in menuconfig), cablato a massa con il suo pull-up; di fabbrica un contatto normalmente chiuso, quindi un filo rotto vale come premuto (`hw_stop_normally_open` per uno normalmente aperto) | `main/board_p4.cpp` |
 | Display touch | JD9365 MIPI-DSI 800x1280 tramite LVGL 9; touch: GT911, o GSL3680 con la tabella che fornisci tu (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Suono | codec ES8311 con amplificatore per altoparlante, per la riproduzione; il microfono non viene avviato, ancora nulla registra | `main/module_p4.c` |
 | microSD | la radice della scheda in `/sdcard`: si elencano e leggono file di foratura, fresatura, Gerber, DXF e ZIP e si scrivono rapporti; si accettano solo nomi di file semplici | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Tutto ciò che si regola è una riga di `hmi.cfg` (copia `hmi.cfg.example` nella
 | `spindle_over` | clip | clip / refuse | un ordine con più giri di quelli che il mandrino dà: ridotto alla sua velocità massima con avviso, oppure rifiutato |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | il formato numerico di una foratura che non lo dichiara; inviato come `drill_format` del lavoro. Si sceglie anche nelle impostazioni dello schermo fino al prossimo avvio |
 | `hw_stop_required` | on | on / off | comanda la macchina solo con l'ingresso di arresto hardware collegato e rilasciato |
+| `hw_stop_normally_open` | off | on / off | il pulsante di arresto ha un contatto normalmente aperto (di fabbrica: normalmente chiuso); un filo rotto allora non viene rilevato |
 | `voice_orders` | off | on / off | accetta ordini vocali |
 | `voice_confirm` | off | on / off | accetta un sì parlato come conferma di un movimento |
 | `token` | none | 8 - 64 characters | il token di accesso al server; solo scrittura, mai mostrato né registrato |

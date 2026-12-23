@@ -162,7 +162,7 @@ Comment s'assemblent les parties de ce dépôt : qui lui parle, ce qu'il contien
 | Interface | Ce que c'est | Où |
 |---|---|---|
 | Fichier de réglages | `hmi.cfg` dans la partition `config` : lignes `clé = valeur` ; voir `hmi.cfg.example` et le tableau ci-dessus | `core/hmi_config.hpp` |
-| Entrée d'arrêt matériel | un GPIO (`HMI_HW_STOP_GPIO` dans menuconfig, actif bas par défaut, avec pull-up pour qu'un fil ouvert compte comme enfoncé) | `main/board_p4.cpp` |
+| Entrée d'arrêt matériel | un GPIO (`HMI_HW_STOP_GPIO` dans menuconfig), câblé à la masse avec son pull-up ; contact normalement fermé d'usine, un fil coupé compte donc comme enfoncé (`hw_stop_normally_open` pour un contact normalement ouvert) | `main/board_p4.cpp` |
 | Écran tactile | JD9365 MIPI-DSI 800x1280 via LVGL 9 ; tactile : GT911, ou GSL3680 avec la table que vous fournissez (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Son | codec ES8311 avec amplificateur de haut-parleur, pour la lecture ; le micro n'est pas démarré, rien n'enregistre encore | `main/module_p4.c` |
 | microSD | la racine de la carte à `/sdcard` : les fichiers de perçage, de défonçage, Gerber, DXF et ZIP sont listés et lus, des rapports sont écrits ; seuls des noms de fichier simples sont acceptés | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Tout ce qui est ajusté est une ligne de `hmi.cfg` (copiez `hmi.cfg.example` dan
 | `spindle_over` | clip | clip / refuse | un ordre qui demande plus de tours que la broche n'en donne : ramené à sa vitesse maximale avec avertissement, ou refusé |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | le format numérique d'un perçage qui ne le déclare pas ; envoyé comme `drill_format` du travail. Se choisit aussi dans les réglages de l'écran jusqu'au prochain démarrage |
 | `hw_stop_required` | on | on / off | ne pilote la machine que si l'entrée d'arrêt matériel est câblée et relâchée |
+| `hw_stop_normally_open` | off | on / off | le bouton d'arrêt a un contact normalement ouvert (usine : normalement fermé) ; un fil coupé n'est alors pas détecté |
 | `voice_orders` | off | on / off | accepte les ordres vocaux |
 | `voice_confirm` | off | on / off | accepte un oui parlé comme confirmation d'un déplacement |
 | `token` | none | 8 - 64 characters | le jeton d'accès au serveur ; en écriture seule, jamais affiché ni journalisé |

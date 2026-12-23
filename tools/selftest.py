@@ -355,7 +355,7 @@ RULES = {
     "spindle_max_rpm": _num(0, 65535), "spindle_rpm": _num(0, 65535),
     "spindle_over": lambda v: "" if v in ("clip", "refuse") else "not clip or refuse",
     "drill_format": lambda v: "" if v in ("ask", "mils", "inch-2.4-tz", "inch-2.4-lz", "metric-3.3-tz", "metric-3.3-lz") else "not ask, mils, inch-2.4-tz, inch-2.4-lz, metric-3.3-tz or metric-3.3-lz",
-    "hw_stop_required": _flag, "link_idle_ms": _num(200, 60000), "stale_after_s": _num(2, 3600), "stop_retries": _num(0, 100), "stop_retry_ms": _num(200, 10000), "tool_bar": _flag,
+    "hw_stop_required": _flag, "hw_stop_normally_open": _flag, "link_idle_ms": _num(200, 60000), "stale_after_s": _num(2, 3600), "stop_retries": _num(0, 100), "stop_retry_ms": _num(200, 10000), "tool_bar": _flag,
     "voice_alerts": _flag, "voice_orders": _flag, "voice_confirm": _flag,
     "volume_percent": _num(0, 100), "mic_gain_percent": _num(0, 100),
     "sound_finish": _notice, "sound_tool_change": _notice, "sound_check_ok": _notice, "sound_check_bad": _notice, "sound_stage": _notice,

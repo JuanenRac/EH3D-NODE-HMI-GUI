@@ -162,7 +162,7 @@ Cómo encajan las partes de este repositorio: quién habla con él, qué contien
 | Interfaz | Qué es | Dónde |
 |---|---|---|
 | Fichero de ajustes | `hmi.cfg` en la partición `config`: líneas `clave = valor`; ver `hmi.cfg.example` y la tabla anterior | `core/hmi_config.hpp` |
-| Entrada de parada por hardware | un GPIO (`HMI_HW_STOP_GPIO` en menuconfig, activo en bajo por defecto, con pull-up para que un cable abierto cuente como pulsado) | `main/board_p4.cpp` |
+| Entrada de parada por hardware | un GPIO (`HMI_HW_STOP_GPIO` en menuconfig), cableado a masa con su pull-up; contacto normalmente cerrado de fábrica, así un cable roto cuenta como pulsado (`hw_stop_normally_open` para uno normalmente abierto) | `main/board_p4.cpp` |
 | Pantalla táctil | JD9365 MIPI-DSI de 800x1280 mediante LVGL 9; táctil: GT911, o GSL3680 con la tabla que tú aportas (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Sonido | códec ES8311 con amplificador de altavoz, para reproducir; el micrófono no se arranca, todavía nada graba | `main/module_p4.c` |
 | microSD | la raíz de la tarjeta en `/sdcard`: se listan y leen ficheros de taladrado, fresado, Gerber, DXF y ZIP y se escriben informes; solo se aceptan nombres de fichero simples | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Todo lo afinado es una línea de `hmi.cfg` (copia `hmi.cfg.example` a la partici
 | `spindle_over` | clip | clip / refuse | una orden con más vueltas de las que da el husillo: se recorta a su velocidad máxima y se avisa, o se rechaza |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | el formato numérico de un taladrado que no lo declara; viaja como `drill_format` del trabajo. También se elige en los ajustes de la pantalla hasta el siguiente arranque |
 | `hw_stop_required` | on | on / off | maneja la máquina solo con la entrada de parada por hardware cableada y suelta |
+| `hw_stop_normally_open` | off | on / off | el pulsador de parada tiene contacto normalmente abierto (de fábrica: normalmente cerrado); entonces un cable roto no se detecta |
 | `voice_orders` | off | on / off | acepta órdenes por voz |
 | `voice_confirm` | off | on / off | acepta un sí hablado como confirmación de un movimiento |
 | `token` | none | 8 - 64 characters | el token de acceso al servidor; solo escritura, nunca se muestra ni se registra |

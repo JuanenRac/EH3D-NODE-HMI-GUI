@@ -162,7 +162,7 @@ Wie die Teile dieses Repositorys zusammenpassen: wer mit ihm spricht, was es ent
 | Schnittstelle | Was es ist | Wo |
 |---|---|---|
 | Einstellungsdatei | `hmi.cfg` in der Partition `config`: Zeilen `Schlüssel = Wert`; siehe `hmi.cfg.example` und die Tabelle oben | `core/hmi_config.hpp` |
-| Hardware-Stopp-Eingang | ein GPIO (`HMI_HW_STOP_GPIO` in menuconfig, standardmäßig aktiv niedrig, mit Pull-up, damit ein offenes Kabel als gedrückt gilt) | `main/board_p4.cpp` |
+| Hardware-Stopp-Eingang | ein GPIO (`HMI_HW_STOP_GPIO` in menuconfig), mit Pull-up gegen Masse verdrahtet; ab Werk ein Öffner, ein Drahtbruch gilt also als gedrückt (`hw_stop_normally_open` für einen Schließer) | `main/board_p4.cpp` |
 | Touchdisplay | JD9365 800x1280 MIPI-DSI über LVGL 9; Touch: GT911 oder GSL3680 mit der Tabelle, die du bereitstellst (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Ton | Codec ES8311 mit Lautsprecherverstärker, zur Wiedergabe; das Mikrofon wird nicht gestartet, noch nimmt nichts auf | `main/module_p4.c` |
 | microSD | die Wurzel der Karte unter `/sdcard`: Bohr-, Fräs-, Gerber-, DXF- und ZIP-Dateien werden gelistet und gelesen, Berichte geschrieben; nur einfache Dateinamen werden angenommen | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Alles Abgestimmte ist eine Zeile in `hmi.cfg` (kopiere `hmi.cfg.example` in die 
 | `spindle_over` | clip | clip / refuse | ein Befehl mit mehr Drehzahl, als die Spindel liefert: auf ihre Höchstdrehzahl kürzen und melden, oder ablehnen |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | das Zahlenformat einer Bohrdatei ohne Angabe; wird als `drill_format` des Auftrags gesendet. Auch in den Einstellungen des Bildschirms bis zum nächsten Start wählbar |
 | `hw_stop_required` | on | on / off | steuert die Maschine nur bei verdrahtetem und gelöstem Hardware-Stopp-Eingang |
+| `hw_stop_normally_open` | off | on / off | der Stopp-Taster hat einen Schließer (ab Werk: Öffner); ein Drahtbruch wird dann nicht erkannt |
 | `voice_orders` | off | on / off | nimmt gesprochene Befehle an |
 | `voice_confirm` | off | on / off | nimmt ein gesprochenes Ja als Bestätigung einer Bewegung an |
 | `token` | none | 8 - 64 characters | das Zugriffstoken des Servers; nur schreibbar, nie angezeigt oder protokolliert |

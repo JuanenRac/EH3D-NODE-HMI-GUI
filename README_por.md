@@ -162,7 +162,7 @@ Como as partes deste repositório se encaixam: quem fala com ele, o que contém 
 | Interface | O que é | Onde |
 |---|---|---|
 | Ficheiro de definições | `hmi.cfg` na partição `config`: linhas `chave = valor`; ver `hmi.cfg.example` e a tabela acima | `core/hmi_config.hpp` |
-| Entrada de paragem por hardware | um GPIO (`HMI_HW_STOP_GPIO` no menuconfig, ativo em baixo por omissão, com pull-up para que um fio aberto conte como premido) | `main/board_p4.cpp` |
+| Entrada de paragem por hardware | um GPIO (`HMI_HW_STOP_GPIO` no menuconfig), ligado à massa com o seu pull-up; de fábrica um contacto normalmente fechado, pelo que um fio partido conta como premido (`hw_stop_normally_open` para um normalmente aberto) | `main/board_p4.cpp` |
 | Ecrã tátil | JD9365 MIPI-DSI de 800x1280 através do LVGL 9; tátil: GT911, ou GSL3680 com a tabela que fornece (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Som | codec ES8311 com amplificador de altifalante, para reproduzir; o microfone não é arrancado, ainda nada grava | `main/module_p4.c` |
 | microSD | a raiz do cartão em `/sdcard`: listam-se e leem-se ficheiros de furação, fresagem, Gerber, DXF e ZIP e escrevem-se relatórios; só se aceitam nomes de ficheiro simples | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Tudo o que é afinado é uma linha de `hmi.cfg` (copia `hmi.cfg.example` para a 
 | `spindle_over` | clip | clip / refuse | uma ordem com mais rotações do que o fuso dá: reduzida à sua velocidade máxima com aviso, ou recusada |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | o formato numérico de uma furação que não o declara; enviado como `drill_format` do trabalho. Também se escolhe nas definições do ecrã até ao arranque seguinte |
 | `hw_stop_required` | on | on / off | só comanda a máquina com a entrada de paragem por hardware ligada e solta |
+| `hw_stop_normally_open` | off | on / off | o botão de paragem tem um contacto normalmente aberto (de fábrica: normalmente fechado); um fio partido não é então detetado |
 | `voice_orders` | off | on / off | aceita ordens por voz |
 | `voice_confirm` | off | on / off | aceita um sim falado como confirmação de um movimento |
 | `token` | none | 8 - 64 characters | o token de acesso ao servidor; só de escrita, nunca mostrado nem registado |

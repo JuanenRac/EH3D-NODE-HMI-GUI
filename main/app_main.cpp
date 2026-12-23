@@ -989,8 +989,9 @@ extern "C" void app_main() {
             gate.software_stop();
             g_halt_release_due = false;
         }
-        bool wired = false, pressed = false;
-        board::read_hardware_stop(wired, pressed);
+        bool wired = false, closed = false;
+        const bool readable = board::read_hardware_stop(wired, closed);
+        const bool pressed = wired && hmi::stop_input_pressed(readable, closed, g_settings.hw_stop_normally_open);
         gate.hardware_stop(wired, pressed);
         gate.machine_busy(machine_busy);
         if (gate.take_stop_edge()) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too

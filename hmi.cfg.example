@@ -63,6 +63,8 @@ spindle_over = clip
 drill_format = ask
 # control the machine only while the hardware stop input is wired and released
 hw_stop_required = on
+# the contact of the stop button: off (factory) normally closed, so a cut wire stops; on normally open (a cut wire is then NOT seen)
+hw_stop_normally_open = off
 # 200..60000
 link_idle_ms = 3000
 # the data shown are marked old when the server has not updated them for this many seconds, 2..3600

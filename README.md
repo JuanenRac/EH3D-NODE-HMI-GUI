@@ -162,7 +162,7 @@ How the parts of this repository fit together: who talks to it, what it holds an
 | Interface | What it is | Where |
 |---|---|---|
 | Settings file | `hmi.cfg` in the `config` partition: `key = value` lines; see `hmi.cfg.example` and the table above | `core/hmi_config.hpp` |
-| Hardware stop input | one GPIO (`HMI_HW_STOP_GPIO` in menuconfig, active low by default, with a pull-up so an open wire reads as pressed) | `main/board_p4.cpp` |
+| Hardware stop input | one GPIO (`HMI_HW_STOP_GPIO` in menuconfig), wired to ground with its pull-up; a normally closed contact from the factory, so a cut wire reads as pressed (`hw_stop_normally_open` for a normally open one) | `main/board_p4.cpp` |
 | Touch display | JD9365 800x1280 MIPI-DSI through LVGL 9; touch: GT911, or GSL3680 with the table you provide (docs/HARDWARE.md) | `main/module_p4.c`, `main/ui.cpp` |
 | Sound | ES8311 codec with speaker amplifier, for playing; the microphone is not started, nothing records yet | `main/module_p4.c` |
 | microSD | the root of the card at `/sdcard`: drilling, routing, Gerber, DXF and ZIP files are listed and read, reports are written; only plain file names are accepted | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ Everything tuned is a line of `hmi.cfg` (copy `hmi.cfg.example` to the `config` 
 | `spindle_over` | clip | clip / refuse | an order for more turns than the spindle gives: cut to its top speed and say so, or refuse it |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | the number format of a drilling file that declares none; sent as `drill_format` of the job. Also chosen in the settings of the screen until the next start |
 | `hw_stop_required` | on | on / off | control the machine only while the hardware stop input is wired and released |
+| `hw_stop_normally_open` | off | on / off | the stop button has a normally open contact (factory: normally closed); a cut wire is then not seen |
 | `voice_orders` | off | on / off | accept spoken orders |
 | `voice_confirm` | off | on / off | accept a spoken yes as the confirmation of a move |
 | `token` | none | 8 - 64 characters | the access token of the server; write-only, never shown or logged |

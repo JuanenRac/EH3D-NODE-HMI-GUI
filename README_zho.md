@@ -162,7 +162,7 @@ EH3D-NODE-HMI-GUI 是数控机床、激光机或贴片机操作员自己的屏�
 | 接口 | 内容 | 位置 |
 |---|---|---|
 | 设置文件 | `config` 分区中的 `hmi.cfg`：`键 = 值` 行；见 `hmi.cfg.example` 和上表 | `core/hmi_config.hpp` |
-| 硬件急停输入 | 一个 GPIO（menuconfig 中的 `HMI_HW_STOP_GPIO`，默认低电平有效，带上拉，因此断线视为按下） | `main/board_p4.cpp` |
+| 硬件急停输入 | 一个 GPIO（menuconfig 中的 `HMI_HW_STOP_GPIO`），带上拉并接地；出厂为常闭触点，因此断线视为按下（常开触点用 `hw_stop_normally_open`） | `main/board_p4.cpp` |
 | 触摸屏 | 通过 LVGL 9 驱动 JD9365 800x1280 MIPI-DSI；触摸：GT911，或带有您自备数据表的 GSL3680（docs/HARDWARE.md） | `main/module_p4.c`, `main/ui.cpp` |
 | 声音 | 带扬声器功放的 ES8311 编解码器，用于播放；尚无录音功能，因此不启动麦克风 | `main/module_p4.c` |
 | microSD | 卡的根目录 `/sdcard`：列出并读取钻孔、铣切、Gerber、DXF 和 ZIP 文件，写入报告；只接受简单文件名 | `core/sdfiles.hpp`, `main/module_p4.c` |
@@ -186,6 +186,7 @@ EH3D-NODE-HMI-GUI 是数控机床、激光机或贴片机操作员自己的屏�
 | `spindle_over` | clip | clip / refuse | 要求的转速超过主轴所能给出的：降到其最高转速并提示，或者拒绝 |
 | `drill_format` | ask | ask / mils / inch-2.4-tz / inch-2.4-lz / metric-3.3-tz / metric-3.3-lz | 未声明格式的钻孔文件的数值格式，作为作业的 `drill_format` 发送。也可在屏幕设置中选择，保留到下次启动 |
 | `hw_stop_required` | on | on / off | 仅当硬件急停输入已接线且松开时才控制机床 |
+| `hw_stop_normally_open` | off | on / off | 急停按钮为常开触点（出厂：常闭）；此时无法检测断线 |
 | `voice_orders` | off | on / off | 接受语音指令 |
 | `voice_confirm` | off | on / off | 把说出的“是”当作移动的确认 |
 | `token` | none | 8 - 64 characters | 服务器的访问令牌；只写，从不显示也不记录 |

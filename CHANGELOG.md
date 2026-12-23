@@ -4,10 +4,6 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Fixed
-
-- **The copy of the settings contract carried by the screen follows the server again** (the settings added by the server were missing), with the fonts rebuilt for the new texts.
-
 ### Changed
 
 - **The normal `p4` image now has the Wi-Fi of the module:** what was the profile `p4-wifi` is the profile `p4`. A build without a board profile still has no network. The Wi-Fi password is kept unencrypted in the flash of the screen. Never run on a module.

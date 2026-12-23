@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.2] - The pinned server certificate can no longer be bypassed (not tried on a board)
+
 ### Changed
 
 - **The screen has the sentence of six more refusals of the server, in the eight languages (the table is checked on a computer; nothing was seen on a module):** `machine_limit_looser`, `project_folder_off`, `project_folder_unreadable`, `update_pending`, `voice_failed` and `voice_off`; before, the screen showed only the code. `core/server_errors_gen.hpp` has the 207 codes of the server. The translations were not reviewed by a native speaker.

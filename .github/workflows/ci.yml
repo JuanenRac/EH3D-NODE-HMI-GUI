@@ -61,6 +61,10 @@ jobs:
           persist-credentials: false
       - name: Every declared dependency is in the third-party notices
         run: python3 -I tools/third_party_notices.py --check
+      - name: mbedTLS for the test of the pinned key
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libmbedtls-dev
       - name: Build and run
         run: |
           cmake -S tests -B build/host

@@ -184,7 +184,7 @@ static void stop_contact() {
     CHECK(!stop_input_pressed(true, false, true));
     // a pin that cannot be read is a stop with either contact
     CHECK(stop_input_pressed(false, true, false) && stop_input_pressed(false, false, true));
-    std::vector<std::string> p;
+    std::vector<Problem> p;
     CHECK(!parse_settings("", p).hw_stop_normally_open && p.empty());
     CHECK(parse_settings("hw_stop_normally_open = on", p).hw_stop_normally_open && p.empty());
     CHECK(!parse_settings("hw_stop_normally_open = maybe", p).hw_stop_normally_open && p.size() == 1);

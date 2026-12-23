@@ -21,7 +21,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 | LCD reset | 27 |
 | Touch reset / INT | 22 / 21 |
 | Backlight (HMI_BACKLIGHT_GPIO) | 23 |
-| Amplifier (HMI_AMP_GPIO) | -1 |
+| Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
 - Entrada de paro: de fábrica contacto **normalmente cerrado** a masa (con pull-up): pulsar o cortar un cable es paro. Con un botón normalmente abierto ponga `hw_stop_normally_open = on`; entonces un cable cortado no se ve. Las releases publicadas hasta ahora aún la leen como normalmente abierta. El botón que corta el accionamiento debe ser un circuito aparte que no dependa de la pantalla.
@@ -36,7 +36,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 5. Una microSD lleva los ficheros de trabajo (y voces opcionales).
 6. Fije `machine_kind` (`cnc`, `laser` o `pnp`) y añada un perfil como `profiles/bungard.cfg` si corresponde.
 
-**Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` **no tiene red**. La imagen de la placa `p4-wifi` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
+**Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
 
 ## Pantallas
 
@@ -124,7 +124,7 @@ Un rechazo del servidor se muestra con su texto en su idioma cuando la pantalla 
 | Síntoma | Qué revisar o hacer |
 |---|---|
 | Pantalla encendida sin táctil. | Módulo GSL3680 sin `gsl3680.fw`; mire el registro. Una tabla de otro panel da posiciones erróneas. |
-| Sin conexión. | Compruebe que la imagen es la de `p4-wifi` y lo que dice la línea Wi-Fi de Ajustes (vea Puesta en marcha); después `server_host`, puerto, regla de dirección local, pin. |
+| Sin conexión. | Compruebe lo que dice la línea Wi-Fi de Ajustes (vea Puesta en marcha); después `server_host`, puerto, regla de dirección local, pin. |
 | Se rechaza todo movimiento. | Lea el motivo: suele faltar el pin de paro o armar. |
 | Un ajuste parece ignorado. | Lea la línea bajo la barra; sin comentario `#` tras un valor. |
 | Ajustes del servidor en solo lectura. | Hace falta administrador con `admin:policy` y `settings_write` aquí y en el servidor. |
@@ -137,7 +137,7 @@ Un rechazo del servidor se muestra con su texto en su idioma cuando la pantalla 
 - El reconocimiento de voz y la ruta del altavoz no están en el firmware.
 - No están escritos el enlace directo con el nodo de la máquina ni las órdenes de husillo.
 - Sin sensor de inclinación; pestaña de visor vacía.
-- El Wi-Fi de la imagen `p4-wifi` nunca se ha probado en un módulo; la imagen `p4` no tiene red y no hay Ethernet.
+- El Wi-Fi de la imagen nunca se ha probado en un módulo, y no hay Ethernet.
 - No se ha probado en un panel que esta pantalla con `profiles/bungard.cfg` sustituya a la de Bungard.
 
 ## Sin probar en hardware

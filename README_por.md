@@ -285,9 +285,8 @@ EH3D-NODE-HMI-GUI/
 ├── partitions.csv                                    a divisão da flash com duas ranhuras
 ├── hmi.cfg.example                                   cada definição com o seu valor por omissão e intervalo
 ├── sdkconfig.defaults                                definições do ESP-IDF para o módulo ESP32-P4
-├── sdkconfig.board.p4                                definições da placa
-├── sdkconfig.board.p4-wifi                           o perfil de placa com o Wi-Fi do módulo
-├── net/                                              o rádio: nenhum, ou o ESP32-C6 (p4-wifi)
+├── sdkconfig.board.p4                                o perfil de placa com o Wi-Fi do módulo
+├── net/                                              o rádio: nenhum, ou o ESP32-C6 (p4)
 ├── dependencies.lock                                 as versões exatas dos componentes
 ├── images/                                           banner e as imagens de Arquitetura e Estrutura do repositório
 ├── .github/                                          fluxos de CI e de publicação, modelos de issues e pull requests

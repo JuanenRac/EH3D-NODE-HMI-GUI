@@ -4,7 +4,7 @@
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
 // EH3D-NODE-HMI-GUI - the Wi-Fi station of the module: the ESP32-C6 does the radio, the ESP32-P4 calls the usual esp_wifi functions through ESP-Hosted. The pins are in
-// sdkconfig.board.p4-wifi. It compiles; it has never been run on a module.
+// sdkconfig.board.p4. It compiles; it has never been run on a module.
 #include "eh3d_radio.hpp"
 
 #include <atomic>

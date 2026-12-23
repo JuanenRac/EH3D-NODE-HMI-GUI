@@ -285,9 +285,8 @@ EH3D-NODE-HMI-GUI/
 ├── partitions.csv                                    2 スロットのフラッシュ配置
 ├── hmi.cfg.example                                   各設定の既定値と範囲
 ├── sdkconfig.defaults                                ESP32-P4 モジュール向けの ESP-IDF 設定
-├── sdkconfig.board.p4                                ボードの設定
-├── sdkconfig.board.p4-wifi                           モジュールの Wi-Fi を使うボードプロファイル
-├── net/                                              無線：なし、または ESP32-C6（p4-wifi）
+├── sdkconfig.board.p4                                モジュールの Wi-Fi を使うボードプロファイル
+├── net/                                              無線：なし、または ESP32-C6（p4）
 ├── dependencies.lock                                 コンポーネントの正確なバージョン
 ├── images/                                           バナーとアーキテクチャ・リポジトリ構成の図
 ├── .github/                                          CI とリリースのワークフロー、Issue と PR のテンプレート

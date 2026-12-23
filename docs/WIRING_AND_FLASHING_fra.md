@@ -36,10 +36,10 @@ Alimentez le module par sa prise USB. Le courant nécessaire et l'usage du conne
 | Reset de l'écran | 27 |
 | Reset / interruption tactile | 22 / 21 |
 | Rétroéclairage (HMI_BACKLIGHT_GPIO) | 23 |
-| Activation de l'amplificateur (HMI_AMP_GPIO) | -1 |
+| Activation de l'amplificateur (HMI_AMP_GPIO) | 20 |
 | Entrée d'arrêt (HMI_HW_STOP_GPIO) | -1 |
 
-**Réseau.** Le module n'a pas de port Ethernet (le schéma du fabricant n'en montre aucun) : la seule liaison est donc le Wi-Fi de son ESP32-C6. L'image de la carte `p4` **n'a pas de réseau**. L'image de la carte `p4-wifi` rejoint le réseau Wi-Fi indiqué sur l'écran (Réglages, `Wi-Fi: Configurer`) ou sur la console série (`wifi set "nom" "mot de passe"`, `wifi status`, `wifi forget`). Cette image compile mais n'a jamais tourné sur un module. Le mot de passe est conservé non chiffré dans la flash de l'écran, jamais dans `hmi.cfg`.
+**Réseau.** Le module n'a pas de port Ethernet (le schéma du fabricant n'en montre aucun) : la seule liaison est donc le Wi-Fi de son ESP32-C6. L'image de la carte `p4` rejoint le réseau Wi-Fi indiqué sur l'écran (Réglages, `Wi-Fi: Configurer`) ou sur la console série (`wifi set "nom" "mot de passe"`, `wifi status`, `wifi forget`). Cette image compile mais n'a jamais tourné sur un module. Le mot de passe est conservé non chiffré dans la flash de l'écran, jamais dans `hmi.cfg`.
 
 ## 4. Arrêt physique
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - Les broches libres du connecteur du module, la broche de l'amplificateur et la prise de la console.
 - Si les broches de rétroéclairage et de tactile correspondent à votre exemplaire et quel contrôleur tactile il porte.
-- Si le Wi-Fi de l'image `p4-wifi` fonctionne : avec le firmware livré dans l'ESP32-C6 et avec la carte microSD utilisée en même temps.
+- Si le Wi-Fi de l'image `p4` fonctionne : avec le firmware livré dans l'ESP32-C6 et avec la carte microSD utilisée en même temps.

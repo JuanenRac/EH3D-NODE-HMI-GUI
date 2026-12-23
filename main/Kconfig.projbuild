@@ -19,10 +19,10 @@ menu "EH3D HMI"
             Taken from the demos of the maker for this family of modules. Check the pin against the schematic of the module.
     config HMI_AMP_GPIO
         int "GPIO that enables the speaker amplifier (-1: not driven)"
-        default -1
+        default 20
         range -1 54
         help
-            The pin is not known for this module yet: with -1 no pin is driven and the speaker may stay silent.
+            GPIO 20 in the maker's schematic, not measured on a unit. With -1 no pin is driven and the speaker may stay silent.
     config HMI_TOUCH_TABLE_FROM_CARD
         bool "Take the table of the GSL3680 touch controller from the card too"
         default y

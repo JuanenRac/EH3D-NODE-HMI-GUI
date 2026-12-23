@@ -231,6 +231,18 @@ jobs:
             echo "- container: \`$IDF_IMAGE\`"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Every setting of the board profile is in the build
+        shell: bash
+        run: |
+          set -euo pipefail
+          # a setting whose name the components no longer know is dropped without a word: a pin would silently take its default
+          missing=0
+          while IFS= read -r line; do
+            [[ "$line" == CONFIG_* ]] || continue
+            grep -qxF -- "$line" "build/$BOARD/sdkconfig" || { echo "::error::$line of sdkconfig.board.$BOARD is not in the build"; missing=1; }
+          done < "sdkconfig.board.$BOARD"
+          exit "$missing"
+
       - name: Third-party notices of the components this build holds
         shell: bash
         run: |

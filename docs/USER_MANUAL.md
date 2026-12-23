@@ -21,7 +21,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 | LCD reset | 27 |
 | Touch reset / INT | 22 / 21 |
 | Backlight (HMI_BACKLIGHT_GPIO) | 23 |
-| Amplifier (HMI_AMP_GPIO) | -1 |
+| Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
 - Stop input: from the factory a **normally closed** contact to ground (pull-up): a press or a cut wire is a stop. With a normally open button set `hw_stop_normally_open = on`; a cut wire is then not seen. The releases published up to this writing still read it as normally open. The button that cuts the drive must be a separate circuit that does not depend on the screen.
@@ -36,7 +36,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 5. A microSD card carries job files (and optional voices).
 6. Set `machine_kind` (`cnc`, `laser` or `pnp`) and append a profile such as `profiles/bungard.cfg` if it fits.
 
-**Network.** The module has no Ethernet port (the maker's schematic shows none), so the only link is Wi-Fi through its ESP32-C6. The image of the board `p4` has **no network**. The image of the board `p4-wifi` joins the Wi-Fi network you give on the screen (Settings, `Wi-Fi: Set up`) or on the serial console (`wifi set "name" "password"`, `wifi status`, `wifi forget`). That image compiles but has never run on a module. The password is kept unencrypted in the flash of the screen, never in `hmi.cfg`.
+**Network.** The module has no Ethernet port (the maker's schematic shows none), so the only link is Wi-Fi through its ESP32-C6. The image of the board `p4` joins the Wi-Fi network you give on the screen (Settings, `Wi-Fi: Set up`) or on the serial console (`wifi set "name" "password"`, `wifi status`, `wifi forget`). That image compiles but has never run on a module. The password is kept unencrypted in the flash of the screen, never in `hmi.cfg`.
 
 ## Screens
 
@@ -124,7 +124,7 @@ A refusal of the server is shown with its text in your language when the screen 
 | Symptom | What to check or do |
 |---|---|
 | Screen lit but no touch. | GSL3680 module without `gsl3680.fw`; see the log. A table of another panel gives wrong positions. |
-| No connection. | Check that the image is the one of `p4-wifi` and what the Wi-Fi line of Settings says (see First setup); then `server_host`, port, local address rule, pin. |
+| No connection. | Check what the Wi-Fi line of Settings says (see First setup); then `server_host`, port, local address rule, pin. |
 | Every move is refused. | Read the reason: usually no stop pin or not armed. |
 | A setting seems ignored. | Read the line under the top bar; no `#` comment after a value. |
 | Server settings are read only. | Needs administrator login with `admin:policy`, `settings_write` here and on the server. |
@@ -137,7 +137,7 @@ A refusal of the server is shown with its text in your language when the screen 
 - Voice recognition and speaker path are not in the firmware.
 - The direct link to the node of the machine and spindle orders are not written.
 - No tilt sensor; viewer tab empty.
-- The Wi-Fi of the `p4-wifi` image was never tried on a module; the image `p4` has no network and there is no Ethernet.
+- The Wi-Fi of the image was never tried on a module, and there is no Ethernet.
 - That this screen with `profiles/bungard.cfg` can replace the Bungard screen has not been tried on a panel.
 
 ## Not tried on hardware

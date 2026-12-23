@@ -21,7 +21,7 @@ The unit this firmware is meant for has the **new** panel variant (the maker shi
 | Display reset | 27 |
 | Touch reset and interrupt | 22 and 21 (new panel) |
 
-These come from the board support code of the maker's demo and are to be checked against the schematic of the unit before anything is connected. The backlight (GPIO 23 by default, `HMI_BACKLIGHT_GPIO`) is taken from the demos of the maker for this family of modules; the pin that enables the amplifier is not known (`HMI_AMP_GPIO`, `-1`: not driven). The stop input is not one of them: `HMI_HW_STOP_GPIO` in menuconfig names the pin, and `-1` means that no stop is wired, which the screen treats as "do not control the machine" while `hw_stop_required` is on.
+These come from the board support code of the maker's demo and are to be checked against the schematic of the unit before anything is connected. The backlight (GPIO 23 by default, `HMI_BACKLIGHT_GPIO`) is taken from the demos of the maker for this family of modules; the amplifier is enabled by GPIO 20 in the maker's schematic (`HMI_AMP_GPIO`, not measured on a unit; `-1`: not driven). The stop input is not one of them: `HMI_HW_STOP_GPIO` in menuconfig names the pin, and `-1` means that no stop is wired, which the screen treats as "do not control the machine" while `hw_stop_required` is on.
 
 ## The drivers
 
@@ -43,10 +43,11 @@ The module has **no Ethernet port**: the maker's schematic (PWR, LCD, P4, connec
 
 | Image (board) | Network |
 |---|---|
-| `p4` | none: `net/off`, no pin towards the C6 is driven |
-| `p4-wifi` | `net/hosted`: Wi-Fi station through the C6 (`esp_hosted` 2.11.7, `esp_wifi_remote` 1.2) |
+| `p4` | `net/hosted`: Wi-Fi station through the C6 (`esp_hosted` 2.11.7, `esp_wifi_remote` 1.2) |
 
-`p4-wifi` uses these pins of the ESP32-P4, taken from the maker's schematic and demo, **not measured on a unit**: SDIO slot 1, 4 bits, 40 MHz: CLK 18, CMD 19, D0 14, D1 15, D2 16, D3 17; reset of the C6 54 (active high). The C6 needs a firmware of ESP-Hosted of the same major version; what the module comes with has not been checked, and it is re-flashed through the 6-pin connector of the C6 (its UART, IO9 and EN). The microSD card (slot 0) and the C6 (slot 1) share the SDMMC controller: both at once is the first thing to check on the bench.
+A build with `sdkconfig.defaults` alone takes `net/off`: no network, and no pin towards the C6 is driven.
+
+`p4` uses these pins of the ESP32-P4, taken from the maker's schematic and demo, **not measured on a unit**: SDIO slot 1, 4 bits, 40 MHz: CLK 18, CMD 19, D0 14, D1 15, D2 16, D3 17; reset of the C6 54 (active high). The C6 needs a firmware of ESP-Hosted of the same major version; what the module comes with has not been checked, and it is re-flashed through the 6-pin connector of the C6 (its UART, IO9 and EN). The microSD card (slot 0) and the C6 (slot 1) share the SDMMC controller: both at once is the first thing to check on the bench.
 
 The network is given on the screen (Settings, Wi-Fi) or on the UART console: `wifi set "name" "password"`, `wifi status`, `wifi forget`. It is kept in NVS, **not encrypted**, never in `hmi.cfg`, the repository or the log. Bench test before use: set a network, check the address in Settings, ask the server, take the access point away and give it back, and repeat with a card in the slot.
 

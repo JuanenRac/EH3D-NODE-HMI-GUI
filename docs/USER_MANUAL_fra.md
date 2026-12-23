@@ -21,7 +21,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 | LCD reset | 27 |
 | Touch reset / INT | 22 / 21 |
 | Backlight (HMI_BACKLIGHT_GPIO) | 23 |
-| Amplifier (HMI_AMP_GPIO) | -1 |
+| Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
 - Entrée d'arrêt : d'usine un contact **normalement fermé** vers la masse (rappel) : appui ou fil coupé = arrêt. Avec un bouton normalement ouvert, mettez `hw_stop_normally_open = on` ; un fil coupé n'est alors pas vu. Les releases publiées à ce jour la lisent encore comme normalement ouverte. Le bouton qui coupe l'entraînement doit être un circuit séparé, indépendant de l'écran.
@@ -36,7 +36,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 5. Une microSD porte les fichiers de travail (et des voix facultatives).
 6. Fixer `machine_kind` (`cnc`, `laser` ou `pnp`) et ajouter un profil comme `profiles/bungard.cfg` s'il convient.
 
-**Réseau.** Le module n'a pas de port Ethernet (le schéma du fabricant n'en montre aucun) : la seule liaison est donc le Wi-Fi de son ESP32-C6. L'image de la carte `p4` **n'a pas de réseau**. L'image de la carte `p4-wifi` rejoint le réseau Wi-Fi indiqué sur l'écran (Réglages, `Wi-Fi: Configurer`) ou sur la console série (`wifi set "nom" "mot de passe"`, `wifi status`, `wifi forget`). Cette image compile mais n'a jamais tourné sur un module. Le mot de passe est conservé non chiffré dans la flash de l'écran, jamais dans `hmi.cfg`.
+**Réseau.** Le module n'a pas de port Ethernet (le schéma du fabricant n'en montre aucun) : la seule liaison est donc le Wi-Fi de son ESP32-C6. L'image de la carte `p4` rejoint le réseau Wi-Fi indiqué sur l'écran (Réglages, `Wi-Fi: Configurer`) ou sur la console série (`wifi set "nom" "mot de passe"`, `wifi status`, `wifi forget`). Cette image compile mais n'a jamais tourné sur un module. Le mot de passe est conservé non chiffré dans la flash de l'écran, jamais dans `hmi.cfg`.
 
 ## Écrans
 
@@ -124,7 +124,7 @@ Un refus du serveur s'affiche dans votre langue quand le code est connu ; un pro
 | Symptôme | Que vérifier ou faire |
 |---|---|
 | Écran allumé sans tactile. | Module GSL3680 sans `gsl3680.fw` ; voir le journal. La table d'une autre dalle donne de fausses positions. |
-| Pas de connexion. | Vérifier que l'image est celle de `p4-wifi` et ce que dit la ligne Wi-Fi des Réglages (voir Première mise en service) ; puis `server_host`, port, règle d'adresse locale, empreinte. |
+| Pas de connexion. | Vérifier ce que dit la ligne Wi-Fi des Réglages (voir Première mise en service) ; puis `server_host`, port, règle d'adresse locale, empreinte. |
 | Tout mouvement refusé. | Lire la raison : souvent la broche d'arrêt ou l'armement manquent. |
 | Un réglage semble ignoré. | Lire la ligne sous la barre ; pas de commentaire `#` après une valeur. |
 | Réglages serveur en lecture seule. | Il faut un administrateur avec `admin:policy` et `settings_write` ici et au serveur. |
@@ -137,7 +137,7 @@ Un refus du serveur s'affiche dans votre langue quand le code est connu ; un pro
 - Reconnaissance vocale et chemin haut-parleur absents du firmware.
 - La liaison directe au nœud de la machine et les ordres de broche ne sont pas écrits.
 - Pas de capteur d'inclinaison ; visionneuse vide.
-- Le Wi-Fi de l'image `p4-wifi` n'a jamais été essayé sur un module ; l'image `p4` n'a pas de réseau et il n'y a pas d'Ethernet.
+- Le Wi-Fi de l'image n'a jamais été essayé sur un module, et il n'y a pas d'Ethernet.
 - Le remplacement de l'écran Bungard par cet écran avec `profiles/bungard.cfg` n'a pas été essayé sur une dalle.
 
 ## Pas essayé sur du matériel

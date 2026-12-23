@@ -285,9 +285,8 @@ EH3D-NODE-HMI-GUI/
 ├── partitions.csv                                    la mappa della flash con due slot
 ├── hmi.cfg.example                                   ogni impostazione con il suo default e intervallo
 ├── sdkconfig.defaults                                impostazioni ESP-IDF per il modulo ESP32-P4
-├── sdkconfig.board.p4                                impostazioni della scheda
-├── sdkconfig.board.p4-wifi                           il profilo di scheda con il Wi-Fi del modulo
-├── net/                                              la radio: nessuna, o l'ESP32-C6 (p4-wifi)
+├── sdkconfig.board.p4                                il profilo di scheda con il Wi-Fi del modulo
+├── net/                                              la radio: nessuna, o l'ESP32-C6 (p4)
 ├── dependencies.lock                                 le versioni esatte dei componenti
 ├── images/                                           banner e le immagini di Architettura e Struttura del repository
 ├── .github/                                          workflow di CI e di rilascio, modelli di issue e pull request

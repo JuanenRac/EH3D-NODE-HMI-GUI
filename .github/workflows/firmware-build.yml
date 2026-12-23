@@ -27,7 +27,7 @@ on:
         required: true
         default: true
       board:
-        description: "Board (empty = every board of this repository: p4, p4-wifi)"
+        description: "Board (empty = every board of this repository: p4)"
         type: string
         required: false
         default: ""

@@ -36,10 +36,10 @@ Display, Touch und Ton sind im Modul verdrahtet; ergänzt wird nur der optionale
 | Display-Reset | 27 |
 | Touch-Reset / Interrupt | 22 / 21 |
 | Hintergrundbeleuchtung (HMI_BACKLIGHT_GPIO) | 23 |
-| Verstärker-Freigabe (HMI_AMP_GPIO) | -1 |
+| Verstärker-Freigabe (HMI_AMP_GPIO) | 20 |
 | Stoppeingang (HMI_HW_STOP_GPIO) | -1 |
 
-**Netzwerk.** Das Modul hat keinen Ethernet-Anschluss (der Schaltplan des Herstellers zeigt keinen), die einzige Verbindung ist daher das WLAN über seinen ESP32-C6. Das Image des Boards `p4` hat **kein Netzwerk**. Das Image des Boards `p4-wifi` verbindet sich mit dem WLAN, das am Bildschirm (Einstellungen, `Wi-Fi: Einrichten`) oder an der seriellen Konsole (`wifi set "Name" "Passwort"`, `wifi status`, `wifi forget`) angegeben wird. Dieses Image wird gebaut, lief aber nie auf einem Modul. Das Passwort liegt unverschlüsselt im Flash des Bildschirms, nie in `hmi.cfg`.
+**Netzwerk.** Das Modul hat keinen Ethernet-Anschluss (der Schaltplan des Herstellers zeigt keinen), die einzige Verbindung ist daher das WLAN über seinen ESP32-C6. Das Image des Boards `p4` verbindet sich mit dem WLAN, das am Bildschirm (Einstellungen, `Wi-Fi: Einrichten`) oder an der seriellen Konsole (`wifi set "Name" "Passwort"`, `wifi status`, `wifi forget`) angegeben wird. Dieses Image wird gebaut, lief aber nie auf einem Modul. Das Passwort liegt unverschlüsselt im Flash des Bildschirms, nie in `hmi.cfg`.
 
 ## 4. Physischer Stopp
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - Freie Pins der Modul-Stiftleiste, der Verstärkerpin und die Konsolenbuchse.
 - Ob Beleuchtungs- und Touchpins zum Exemplar passen und welcher Touch-Controller verbaut ist.
-- Ob das WLAN des Images `p4-wifi` funktioniert: mit der Firmware, die der ESP32-C6 mitbringt, und bei gleichzeitig genutzter microSD-Karte.
+- Ob das WLAN des Images `p4` funktioniert: mit der Firmware, die der ESP32-C6 mitbringt, und bei gleichzeitig genutzter microSD-Karte.

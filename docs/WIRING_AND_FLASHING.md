@@ -34,10 +34,10 @@ The display, touch and sound are wired inside the module; you only add the optio
 | Display reset | 27 |
 | Touch reset / interrupt | 22 / 21 |
 | Backlight (HMI_BACKLIGHT_GPIO) | 23 |
-| Amplifier enable (HMI_AMP_GPIO) | -1 |
+| Amplifier enable (HMI_AMP_GPIO) | 20 |
 | Stop input (HMI_HW_STOP_GPIO) | -1 |
 
-**Network.** The module has no Ethernet port (the maker's schematic shows none), so the only link is Wi-Fi through its ESP32-C6. The image of the board `p4` has **no network**. The image of the board `p4-wifi` joins the Wi-Fi network you give on the screen (Settings, `Wi-Fi: Set up`) or on the serial console (`wifi set "name" "password"`, `wifi status`, `wifi forget`). That image compiles but has never run on a module. The password is kept unencrypted in the flash of the screen, never in `hmi.cfg`.
+**Network.** The module has no Ethernet port (the maker's schematic shows none), so the only link is Wi-Fi through its ESP32-C6. The image of the board `p4` joins the Wi-Fi network you give on the screen (Settings, `Wi-Fi: Set up`) or on the serial console (`wifi set "name" "password"`, `wifi status`, `wifi forget`). That image compiles but has never run on a module. The password is kept unencrypted in the flash of the screen, never in `hmi.cfg`.
 
 ## 4. Physical stop
 
@@ -112,4 +112,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - The free pins of the module's header, the amplifier pin and the console socket.
 - Whether the backlight and touch pins match your unit, and which touch controller it carries.
-- Whether the Wi-Fi of the `p4-wifi` image works: with the firmware the ESP32-C6 comes with, and with the microSD card in use at the same time.
+- Whether the Wi-Fi of the `p4` image works: with the firmware the ESP32-C6 comes with, and with the microSD card in use at the same time.

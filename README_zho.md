@@ -285,9 +285,8 @@ EH3D-NODE-HMI-GUI/
 ├── partitions.csv                                    带两个槽位的闪存布局
 ├── hmi.cfg.example                                   每个设置及其默认值和范围
 ├── sdkconfig.defaults                                ESP32-P4 模块的 ESP-IDF 设置
-├── sdkconfig.board.p4                                开发板设置
-├── sdkconfig.board.p4-wifi                           使用模组 Wi-Fi 的板型配置
-├── net/                                              无线：无，或 ESP32-C6（p4-wifi）
+├── sdkconfig.board.p4                                使用模组 Wi-Fi 的板型配置
+├── net/                                              无线：无，或 ESP32-C6（p4）
 ├── dependencies.lock                                 组件的确切版本
 ├── images/                                           横幅图以及架构和仓库结构图片
 ├── .github/                                          CI 与发布工作流、Issue 和 PR 模板

@@ -36,10 +36,10 @@ py -m esptool --chip esp32p4 -p COM5 flash_id
 | 显示屏复位 | 27 |
 | 触摸复位 / 中断 | 22 / 21 |
 | 背光 (HMI_BACKLIGHT_GPIO) | 23 |
-| 功放使能 (HMI_AMP_GPIO) | -1 |
+| 功放使能 (HMI_AMP_GPIO) | 20 |
 | 停止输入 (HMI_HW_STOP_GPIO) | -1 |
 
-**网络。** 该模组没有以太网口（厂家原理图中没有），唯一的连接方式是其 ESP32-C6 的 Wi-Fi。板型 `p4` 的镜像**没有网络**。板型 `p4-wifi` 的镜像会连接到在屏幕上（设置中的 `Wi-Fi: 设置`）或串口控制台上（`wifi set "名称" "密码"`、`wifi status`、`wifi forget`）指定的 Wi-Fi 网络。该镜像可以编译，但从未在模组上运行过。密码未加密地保存在屏幕的闪存中，绝不写入 `hmi.cfg`。
+**网络。** 该模组没有以太网口（厂家原理图中没有），唯一的连接方式是其 ESP32-C6 的 Wi-Fi。板型 `p4` 的镜像会连接到在屏幕上（设置中的 `Wi-Fi: 设置`）或串口控制台上（`wifi set "名称" "密码"`、`wifi status`、`wifi forget`）指定的 Wi-Fi 网络。该镜像可以编译，但从未在模组上运行过。密码未加密地保存在屏幕的闪存中，绝不写入 `hmi.cfg`。
 
 ## 4. 物理急停
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - 模组排针的空闲引脚、功放引脚和控制台插座。
 - 背光和触摸引脚是否与你的个体一致，以及用的是哪款触摸芯片。
-- `p4-wifi` 镜像的 Wi-Fi 是否可用：配合 ESP32-C6 出厂固件，以及同时使用 microSD 卡时。
+- `p4` 镜像的 Wi-Fi 是否可用：配合 ESP32-C6 出厂固件，以及同时使用 microSD 卡时。

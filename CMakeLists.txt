@@ -5,8 +5,8 @@ file(READ "${CMAKE_CURRENT_LIST_DIR}/eh3d.project.json" EH3D_MANIFEST)
 string(REGEX MATCH "\"version\"[ 	]*:[ 	]*\"([0-9]+\.[0-9]+\.[0-9]+)\"" EH3D_VERSION_MATCH "${EH3D_MANIFEST}")
 set(PROJECT_VER "${CMAKE_MATCH_1}")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_LIST_DIR}/eh3d.project.json")
-# The radio of the screen is one of two components of the same name: none (the default image) or the ESP32-C6 of the module (the board profile p4-wifi).
-if("${SDKCONFIG_DEFAULTS}" MATCHES "sdkconfig[.]board[.]p4-wifi")
+# The radio of the screen is one of two components of the same name: the ESP32-C6 of the module (the board profile p4) or none (a build without a board profile).
+if("${SDKCONFIG_DEFAULTS}" MATCHES "sdkconfig[.]board[.]p4(;|$)")
   set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/net/hosted/eh3d_radio")
 else()
   set(EXTRA_COMPONENT_DIRS "${CMAKE_CURRENT_LIST_DIR}/net/off/eh3d_radio")

@@ -36,10 +36,10 @@ Pantalla, táctil y sonido van cableados dentro del módulo; solo se añade la e
 | Reset de la pantalla | 27 |
 | Reset / interrupción del táctil | 22 / 21 |
 | Retroiluminación (HMI_BACKLIGHT_GPIO) | 23 |
-| Habilitación del amplificador (HMI_AMP_GPIO) | -1 |
+| Habilitación del amplificador (HMI_AMP_GPIO) | 20 |
 | Entrada de parada (HMI_HW_STOP_GPIO) | -1 |
 
-**Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` **no tiene red**. La imagen de la placa `p4-wifi` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
+**Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
 
 ## 4. Parada física
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - Los pines libres del conector del módulo, el pin del amplificador y la toma de la consola.
 - Si los pines de retroiluminación y táctil coinciden con su unidad y qué controlador táctil lleva.
-- Si el Wi-Fi de la imagen `p4-wifi` funciona: con el firmware que trae el ESP32-C6 y con la tarjeta microSD en uso a la vez.
+- Si el Wi-Fi de la imagen `p4` funciona: con el firmware que trae el ESP32-C6 y con la tarjeta microSD en uso a la vez.

@@ -4,6 +4,11 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The normal `p4` image now has the Wi-Fi of the module:** what was the profile `p4-wifi` is the profile `p4`. A build without a board profile still has no network. The Wi-Fi password is kept unencrypted in the flash of the screen. Never run on a module.
+- **The speaker amplifier is enabled on GPIO 20 by default** (`HMI_AMP_GPIO`), as the maker's schematic shows it. Not measured on a unit.
+
 ### Added
 
 - **Network of the screen, a new board profile `p4-wifi` (compiled in the firmware build, never run on a module):** the image of that profile joins a Wi-Fi network through the ESP32-C6 of the module, given on the screen (Settings, Wi-Fi) or on the serial console (`wifi set`, `wifi status`, `wifi forget`); it tries again by itself with a growing wait. The network is kept in the flash of the screen, never in the repository or the log. The pins are the ones of the maker's schematic and demo, not measured on a unit. The image of the profile `p4` still has no network. The module has no Ethernet port. The rules are tested on a computer (`test_screen_net`); the new texts in eight languages were not reviewed by a native speaker.

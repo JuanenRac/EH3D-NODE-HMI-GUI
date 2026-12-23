@@ -36,10 +36,10 @@ Display, touch e audio sono cablati nel modulo; si aggiunge solo l'ingresso di a
 | Reset del display | 27 |
 | Reset / interrupt del touch | 22 / 21 |
 | Retroilluminazione (HMI_BACKLIGHT_GPIO) | 23 |
-| Abilitazione amplificatore (HMI_AMP_GPIO) | -1 |
+| Abilitazione amplificatore (HMI_AMP_GPIO) | 20 |
 | Ingresso di arresto (HMI_HW_STOP_GPIO) | -1 |
 
-**Rete.** Il modulo non ha una porta Ethernet (lo schema del produttore non ne mostra), quindi l'unico collegamento è il Wi-Fi del suo ESP32-C6. L'immagine della scheda `p4` **non ha rete**. L'immagine della scheda `p4-wifi` si collega alla rete Wi-Fi indicata sullo schermo (Impostazioni, `Wi-Fi: Imposta`) o sulla console seriale (`wifi set "nome" "password"`, `wifi status`, `wifi forget`). Questa immagine compila ma non ha mai girato su un modulo. La password è conservata non cifrata nella flash dello schermo, mai in `hmi.cfg`.
+**Rete.** Il modulo non ha una porta Ethernet (lo schema del produttore non ne mostra), quindi l'unico collegamento è il Wi-Fi del suo ESP32-C6. L'immagine della scheda `p4` si collega alla rete Wi-Fi indicata sullo schermo (Impostazioni, `Wi-Fi: Imposta`) o sulla console seriale (`wifi set "nome" "password"`, `wifi status`, `wifi forget`). Questa immagine compila ma non ha mai girato su un modulo. La password è conservata non cifrata nella flash dello schermo, mai in `hmi.cfg`.
 
 ## 4. Arresto fisico
 
@@ -114,4 +114,4 @@ python tools/selftest.py --cfg hmi.cfg
 
 - I pin liberi del connettore del modulo, il pin dell'amplificatore e la presa della console.
 - Se i pin di retroilluminazione e touch corrispondono al proprio esemplare e quale controller touch monta.
-- Se il Wi-Fi dell'immagine `p4-wifi` funziona: con il firmware presente nell'ESP32-C6 e con la scheda microSD in uso nello stesso momento.
+- Se il Wi-Fi dell'immagine `p4` funziona: con il firmware presente nell'ESP32-C6 e con la scheda microSD in uso nello stesso momento.

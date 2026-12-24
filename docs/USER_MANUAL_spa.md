@@ -33,7 +33,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 2. En menuconfig fije `HMI_HW_STOP_GPIO`. Con `hw_stop_required = on` (por defecto) y sin pin, la pantalla se niega a controlar la máquina.
 3. Copie `hmi.cfg.example` a `hmi.cfg` y grábelo en la partición `config`. Los comentarios van en líneas propias. El repositorio no tiene herramienta que escriba esa partición.
 4. Ponga `server_host` y `token`, o `server_user` y `server_password`; para HTTPS `server_tls = on` y `server_pin`.
-5. Una microSD lleva los ficheros de trabajo (y voces opcionales).
+5. Una microSD lleva los archivos de trabajo (y voces opcionales).
 6. Fije `machine_kind` (`cnc`, `laser` o `pnp`) y añada un perfil como `profiles/bungard.cfg` si corresponde.
 
 **Red.** El módulo no tiene puerto Ethernet (el esquema del fabricante no muestra ninguno), así que el único enlace es el Wi-Fi de su ESP32-C6. La imagen de la placa `p4` se une a la red Wi-Fi que se indique en la pantalla (Ajustes, `Wi-Fi: Configurar`) o en la consola serie (`wifi set "nombre" "contraseña"`, `wifi status`, `wifi forget`). Esa imagen compila, pero nunca se ha ejecutado en un módulo. La contraseña se guarda sin cifrar en la flash de la pantalla, nunca en `hmi.cfg`.
@@ -43,7 +43,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 | Página | Significado |
 |---|---|
 | Máquinas y estaciones | La flota leída del servidor cada `poll_s` segundos. |
-| Trabajo | Ficheros de la tarjeta, el elegido, su tamaño frente a la mesa y envío como trabajo en espera. |
+| Trabajo | Archivos de la tarjeta, el elegido, su tamaño frente a la mesa y envío como trabajo en espera. |
 | Máquina | Iniciar, pausar, parar, progreso; en CNC además la ficha del trabajo, la barra de herramientas y movimientos a mano. |
 | Ajustes | Idioma, voz, brillo, valores de `hmi.cfg` y ajustes del servidor (solo lectura salvo que se habilite). |
 | Visor | Todavía una ficha vacía. |
@@ -81,7 +81,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `jog_max_mm` | `20` | Jog máximo, mm. |
 | `jog_send` | `off` | Enviar al servidor los movimientos a mano. |
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocidad máxima (0: nunca), pedida, `clip` o `refuse`. |
-| `drill_format` | `ask` | Formato de ficheros de taladrado que no declaran ninguno. |
+| `drill_format` | `ask` | Formato de archivos de taladrado que no declaran ninguno. |
 | `hw_stop_required` | `on` | Exigir la entrada de paro cableada. |
 | `hw_stop_normally_open` | `off` | Contacto del botón de paro normalmente abierto en vez de cerrado. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Enlace inactivo y antigüedad de los datos. |
@@ -128,12 +128,12 @@ Un rechazo del servidor se muestra con su texto en su idioma cuando la pantalla 
 | Se rechaza todo movimiento. | Lea el motivo: suele faltar el pin de paro o armar. |
 | Un ajuste parece ignorado. | Lea la línea bajo la barra; sin comentario `#` tras un valor. |
 | Ajustes del servidor en solo lectura. | Hace falta administrador con `admin:policy` y `settings_write` aquí y en el servidor. |
-| Se rechaza un fichero de taladrado. | Fije `drill_format`; el fichero no declara formato numérico. |
+| Se rechaza un archivo de taladrado. | Fije `drill_format`; el archivo no declara formato numérico. |
 | Datos marcados como antiguos. | El servidor no actualiza desde hace `stale_after_s`; revíselo. |
 
 ## Límites
 
-- Ficheros de 512 KB como máximo desde la tarjeta.
+- Archivos de 512 KB como máximo desde la tarjeta.
 - El reconocimiento de voz y la ruta del altavoz no están en el firmware.
 - No están escritos el enlace directo con el nodo de la máquina ni las órdenes de husillo.
 - Sin sensor de inclinación; pestaña de visor vacía.

@@ -8,7 +8,7 @@
   ],
   "tagline": {
     "en": "Two levels: the folders, and the files that carry the logic.",
-    "es": "Dos niveles: las carpetas y los ficheros que llevan la lógica.",
+    "es": "Dos niveles: las carpetas y los archivos que llevan la lógica.",
     "de": "Zwei Ebenen: die Ordner und die Dateien, die die Logik tragen.",
     "fr": "Deux niveaux : les dossiers et les fichiers qui portent la logique.",
     "it": "Due livelli: le cartelle e i file che portano la logica.",
@@ -25,7 +25,7 @@
         {
           "desc": {
             "en": "the settings file and its safe defaults",
-            "es": "el fichero de ajustes y sus valores seguros",
+            "es": "el archivo de ajustes y sus valores seguros",
             "it": "il file delle impostazioni e i suoi valori sicuri",
             "de": "die Einstellungsdatei und ihre sicheren Standardwerte",
             "fr": "le fichier de réglages et ses valeurs sûres",
@@ -58,8 +58,8 @@
             "de": "die Art der Maschine",
             "fr": "le type de machine",
             "pt": "o tipo de máquina",
-            "zh": "机床类型",
-            "ja": "マシンの種類"
+            "zh": "机器类型",
+            "ja": "機械の種類"
           }
         },
         {
@@ -78,7 +78,7 @@
         {
           "desc": {
             "en": "standing and lying layouts, files of the card",
-            "es": "diseños vertical y horizontal, ficheros de la tarjeta",
+            "es": "diseños vertical y horizontal, archivos de la tarjeta",
             "it": "layout verticale e orizzontale, file della scheda",
             "de": "Hoch- und Querformat, Dateien der Karte",
             "fr": "portrait et paysage, fichiers de la carte",
@@ -493,8 +493,8 @@
             "de": "Tests der Art der Maschine",
             "fr": "tests du type de machine",
             "pt": "testes do tipo de máquina",
-            "zh": "机床类型的测试",
-            "ja": "マシンの種類のテスト"
+            "zh": "机器类型的测试",
+            "ja": "機械の種類のテスト"
           }
         }
       ],

@@ -4,7 +4,7 @@
 
 [Manual de usuario](USER_MANUAL_spa.md)
 
-> **Nada de lo que se describe aquí se ha probado en una placa, un módulo ni una máquina.** Todo sale del código fuente, de sus ajustes y de los ficheros publicados. Compruebe cada pin con el esquema de su placa y con un polímetro, quite la herramienta y tenga una mano en el interruptor general. Nada de esto es un sistema de seguridad.
+> **Nada de lo que se describe aquí se ha probado en una placa, un módulo ni una máquina.** Todo sale del código fuente, de sus ajustes y de los archivos publicados. Compruebe cada pin con el esquema de su placa y con un polímetro, quite la herramienta y tenga una mano en el interruptor general. Nada de esto es un sistema de seguridad.
 
 *Traducción sin revisión de un hablante nativo; la referencia es la página en inglés.*
 
@@ -58,7 +58,7 @@ Las imágenes publicadas se compilan con `HMI_HW_STOP_GPIO = -1`: **no hay parad
 
 Descargue `eh3d-node-hmi-gui-0.2.1-p4-complete.bin` y `eh3d-node-hmi-gui-0.2.1-p4-complete.bin.sha256` en una misma carpeta desde la [última release](https://github.com/JuanenRac/EH3D-NODE-HMI-GUI/releases/latest) (0.2.1 al escribir esto; use los nombres más recientes).
 
-Compruebe la descarga en PowerShell. Los dos valores deben ser iguales; si no, no use el fichero.
+Compruebe la descarga en PowerShell. Los dos valores deben ser iguales; si no, no use el archivo.
 
 ```powershell
 (Get-FileHash .\eh3d-node-hmi-gui-0.2.1-p4-complete.bin -Algorithm SHA256).Hash.ToLower()
@@ -75,7 +75,7 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-
 
 La imagen completa se graba en la dirección `0x0`; borra lo que la pantalla hubiera guardado (no la partición de ajustes en `0xC20000`). El `-app.bin` está pensado para actualizaciones por red, que esta pantalla aún no hace.
 
-Los ficheros `.sig` son las firmas que el firmware comprueba en sus propias actualizaciones; la grabación por cable no las comprueba, así que compruebe el SHA-256.
+Los archivos `.sig` son las firmas que el firmware comprueba en sus propias actualizaciones; la grabación por cable no las comprueba, así que compruebe el SHA-256.
 
 Ajustes: meta `hmi.cfg` en la partición de ajustes con el generador SPIFFS de ESP-IDF (requiere ESP-IDF instalado; este camino no se ha probado):
 
@@ -101,10 +101,10 @@ Ponga `machine_kind` en `cnc`, `laser` o `pnp`; para una Bungard añada las lín
 ## 7. Cómo comprobarlo
 
 - La pantalla se enciende, muestra la versión del firmware y responde al tacto.
-- Con una tarjeta microSD aparecen sus ficheros de trabajo.
+- Con una tarjeta microSD aparecen sus archivos de trabajo.
 - El registro no tiene las líneas `the display does not start` ni `no sound`.
 - Sin parada cableada se rechaza toda orden a la máquina.
-- El fichero de ajustes se puede comprobar en un ordenador, en una copia del repositorio:
+- El archivo de ajustes se puede comprobar en un ordenador, en una copia del repositorio:
 
 ```powershell
 python tools/selftest.py --cfg hmi.cfg

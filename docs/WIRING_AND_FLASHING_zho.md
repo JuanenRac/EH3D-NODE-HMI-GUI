@@ -89,7 +89,7 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0xC20000 config.bin
 
 `hmi.cfg` 中的注释须单独成行。`config.bin` 含有你的令牌或密码：不要分享。使用 GSL3680 触摸芯片的模组还需要在卡上或 `cfg` 文件夹中放 `gsl3680.fw`（用 `python tools/gsl3680_table.py` 从厂商表格生成，本项目不分发该表格）。
 
-把 `machine_kind` 设为 `cnc`、`laser` 或 `pnp`；Bungard 机床请追加 `profiles/bungard.cfg` 中的行。
+把 `machine_kind` 设为 `cnc`、`laser` 或 `pnp`；Bungard 机器请追加 `profiles/bungard.cfg` 中的行。
 
 ## 6. 首次启动
 

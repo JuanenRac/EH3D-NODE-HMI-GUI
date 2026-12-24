@@ -50,7 +50,7 @@ Les images publiées sont compilées avec `HMI_HW_STOP_GPIO = -1` : **aucun arr�
 3. `idf.py build`, puis `idf.py -p COM5 flash`.
 4. Essai : acquittez boucle fermée, débranchez un fil (arrêt immédiat, déplacements refusés), redémarrez fil débranché (toujours arrêté).
 
-- Les sources des releases publiées à ce jour lisent le contact comme normalement **ouvert**, et un fil coupé n'est alors pas vu. Compilez depuis la branche `main` actuelle pour la lecture NC.
+- Les releases jusqu'à la 0.2.1 lisent le contact comme normalement **ouvert**, et un fil coupé n'est alors pas vu. À partir de la 0.2.2, il est lu comme normalement fermé.
 - Avec un bouton NO, mettez `hw_stop_normally_open = on` ; un fil coupé n'est alors pas détecté.
 - L'écran ne fait pas partie de la chaîne d'arrêt : le bouton doit couper le variateur par lui-même.
 

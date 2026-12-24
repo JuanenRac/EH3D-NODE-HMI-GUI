@@ -50,7 +50,7 @@ Le immagini pubblicate sono compilate con `HMI_HW_STOP_GPIO = -1`: **nessun arre
 3. `idf.py build`, poi `idf.py -p COM5 flash`.
 4. Prova: riconoscere ad anello chiuso, staccare un filo (arresto immediato, movimenti rifiutati), riavviare a filo staccato (resta fermo).
 
-- I sorgenti delle release pubblicate finora leggono il contatto come normalmente **aperto**, e un filo tagliato non si vede. Compilare dal ramo `main` attuale per la lettura NC.
+- Le release fino alla 0.2.1 leggono il contatto come normalmente **aperto**, e un filo tagliato non si vede. Dalla 0.2.2 è letto come normalmente chiuso.
 - Con un pulsante NO impostare `hw_stop_normally_open = on`; un filo tagliato allora non si rileva.
 - Lo schermo non fa parte della catena di arresto: il pulsante deve interrompere da solo l'azionamento.
 

@@ -24,7 +24,7 @@ Pin presi dalla demo del produttore del modulo (nuova variante di pannello). All
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Ingresso di arresto: di fabbrica contatto **normalmente chiuso** verso massa (pull-up): premere o tagliare un filo è un arresto. Con un pulsante normalmente aperto impostare `hw_stop_normally_open = on`; un filo tagliato allora non si vede. Le release pubblicate finora lo leggono ancora come normalmente aperto. Il pulsante che interrompe l'azionamento deve essere un circuito separato, indipendente dallo schermo.
+- Ingresso di arresto: di fabbrica contatto **normalmente chiuso** verso massa (pull-up): premere o tagliare un filo è un arresto. Con un pulsante normalmente aperto impostare `hw_stop_normally_open = on`; un filo tagliato allora non si vede. Le release fino alla 0.2.1 lo leggono come normalmente aperto; dalla 0.2.2 è letto come normalmente chiuso. Il pulsante che interrompe l'azionamento deve essere un circuito separato, indipendente dallo schermo.
 - Un modulo con controller touch GSL3680 richiede una tabella fornita da voi: convertirla con `python tools/gsl3680_table.py` in `gsl3680.fw` e metterla sulla scheda o nella partizione config. Non viene distribuita.
 
 ## Prima configurazione

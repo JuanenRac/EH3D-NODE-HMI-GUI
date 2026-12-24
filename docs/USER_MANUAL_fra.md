@@ -24,7 +24,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrée d'arrêt : d'usine un contact **normalement fermé** vers la masse (rappel) : appui ou fil coupé = arrêt. Avec un bouton normalement ouvert, mettez `hw_stop_normally_open = on` ; un fil coupé n'est alors pas vu. Les releases publiées à ce jour la lisent encore comme normalement ouverte. Le bouton qui coupe l'entraînement doit être un circuit séparé, indépendant de l'écran.
+- Entrée d'arrêt : d'usine un contact **normalement fermé** vers la masse (rappel) : appui ou fil coupé = arrêt. Avec un bouton normalement ouvert, mettez `hw_stop_normally_open = on` ; un fil coupé n'est alors pas vu. Les releases jusqu'à la 0.2.1 la lisent comme normalement ouverte ; à partir de la 0.2.2, elle est lue comme normalement fermée. Le bouton qui coupe l'entraînement doit être un circuit séparé, indépendant de l'écran.
 - Un module à contrôleur tactile GSL3680 exige une table que vous fournissez : la convertir avec `python tools/gsl3680_table.py` en `gsl3680.fw` et la placer sur la carte ou dans la partition config. Elle n'est pas distribuée.
 
 ## Première mise en service

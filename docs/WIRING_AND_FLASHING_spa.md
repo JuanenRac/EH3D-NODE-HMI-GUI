@@ -50,7 +50,7 @@ Las imágenes publicadas se compilan con `HMI_HW_STOP_GPIO = -1`: **no hay parad
 3. `idf.py build` y `idf.py -p COM5 flash`.
 4. Prueba: reconozca con el lazo cerrado, suelte un cable (parada inmediata, movimientos rechazados), reinicie con el cable suelto (sigue parada).
 
-- El código de las releases publicadas hasta ahora lee el contacto como normalmente **abierto**, y así un cable cortado no se ve. Compile desde la rama `main` actual para la lectura NC.
+- Las releases hasta la 0.2.1 leen el contacto como normalmente **abierto**, y así un cable cortado no se ve. Desde la 0.2.2 se lee como normalmente cerrado.
 - Con un botón NO ponga `hw_stop_normally_open = on`; entonces un cable cortado no se detecta.
 - La pantalla no forma parte de la cadena de parada: el botón debe cortar el variador por sí mismo.
 

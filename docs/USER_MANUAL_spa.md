@@ -24,7 +24,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrada de paro: de fábrica contacto **normalmente cerrado** a masa (con pull-up): pulsar o cortar un cable es paro. Con un botón normalmente abierto ponga `hw_stop_normally_open = on`; entonces un cable cortado no se ve. Las releases publicadas hasta ahora aún la leen como normalmente abierta. El botón que corta el accionamiento debe ser un circuito aparte que no dependa de la pantalla.
+- Entrada de paro: de fábrica contacto **normalmente cerrado** a masa (con pull-up): pulsar o cortar un cable es paro. Con un botón normalmente abierto ponga `hw_stop_normally_open = on`; entonces un cable cortado no se ve. Las releases hasta la 0.2.1 la leen como normalmente abierta; desde la 0.2.2 se lee como normalmente cerrada. El botón que corta el accionamiento debe ser un circuito aparte que no dependa de la pantalla.
 - Un módulo con controlador táctil GSL3680 necesita una tabla que aporta usted: conviértala con `python tools/gsl3680_table.py` en `gsl3680.fw` y póngala en la tarjeta o en la partición config. No se distribuye.
 
 ## Puesta en marcha

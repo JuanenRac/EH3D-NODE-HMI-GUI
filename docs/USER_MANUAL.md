@@ -24,7 +24,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Stop input: from the factory a **normally closed** contact to ground (pull-up): a press or a cut wire is a stop. With a normally open button set `hw_stop_normally_open = on`; a cut wire is then not seen. The releases published up to this writing still read it as normally open. The button that cuts the drive must be a separate circuit that does not depend on the screen.
+- Stop input: from the factory a **normally closed** contact to ground (pull-up): a press or a cut wire is a stop. With a normally open button set `hw_stop_normally_open = on`; a cut wire is then not seen. Releases up to 0.2.1 read it as normally open; from 0.2.2 on it is read as normally closed. The button that cuts the drive must be a separate circuit that does not depend on the screen.
 - A module with a GSL3680 touch controller needs a table you provide: convert it with `python tools/gsl3680_table.py` to `gsl3680.fw` and put it on the card or in the config partition. It is not distributed.
 
 ## First setup

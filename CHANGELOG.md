@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- **The copy of the settings of the server the screen carries has its 148 settings (checked on a computer; the firmware of this change is NOT compiled and nothing was seen on a module):** eight more than before: `motion_unlock_s`, `login_ip_trusted`, `voice_engine`, `voice_program`, `voice_args`, `voice_timeout_s`, `printer_public_addresses` and `project_folder` (32 through the policy, 40 through the settings route and 76 in the file only). The fonts and `core/font_ranges.hpp` were built again with the characters of their texts; the tests and the documents count the new totals. The texts were not reviewed by a native speaker.
+
 ## [0.2.3] - Wi-Fi in the normal image and the amplifier on GPIO 20 (not tried on a board)
 
 ### Changed

@@ -24,7 +24,7 @@ Pins aus dem Demo des Modulherstellers (neue Panel-Variante). Mit der Maschine w
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Stoppeingang: ab Werk ein **Öffner** gegen Masse (Pull-up): Drücken oder Drahtbruch ist ein Stopp. Bei einem Schließer `hw_stop_normally_open = on` setzen; ein Drahtbruch wird dann nicht erkannt. Die bisher veröffentlichten Releases lesen ihn noch als Schließer. Der Taster, der den Antrieb abschaltet, muss ein eigener, vom Bildschirm unabhängiger Kreis sein.
+- Stoppeingang: ab Werk ein **Öffner** gegen Masse (Pull-up): Drücken oder Drahtbruch ist ein Stopp. Bei einem Schließer `hw_stop_normally_open = on` setzen; ein Drahtbruch wird dann nicht erkannt. Releases bis 0.2.1 lesen ihn als Schließer; ab 0.2.2 wird er als Öffner gelesen. Der Taster, der den Antrieb abschaltet, muss ein eigener, vom Bildschirm unabhängiger Kreis sein.
 - Ein Modul mit GSL3680-Touch braucht eine von Ihnen bereitgestellte Tabelle: mit `python tools/gsl3680_table.py` in `gsl3680.fw` wandeln und auf die Karte oder in die config-Partition legen. Sie wird nicht mitgeliefert.
 
 ## Erste Einrichtung

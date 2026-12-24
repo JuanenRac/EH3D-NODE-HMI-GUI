@@ -24,7 +24,7 @@ Pinos retirados da demonstração do fabricante do módulo (nova variante de pai
 | Amplifier (HMI_AMP_GPIO) | 20 |
 | Stop (HMI_HW_STOP_GPIO) | -1 |
 
-- Entrada de paragem: de fábrica um contacto **normalmente fechado** à massa (pull-up): premir ou cortar um fio é paragem. Com um botão normalmente aberto defina `hw_stop_normally_open = on`; um fio cortado não é então visto. As releases publicadas até agora ainda a leem como normalmente aberta. O botão que corta o acionamento tem de ser um circuito separado, independente do ecrã.
+- Entrada de paragem: de fábrica um contacto **normalmente fechado** à massa (pull-up): premir ou cortar um fio é paragem. Com um botão normalmente aberto defina `hw_stop_normally_open = on`; um fio cortado não é então visto. As releases até à 0.2.1 leem-na como normalmente aberta; a partir da 0.2.2 é lida como normalmente fechada. O botão que corta o acionamento tem de ser um circuito separado, independente do ecrã.
 - Um módulo com controlador tátil GSL3680 precisa de uma tabela fornecida por si: converta-a com `python tools/gsl3680_table.py` para `gsl3680.fw` e coloque-a no cartão ou na partição config. Não é distribuída.
 
 ## Primeira configuração

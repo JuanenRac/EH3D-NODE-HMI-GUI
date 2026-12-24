@@ -48,7 +48,7 @@ The published images are built with `HMI_HW_STOP_GPIO = -1`: **no stop is wired*
 3. `idf.py build`, then `idf.py -p COM5 flash`.
 4. Test: acknowledge with the loop closed, pull a wire (stop at once, moves refused), restart with the wire off (still stopped).
 
-- The source of the published releases up to this writing reads the contact as normally **open**, where a cut wire is not seen. Build from the current `main` branch for the NC reading.
+- Releases up to 0.2.1 read the contact as normally **open**, where a cut wire is not seen. From 0.2.2 on it is read as normally closed.
 - With a NO button set `hw_stop_normally_open = on`; a cut wire is then not detected.
 - The screen is not part of the stop chain: the button must cut the drive by itself.
 

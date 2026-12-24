@@ -50,7 +50,7 @@ Die veröffentlichten Images sind mit `HMI_HW_STOP_GPIO = -1` gebaut: **kein Sto
 3. `idf.py build`, dann `idf.py -p COM5 flash`.
 4. Test: bei geschlossener Schleife quittieren, Draht lösen (sofort Stopp, Bewegungen verweigert), mit offenem Draht neu starten (bleibt gestoppt).
 
-- Der Quellcode der bisher veröffentlichten Releases liest den Kontakt als **Schließer**; ein Drahtbruch wird dann nicht erkannt. Für die NC-Auswertung aus dem aktuellen Zweig `main` bauen.
+- Releases bis 0.2.1 lesen den Kontakt als **Schließer**; ein Drahtbruch wird dann nicht erkannt. Ab 0.2.2 wird er als Öffner gelesen.
 - Bei einem Schließer `hw_stop_normally_open = on` setzen; ein Drahtbruch wird dann nicht erkannt.
 - Der Bildschirm ist nicht Teil der Stoppkette: der Taster muss den Antrieb selbst abschalten.
 

@@ -50,7 +50,7 @@ As imagens publicadas são compiladas com `HMI_HW_STOP_GPIO = -1`: **não há pa
 3. `idf.py build` e `idf.py -p COM5 flash`.
 4. Teste: reconheça com o laço fechado, solte um fio (paragem imediata, movimentos recusados), reinicie com o fio solto (continua parado).
 
-- O código das releases publicadas até agora lê o contacto como normalmente **aberto**, e um fio cortado não é visto. Compile a partir do ramo `main` atual para a leitura NC.
+- As releases até à 0.2.1 leem o contacto como normalmente **aberto**, e um fio cortado não é visto. A partir da 0.2.2 é lido como normalmente fechado.
 - Com um botão NO defina `hw_stop_normally_open = on`; um fio cortado não é então detetado.
 - O ecrã não faz parte da cadeia de paragem: o botão tem de cortar o variador por si mesmo.
 

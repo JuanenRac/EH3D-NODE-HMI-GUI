@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The wiring guide and the user manual say which releases read the stop as normally closed:** releases up to 0.2.1 read the contact as normally open, and from 0.2.2 on it is read as normally closed; the guides in the eight languages still said that no published release did. Documentation only.
 - **The README files count the host test programs that `ctest` runs:** seventeen, not fifteen, and they describe the ones that were missing (the one of what the screen shares with the desktop program and the one of the pinned key).
 
 ## [0.2.3] - Wi-Fi in the normal image and the amplifier on GPIO 20 (not tried on a board)

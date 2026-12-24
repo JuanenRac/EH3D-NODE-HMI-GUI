@@ -5,7 +5,7 @@
 # =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Tests of tools/gen_settings_contract.py: the header it writes is well formed, refuses a document the screen would not understand and, when the server is next to this repository,
-it is the one on disk and says what the server says (110 settings in 17 groups today)."""
+it is the one on disk and says what the server says (148 settings in 17 groups today)."""
 import copy
 import json
 import sys

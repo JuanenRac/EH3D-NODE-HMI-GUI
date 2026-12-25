@@ -11,7 +11,7 @@ say so and the login of the screen is an administrator.
 ## What the screen shows
 
 The page of the settings has a block "Server settings": one line telling where the values come from, one line saying why, when the copy is shown, any warning about what the server and
-`hmi.cfg` disagree on, and then the 18 groups of the contract with every setting (160 today) and its value in force. A value that is not the default of the contract is drawn in amber.
+`hmi.cfg` disagree on, and then the 18 groups of the contract with every setting (172 today) and its value in force. A value that is not the default of the contract is drawn in amber.
 A switch is On or Off, a number has its unit (`12 h`, `8 MB`), a list is its items, a secret is `Hidden` (the screen never asks for it and never shows what the server might send).
 
 * **Live contract.** The link asks `GET /api/v1/settings/contract` after the first reading of the fleet and then every `settings_poll_s` seconds (600 by default). The answer is about
@@ -44,7 +44,7 @@ text or list is cut (`truncated`). It has no text, so the page keeps the labels 
 
 ## What the screen may change
 
-Of the 160 settings, 81 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 35 are the keys of the
+Of the 172 settings, 89 are set in `server.cfg` only and read when the server starts: the screen shows them and says where they are set, and never writes them. 39 are the keys of the
 security page, written through `PUT /api/v1/auth/policy`: the screen never writes them (the security of the server is changed from Studio, in the office), and 44 are keys of `server.cfg` that the server writes through `PUT /api/v1/settings/values`: 33 limits that the server lets a client only lower (`write.mode = tighten_only`; the screen shows them and does not send them yet) and 11 harmless keys that take any value, 7 of which the screen may send (`keep_jobs`, `keep_tasks`, `work_keep`, `notifications_keep`, `events_ping_s`, `printer_poll_s` and `tasks_enabled`; `bambu_read_min_interval_s`, `health_disk_warn_pct`, `health_temp_warn_c` and `support_bundle_log_lines` are shown and never sent; in force after a restart: the row
 says what is saved and waiting, `pending_restart`; nothing is offered while the server has `settings_write` off). The screen changes one of those 7 only when **all** of this holds (the list of the seven is at the end of `core/settings_page.hpp`; a key that is not in it is never sent, whatever `settings_write_keys` says):
 
@@ -77,7 +77,7 @@ answer of 200 that is not the JSON of the server is not a saved change. A secret
 | `tasks_enabled` | On or Off | the computing tasks of the server |
 
 The ranges are the ones of the contract of the server; a value outside them is refused on the screen before the server is asked, and a contract without a range for a number is never written. The default
-is that the screen changes none of the 160: `settings_write` is `off`, and `settings_write_keys` (up to 32 names, of which only these seven count) exists for the visit where an administrator stands at the
+is that the screen changes none of the 172: `settings_write` is `off`, and `settings_write_keys` (up to 32 names, of which only these seven count) exists for the visit where an administrator stands at the
 screen. The security of the server is changed in Studio, in the office, with a person logged in.
 
 ## The lines of `hmi.cfg`
@@ -98,7 +98,7 @@ A line that cannot be used is reported and changes nothing, so a typing mistake 
 
 * `tools/gen_settings_contract.py` writes `core/settings_contract_gen.hpp` from `docs/settings-contract.json` of the server (the eight texts in the order of the tables of the screen) and
   refuses a document the screen would not understand. With the server next to this repository `--check` fails when the file is not the one the server gives; without it the check is skipped.
-* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 160 settings in 18 groups, 35 through the policy, 44 through the settings route (7 of them sent by the screen) and 81 in the file only, every one with a label, a help and a
+* `tests/test_settings.cpp` is the guard that does not need the server: the copy has 172 settings in 18 groups, 39 through the policy, 44 through the settings route (7 of them sent by the screen) and 89 in the file only, every one with a label, a help and a
   warning in the eight languages and a control the screen knows; the copy written as the server writes it and read again by the code that reads the live answer is the same;
   the rules of who may change what, the steps of a change, the answers by code, the texts and a seeded storm of failures against a simulated server.
 * The second half of `tests/test_settings.cpp` guards the change itself: the seven keys are exactly the ones the contract writes through the settings route, every other key (the 35 of the security page, a secret, a key

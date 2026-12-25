@@ -32,7 +32,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 1. Use la imagen de la release o constrúyala con `idf.py set-target esp32p4` e `idf.py build`.
 2. En menuconfig fije `HMI_HW_STOP_GPIO`. Con `hw_stop_required = on` (por defecto) y sin pin, la pantalla se niega a controlar la máquina.
 3. Copie `hmi.cfg.example` a `hmi.cfg` y grábelo en la partición `config`. Los comentarios van en líneas propias. El repositorio no tiene herramienta que escriba esa partición.
-4. Ponga `server_host` y `token`, o `server_user` y `server_password`; para HTTPS `server_tls = on` y `server_pin`.
+4. Ponga `server_host` y `token`, o `server_user` y `server_password`; para HTTPS `server_tls = on` y `server_pin`. Un nombre terminado en `.local` exige HTTPS: vea [el certificado](WIRING_AND_FLASHING_spa.md).
 5. Una microSD lleva los archivos de trabajo (y voces opcionales).
 6. Fije `machine_kind` (`cnc`, `laser` o `pnp`) y añada un perfil como `profiles/bungard.cfg` si corresponde.
 
@@ -71,8 +71,9 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `language / theme` | `en / forge` | Idioma y tema. |
 | `orientation` | `auto` | `auto`, `landscape`, `portrait` (`auto` es apaisado hasta que haya sensor de inclinación). |
 | `brightness_percent / idle_dim_s` | `80 / 120` | Brillo y atenuado. |
-| `server_host / server_port` | `— / 18200` | El servidor; vacío: no se controla nada. Sin TLS solo una dirección local. |
+| `server_host / server_port` | `— / 18200` | El servidor; vacío: no se controla nada. Sin TLS solo una dirección privada; un nombre `.local` exige TLS. |
 | `server_tls / server_pin` | `off / —` | HTTPS con clave pública fijada. |
+| `server_plain_local` | `off` | On: HTTP en claro a un nombre `.local` (el token viaja sin cifrar). |
 | `server_machine` | — | Máquina del servidor. |
 | `token` | — | Token, solo escritura. |
 | `server_user / server_password` | — | Sesión como aplicación `hmi`. |

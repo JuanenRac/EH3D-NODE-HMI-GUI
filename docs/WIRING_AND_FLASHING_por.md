@@ -91,6 +91,33 @@ Em `hmi.cfg` os comentários vão em linhas próprias. `config.bin` contém o se
 
 Defina `machine_kind` como `cnc`, `laser` ou `pnp`; para uma Bungard acrescente as linhas de `profiles/bungard.cfg`.
 
+### HTTPS: o certificado
+
+**A partir da próxima versão, um `server_host` terminado em `.local` exige HTTPS.** Um ecrã configurado com esse nome e sem TLS deixa de falar com o servidor depois da atualização, incluindo o botão de paragem, até ter o pin (ou se escrever um endereço privado, ou `server_plain_local = on`). Tenha à mão a paragem física. Estes passos não foram experimentados num módulo real.
+
+1. No computador do servidor, na pasta do EH3D-SERVER, crie o certificado e coloque o proxy HTTPS à frente (detalhes em `docs/DEPLOY.md` do EH3D-SERVER; use o seu nome e endereço). Edite `/etc/caddy/Caddyfile` com o mesmo nome e endereço antes de recarregar. O script mostra o **pin da chave** (44 caracteres):
+
+```bash
+sudo apt install caddy
+sudo sh deploy/eh3d-cert.sh cm5.local 192.0.2.10
+sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+2. Escreva `tls_cert_file = /etc/eh3d-server/eh3d.crt` em `server.cfg` e reinicie o servidor. A página de segurança do Studio (Chaves) também mostra o pin.
+3. Escreva no `hmi.cfg` do ecrã:
+
+```text
+server_host = cm5.local
+server_port = 443
+server_tls = on
+server_pin = <pin>
+```
+
+4. Grave o `hmi.cfg` na partição de definições com os comandos acima (a imagem substitui toda a partição: coloque `gsl3680.fw` na mesma pasta se o módulo precisar) e reinicie o ecrã.
+
+Uma linha que não possa ser usada aparece sob a barra superior. A renovação do certificado mantém a chave, pelo que o pin não muda.
+
 ## 6. Primeiro arranque
 
 1. Ligue o módulo. O ecrã deve acender; sem `hmi.cfg` usa as predefinições seguras.

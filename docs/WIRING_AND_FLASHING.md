@@ -89,6 +89,33 @@ Comments in `hmi.cfg` go on their own lines. `config.bin` holds your token or pa
 
 Set `machine_kind` to `cnc`, `laser` or `pnp`; for a Bungard machine add the lines of `profiles/bungard.cfg`.
 
+### HTTPS: the certificate
+
+**From the next version a `server_host` ending in `.local` needs HTTPS.** A screen set up with such a name and no TLS stops talking to the server after the update, its stop button included, until it has the pin (or a private address is written, or `server_plain_local = on`). Keep the hardware stop within reach. These steps have not been tried on a real module.
+
+1. On the computer of the server, in the folder of EH3D-SERVER, make the certificate and put the HTTPS proxy in front (details in `docs/DEPLOY.md` of EH3D-SERVER; write your own name and address). Edit `/etc/caddy/Caddyfile` with the same name and address before reloading. The script prints the **pin of the key** (44 characters):
+
+```bash
+sudo apt install caddy
+sudo sh deploy/eh3d-cert.sh cm5.local 192.0.2.10
+sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+2. Write `tls_cert_file = /etc/eh3d-server/eh3d.crt` in `server.cfg` and restart the server. The security page of Studio (Keys) shows the pin too.
+3. Write in `hmi.cfg` of the screen:
+
+```text
+server_host = cm5.local
+server_port = 443
+server_tls = on
+server_pin = <pin>
+```
+
+4. Write `hmi.cfg` to the settings partition with the commands above (the image replaces the whole partition: put `gsl3680.fw` in the same folder if the module needs it) and restart the screen.
+
+A line that cannot be used is shown under the top bar. A renewal of the certificate keeps the key, so the pin does not change.
+
 ## 6. First start
 
 1. Power the module. The screen should light; without `hmi.cfg` it uses the safe defaults.

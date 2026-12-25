@@ -91,6 +91,33 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0xC20000 config.bin
 
 `machine_kind` を `cnc`、`laser`、`pnp` のいずれかにします。Bungard 機では `profiles/bungard.cfg` の行を追加します。
 
+### HTTPS：証明書
+
+**次のバージョンから、`.local` で終わる `server_host` には HTTPS が必要です。** その名前を TLS なしで設定した画面は、更新後、停止ボタンを含めてサーバーと通信しなくなります。pin を設定する（またはプライベートアドレスを書くか、`server_plain_local = on` にする）まで続きます。ハードウェア停止を手元に置いてください。この手順は実際のモジュールでは試していません。
+
+1. サーバーのコンピューターの EH3D-SERVER フォルダーで証明書を作り、前に HTTPS プロキシを置きます（詳細は EH3D-SERVER の `docs/DEPLOY.md`。自分の名前とアドレスを指定してください）。再読み込みの前に `/etc/caddy/Caddyfile` を同じ名前とアドレスに直します。スクリプトは**鍵の pin**（44 文字）を表示します：
+
+```bash
+sudo apt install caddy
+sudo sh deploy/eh3d-cert.sh cm5.local 192.0.2.10
+sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+2. `server.cfg` に `tls_cert_file = /etc/eh3d-server/eh3d.crt` と書き、サーバーを再起動します。Studio のセキュリティページ（鍵）にも pin が表示されます。
+3. 画面の `hmi.cfg` に次を書きます：
+
+```text
+server_host = cm5.local
+server_port = 443
+server_tls = on
+server_pin = <pin>
+```
+
+4. 上のコマンドで `hmi.cfg` を設定パーティションに書き込み（イメージはパーティション全体を置き換えます。モジュールに必要なら `gsl3680.fw` も同じフォルダーに入れてください）、画面を再起動します。
+
+使えない行は上部バーの下に表示されます。証明書を更新しても鍵は同じなので、pin は変わりません。
+
 ## 6. 初回起動
 
 1. モジュールに電源を入れます。画面が点灯するはずです。`hmi.cfg` がなければ安全な初期値で動きます。

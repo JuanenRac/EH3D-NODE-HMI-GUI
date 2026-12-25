@@ -337,7 +337,7 @@ static void stop_task(void*) {
         // a laser is stopped through the emergency stop of its plugin, with a job or without one
         const bool laser = g_settings.machine == hmi::MachineKind::Laser;
         xSemaphoreTake(g_lock, portMAX_DELAY);
-        reqs = g_flow.stop_requests(g_fleet, g_settings.server_machine, laser);
+        reqs = g_flow.stop_requests(g_fleet, g_settings.server_machine, laser, g_settings.machine == hmi::MachineKind::Cnc);
         xSemaphoreGive(g_lock);
         if (reqs.empty()) {
             round = 0;
@@ -348,6 +348,7 @@ static void stop_task(void*) {
         bool lost = false;      // the server answered an emergency stop but said it did not reach the controller of the machine
         bool reached_controller = false;  // an emergency stop whose answer does not say it was lost
         std::string lost_detail;
+        bool accepted = false;  // a stop of this round was taken by the server
         for (const hmi::Request& req : reqs) {
             hmi::Response r;
             hmi::CallError error = hmi::CallError::None;
@@ -357,8 +358,10 @@ static void stop_task(void*) {
                 delivered = false;
                 note(hmi::ScreenNote::StopFail, said(error));
             } else if (r.status != 200 && r.status != 202 && r.status != 409) {
-                note(hmi::ScreenNote::StopRefused, hmi::error_note(r, g_settings.language));  // 409: the job was no longer running
+                // a machine nobody had told the kind of is asked both ways: the way that is not its own is refused and says nothing over the one that was taken
+                if (!(accepted && hmi::is_work_emergency_stop(req))) note(hmi::ScreenNote::StopRefused, hmi::error_note(r, g_settings.language));  // 409: the job was no longer running
             } else {
+                accepted = true;
                 if (hmi::is_work_emergency_stop(req)) {
                     if (hmi::stop_not_delivered(r.body, lost_detail)) lost = true;
                     else if (r.status != 409) reached_controller = true;  // a 409 says the stop was not taken: it never clears the red line
@@ -962,8 +965,8 @@ extern "C" void app_main() {
             memory_clear();  // what was kept is not for this machine, or it is damaged
         }
     }
-    xTaskCreate(link_task, "link", 8192, nullptr, 4, &g_link_task);
-    xTaskCreate(stop_task, "stop", 6144, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
+    xTaskCreate(link_task, "link", 10240, nullptr, 4, &g_link_task);
+    xTaskCreate(stop_task, "stop", 10240, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
     rebuild(false);
     if (hmi::controls_for(g_settings.machine).quality_check) {
         // the last check of the machine, so the screen shows what the desktop program found too

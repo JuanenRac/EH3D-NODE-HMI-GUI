@@ -946,7 +946,31 @@ static void the_position_watch_counts_its_readings() {
     CHECK(w.readings() == 2);
 }
 
+// The network is cut in the middle of a long move: the rest is not sent, the place of the head is forgotten and nothing moves until the server has said it twice.
+static void a_move_cut_by_the_network_leaves_the_place_unknown() {
+    const Settings st;
+    JogPanel panel(st, make_jog_limits(300, 200, st));
+    panel.set_pos(JogPos{10, 10, 0});
+    std::vector<Request> requests;
+    CHECK(jog_requests("m1", {JogOrder{60, 0, 0, 600}}, 20.0, requests) && requests.size() == 3);
+    int sent = 0;
+    const JogRun run = jog_run(requests, [&sent](const Request&) { return jog_reply(++sent < 2, CallError::Broke, 200); }, [] { return false; });
+    CHECK(sent == 2 && run.answered == 1 && run.unknown && jog_finish(run, requests.size()) == JogSent::Partial);
+    panel.forget();
+    std::vector<JogOrder> orders;
+    CHECK(!panel.known() && panel.press(JogDir::XPlus, JogGate{false, false}, orders) == JogRefusal::Unknown && orders.empty());
+    CHECK(panel.home(JogGate{false, false}, orders) == JogRefusal::Unknown && orders.empty());
+    JogSync sync;
+    PositionView at;
+    at.known = true;
+    at.x = 30;
+    at.y = 10;
+    CHECK(!sync.offer(panel, at, 1, true, true) && !panel.known());
+    CHECK(sync.offer(panel, at, 2, true, true) && panel.known() && panel.pos().x == 30);
+}
+
 int main() {
+    a_move_cut_by_the_network_leaves_the_place_unknown();
     places_of_the_bar();
     chaining_the_programs();
     drilling_then_routing_on_the_tool_changer();

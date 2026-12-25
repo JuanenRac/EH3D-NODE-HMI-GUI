@@ -91,6 +91,33 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0xC20000 config.bin
 
 把 `machine_kind` 设为 `cnc`、`laser` 或 `pnp`；Bungard 机器请追加 `profiles/bungard.cfg` 中的行。
 
+### HTTPS：证书
+
+**从下一个版本起，以 `.local` 结尾的 `server_host` 需要 HTTPS。** 用此类名称且未开启 TLS 的屏幕，更新后将不再与服务器通信（停止按钮也一样），直到填入 pin（或改写为私有地址，或设置 `server_plain_local = on`）。请把硬件急停放在手边。这些步骤未在真实模块上试过。
+
+1. 在服务器电脑上的 EH3D-SERVER 目录中生成证书，并在前面放置 HTTPS 代理（详见 EH3D-SERVER 的 `docs/DEPLOY.md`；填写自己的名称和地址）。重新加载前，用相同的名称和地址修改 `/etc/caddy/Caddyfile`。脚本会打印**密钥的 pin**（44 个字符）：
+
+```bash
+sudo apt install caddy
+sudo sh deploy/eh3d-cert.sh cm5.local 192.0.2.10
+sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+2. 在 `server.cfg` 中写入 `tls_cert_file = /etc/eh3d-server/eh3d.crt` 并重启服务器。Studio 的安全页面（密钥）也会显示 pin。
+3. 在屏幕的 `hmi.cfg` 中写入：
+
+```text
+server_host = cm5.local
+server_port = 443
+server_tls = on
+server_pin = <pin>
+```
+
+4. 用上面的命令把 `hmi.cfg` 写入设置分区（镜像会替换整个分区：如果模块需要，把 `gsl3680.fw` 放在同一目录），然后重启屏幕。
+
+无法使用的行会显示在顶部栏下方。证书续期保留密钥，因此 pin 不变。
+
 ## 6. 首次启动
 
 1. 给模组上电。屏幕应点亮；没有 `hmi.cfg` 时使用安全默认值。

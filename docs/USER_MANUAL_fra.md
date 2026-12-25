@@ -32,7 +32,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 1. Prendre l'image de la release ou construire avec `idf.py set-target esp32p4` puis `idf.py build`.
 2. Dans menuconfig, fixer `HMI_HW_STOP_GPIO`. Avec `hw_stop_required = on` (défaut) et sans broche, l'écran refuse de commander la machine.
 3. Copier `hmi.cfg.example` en `hmi.cfg` et l'écrire dans la partition `config`. Les commentaires sur des lignes à part. Le dépôt n'a pas d'outil qui écrive cette partition.
-4. Renseigner `server_host`, puis `token` ou `server_user` et `server_password` ; pour HTTPS `server_tls = on` et `server_pin`.
+4. Renseigner `server_host`, puis `token` ou `server_user` et `server_password` ; pour HTTPS `server_tls = on` et `server_pin`. Un nom en `.local` exige HTTPS : voir [le certificat](WIRING_AND_FLASHING_fra.md).
 5. Une microSD porte les fichiers de travail (et des voix facultatives).
 6. Fixer `machine_kind` (`cnc`, `laser` ou `pnp`) et ajouter un profil comme `profiles/bungard.cfg` s'il convient.
 
@@ -71,8 +71,9 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 | `language / theme` | `en / forge` | Langue et thème. |
 | `orientation` | `auto` | `auto`, `landscape`, `portrait` (`auto` est en paysage tant qu'il n'y a pas de capteur d'inclinaison). |
 | `brightness_percent / idle_dim_s` | `80 / 120` | Luminosité et atténuation. |
-| `server_host / server_port` | `— / 18200` | Le serveur ; vide : rien n'est commandé. Sans TLS, adresse locale seulement. |
+| `server_host / server_port` | `— / 18200` | Le serveur ; vide : rien n'est commandé. Sans TLS, seulement une adresse privée ; un nom `.local` exige TLS. |
 | `server_tls / server_pin` | `off / —` | HTTPS avec clé publique épinglée. |
+| `server_plain_local` | `off` | On : HTTP en clair vers un nom `.local` (le jeton circule en clair). |
 | `server_machine` | — | Machine du serveur. |
 | `token` | — | Jeton, écriture seule. |
 | `server_user / server_password` | — | Connexion en tant qu'application `hmi`. |

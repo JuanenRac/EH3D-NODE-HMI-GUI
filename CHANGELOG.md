@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The copy of the settings of the server is up to date (checked by the host tests; the firmware image was not built for this change and nothing was tried on a screen):** the screen carries the 160 settings in 18 groups of the server, with the ones it lacked (among them `mdns_https_port`, the backups and the health of the server, the switch-off of the heaters of an idle printer and the four keys of the firmware versions of the nodes, read only, set in `server.cfg`), the sentence of `node_versions_off` and fonts with the new characters.
+
 ## [0.2.4] - Sentences for the newest server refusals (not tried on a screen)
 
 ### Changed

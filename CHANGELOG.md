@@ -12,6 +12,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- **The screen has the sentence of the newest refusals of the server, in the eight languages (the table is checked on a computer; nothing was seen on a module):** backups, two-step sign-in, confirmation, locked movement and wrong password; before, the screen showed only the code. `core/server_errors_gen.hpp` has the 221 codes of the server, and the fonts and `core/font_ranges.hpp` were built again for the characters of the new texts. The translations were not reviewed by a native speaker.
 - **The wiring guide and the user manual say which releases read the stop as normally closed:** releases up to 0.2.1 read the contact as normally open, and from 0.2.2 on it is read as normally closed; the guides in the eight languages still said that no published release did. Documentation only.
 - **The README files count the host test programs that `ctest` runs:** seventeen, not fifteen, and they describe the ones that were missing (the one of what the screen shares with the desktop program and the one of the pinned key).
 

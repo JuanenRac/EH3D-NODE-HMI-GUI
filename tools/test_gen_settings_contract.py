@@ -5,7 +5,7 @@
 # =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Tests of tools/gen_settings_contract.py: the header it writes is well formed, refuses a document the screen would not understand and, when the server is next to this repository,
-it is the one on disk and says what the server says (148 settings in 17 groups today)."""
+it is the one on disk and says what the server says (160 settings in 18 groups today)."""
 import copy
 import json
 import sys
@@ -102,7 +102,7 @@ class SourceTests(unittest.TestCase):
         gen.check_document(doc)
         # the server adds keys over time: the screen expects at least the ones it was made with, its groups, and every key written by one of the three ways it knows
         self.assertGreaterEqual(len(doc["settings"]), 110)
-        self.assertEqual(len(doc["groups"]), 17)
+        self.assertEqual(len(doc["groups"]), 18)
         self.assertEqual(sum(1 for s in doc["settings"] if s["write"]["via"] in ("policy", "api", "file")), len(doc["settings"]))
         self.assertGreaterEqual(sum(1 for s in doc["settings"] if s["write"]["via"] == "policy"), 20)
 

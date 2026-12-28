@@ -18,6 +18,7 @@
 
 #include "../core/machine_position.hpp"
 #include "../core/server_errors.hpp"
+#include "../core/session.hpp"
 #include "../core/ui_text.hpp"
 
 // the fonts of the screen (tools/make_fonts.py): the characters of the eight languages, with the symbols of LVGL as fallback
@@ -83,6 +84,12 @@ bool g_edit_flag = false;
 bool g_edit_current_on = false;
 hmi::Lang g_edit_lang = hmi::Lang::En;
 hmi::NumberPad* g_edit_numpad = nullptr;
+// the pad of the code of the second step
+lv_obj_t* g_code = nullptr;
+lv_obj_t* g_code_title = nullptr;
+lv_obj_t* g_code_value = nullptr;
+lv_obj_t* g_code_ok = nullptr;
+hmi::CodePad g_code_pad;
 char g_row_keys[16][48];  // the keys of the rows of the page that open the editor (the seven the screen may change at most)
 int g_row_count = 0;
 lv_obj_t* g_job_summary = nullptr;
@@ -194,9 +201,20 @@ const lv_color_t kGo = LV_COLOR_MAKE(0x28, 0xe6, 0x5a);
 const lv_color_t kHold = LV_COLOR_MAKE(0x28, 0x96, 0xff);
 const lv_color_t kHalt = LV_COLOR_MAKE(0xff, 0x28, 0x28);
 
+void hide_code() {
+    g_code_pad.clear();
+    if (g_code != nullptr) lv_obj_add_flag(g_code, LV_OBJ_FLAG_HIDDEN);
+}
+
 void on_stop(lv_event_t*) {
     hide_editor();  // a change of a setting is never kept waiting by a stop
     send_action({hmi::Kind::Stop, "stop", 0, hmi::Op::Stop});
+    if (g_code != nullptr && !lv_obj_has_flag(g_code, LV_OBJ_FLAG_HIDDEN)) {  // nor does the pad of the code stay over the screen
+        hide_code();
+        Request r;
+        r.what = What::LoginCodeCancel;
+        send(r);
+    }
 }
 void on_ack(lv_event_t*) { Request r; r.what = What::AckRelease; send(r); }
 void on_confirm(lv_event_t*) { Request r; r.what = What::Confirm; send(r); }
@@ -308,6 +326,40 @@ void on_drill_format(lv_event_t*) {
 // A touch on a row the screen may change opens it (the application checks again that the row may be changed); OK sends the chosen value to the application, which asks the question of the
 // dialog and sends nothing before that is confirmed. The keys of the pad are the digits, C (clear) and the arrow (one back); the range is the one of the contract.
 const char* const kPadMap[] = {"1", "2", "3", "\n", "4", "5", "6", "\n", "7", "8", "9", "\n", "C", "0", LV_SYMBOL_LEFT, ""};
+
+void code_refresh() {
+    if (g_code_value == nullptr || g_code_ok == nullptr) return;
+    lv_label_set_text(g_code_value, g_code_pad.text().empty() ? "-" : g_code_pad.text().c_str());
+    if (g_code_pad.ready()) lv_obj_remove_state(g_code_ok, LV_STATE_DISABLED); else lv_obj_add_state(g_code_ok, LV_STATE_DISABLED);
+}
+
+void on_code_key(lv_event_t* e) {
+    lv_obj_t* matrix = lv_event_get_target_obj(e);
+    const std::uint32_t id = lv_buttonmatrix_get_selected_button(matrix);
+    if (id == LV_BUTTONMATRIX_BUTTON_NONE) return;
+    const char* t = lv_buttonmatrix_get_button_text(matrix, id);
+    if (t == nullptr) return;
+    if (t[0] >= '0' && t[0] <= '9' && t[1] == '\0') g_code_pad.press(t[0] - '0');
+    else if (std::strcmp(t, "C") == 0) g_code_pad.clear();
+    else g_code_pad.back();
+    code_refresh();
+}
+
+void on_code_ok(lv_event_t*) {
+    if (!g_code_pad.ready()) return;
+    Request r;
+    r.what = What::LoginCode;
+    std::snprintf(r.setting, sizeof r.setting, "%s", g_code_pad.text().c_str());
+    hide_code();
+    send(r);
+}
+
+void on_code_cancel(lv_event_t*) {
+    hide_code();
+    Request r;
+    r.what = What::LoginCodeCancel;
+    send(r);
+}
 
 void edit_refresh() {
     if (g_edit == nullptr || g_edit_value == nullptr || g_edit_ok == nullptr) return;
@@ -921,6 +973,40 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
     icon_button(edit_row, LV_SYMBOL_CLOSE, on_edit_cancel, nullptr, LV_COLOR_MAKE(0x54, 0x6e, 0x7a), 200, 70);
     lv_obj_add_flag(g_edit, LV_OBJ_FLAG_HIDDEN);
 
+    // the pad of the code of the second step: at the top like the editor, and before the question of the gate, which stays above it
+    g_code_pad.clear();
+    g_code = lv_obj_create(scr);
+    style_card(g_code);
+    lv_obj_add_flag(g_code, LV_OBJ_FLAG_FLOATING);
+    lv_obj_remove_flag(g_code, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(g_code, 480, LV_SIZE_CONTENT);
+    lv_obj_align(g_code, LV_ALIGN_TOP_MID, 0, 8);
+    lv_obj_set_flex_flow(g_code, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(g_code, 8, 0);
+    g_code_title = lv_label_create(g_code);
+    lv_obj_set_width(g_code_title, LV_PCT(100));
+    lv_label_set_long_mode(g_code_title, LV_LABEL_LONG_WRAP);
+    lv_obj_set_style_text_color(g_code_title, kAmber, 0);
+    g_code_value = lv_label_create(g_code);
+    lv_obj_set_style_text_font(g_code_value, &eh3d_font_24, 0);
+    lv_obj_t* code_keys = lv_buttonmatrix_create(g_code);
+    lv_buttonmatrix_set_map(code_keys, kPadMap);
+    lv_obj_set_size(code_keys, LV_PCT(100), 230);
+    lv_obj_set_style_bg_opa(code_keys, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(code_keys, 0, 0);
+    lv_obj_set_style_bg_color(code_keys, kSlate, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(code_keys, kText, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(code_keys, &eh3d_font_24, LV_PART_ITEMS);
+    lv_obj_add_event_cb(code_keys, on_code_key, LV_EVENT_VALUE_CHANGED, nullptr);
+    lv_obj_t* code_row = lv_obj_create(g_code);
+    lv_obj_remove_style_all(code_row);
+    lv_obj_set_size(code_row, LV_PCT(100), 80);
+    lv_obj_set_flex_flow(code_row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(code_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    g_code_ok = icon_button(code_row, LV_SYMBOL_OK, on_code_ok, nullptr, kGo, 200, 70);
+    icon_button(code_row, LV_SYMBOL_CLOSE, on_code_cancel, nullptr, LV_COLOR_MAKE(0x54, 0x6e, 0x7a), 200, 70);
+    lv_obj_add_flag(g_code, LV_OBJ_FLAG_HIDDEN);
+
     // the question of the gate: a move is done only after this
     g_dialog = lv_obj_create(scr);
     style_card(g_dialog);
@@ -997,6 +1083,18 @@ void ask(const hmi::Action* action, const hmi::Settings& s, std::uint32_t remain
 }
 
 void close_setting_editor() { hide_editor(); }
+
+void show_code_pad(const hmi::Settings& s) {
+    if (g_code == nullptr || !lv_obj_has_flag(g_code, LV_OBJ_FLAG_HIDDEN)) return;
+    hide_editor();
+    g_code_pad.clear();
+    // the sentence of the server's own code, in the language of the operator
+    lv_label_set_text(g_code_title, hmi::server_error_text("totp_required", s.language).c_str());
+    code_refresh();
+    lv_obj_remove_flag(g_code, LV_OBJ_FLAG_HIDDEN);
+}
+
+void hide_code_pad() { hide_code(); }
 
 void ask_text(const std::string& question, const hmi::Settings& s, std::uint32_t remaining_ms) {
     if (g_dialog == nullptr || g_dialog_text == nullptr || g_dialog_count == nullptr) return;

@@ -40,7 +40,7 @@ struct State {
     std::string position;   // the line of the bar of the position (`hmi::position_line`)
 };
 
-enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, JogPress, JogRelease, JogStep, JogMode, JogSpeed, JogPlace, JogHome, RackSet, SetDrillFormat, SettingOpen, SettingAsk };
+enum class What { Action, AckRelease, Confirm, Cancel, SetOrientation, SetLanguage, OpenCard, SendJob, RefreshCard, LightSet, InspectRun, InspectPreset, InspectCalibrate, ToggleTool, Resume, SetSpindleOver, JogPress, JogRelease, JogStep, JogMode, JogSpeed, JogPlace, JogHome, RackSet, SetDrillFormat, SettingOpen, SettingAsk, LoginCode, LoginCodeCancel };
 
 /// What the operator did on the screen; the application runs it through the gate.
 struct Request {
@@ -55,7 +55,7 @@ struct Request {
     int tool = 0;         // ToggleTool: the number of the tool (the pen of a routing file) to switch off or on
     int format = 0;       // SetDrillFormat: the place of the format in hmi::kDrillFormats
     bool refuse = false;  // SetSpindleOver: true = refuse an order beyond the spindle, false = cut it to the top speed
-    char setting[48] = {0};  // SettingOpen and SettingAsk: the key of the setting of the server the operator touched
+    char setting[48] = {0};  // SettingOpen and SettingAsk: the key of the setting of the server the operator touched; LoginCode: the digits typed
     long long number = 0;    // SettingAsk: the whole number typed on the pad
     bool flag = false;       // SettingAsk: the choice of a switch
     int index = 0;        // JogPress: the arrow (0 X-, 1 X+, 2 Y-, 3 Y+, 4 Z down, 5 Z up); JogStep: the step; JogSpeed: 0 slow, 1 medium, 2 fast; JogPlace: the place 0..3
@@ -120,6 +120,11 @@ void show_server_settings(const hmi::PageView& page, const hmi::Settings& settin
 void open_setting_editor(const hmi::EditorSpec& spec, const hmi::Settings& settings);
 /// Closes the editor (the stop, the end of the question, another page).
 void close_setting_editor();
+/// Shows the pad of the code of the second step (the server asked for it at the login of the screen); nothing changes when it is on the screen already. OK sends
+/// `What::LoginCode`, Close sends `What::LoginCodeCancel`. It stands at the top, so the bar with the stop stays free.
+void show_code_pad(const hmi::Settings& settings);
+/// Takes the pad of the code away.
+void hide_code_pad();
 /// Shows the question of a change of a setting in the dialog of the gate, with the seconds left; the text is drawn again only when it changes. `ask(nullptr, ...)` hides it.
 void ask_text(const std::string& question, const hmi::Settings& settings, std::uint32_t remaining_ms);
 /// Shows the files of the card.

@@ -5,9 +5,11 @@
 # =============================================================================
 # Copyright (C) 2026 JuanenRac (Electro Hobby 3D). GPL-3.0-or-later.
 """Tests of tools/gen_settings_contract.py: the header it writes is well formed, refuses a document the screen would not understand and, when the server is next to this repository,
-it is the one on disk and says what the server says (160 settings in 18 groups today)."""
+it is the one on disk and says what the server says (174 settings in 18 groups today)."""
 import copy
 import json
+import contextlib
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -111,6 +113,32 @@ class SourceTests(unittest.TestCase):
         text = gen.OUT.read_text(encoding="utf-8")
         for s in doc["settings"]:
             self.assertIn('    {"' + s["key"] + '", "' + s["group"] + '", "', text)
+
+
+class BehindTests(unittest.TestCase):
+    """The check of CI: the copy of the screen against the contract of the server."""
+
+    def test_the_copy_of_this_header_is_not_behind_and_a_new_setting_makes_it_so(self):
+        raw = json.dumps(document(setting("a"))).encode("utf-8")
+        current = gen.from_document(raw)
+        self.assertFalse(gen.behind(current, raw))
+        self.assertFalse(gen.behind(current.replace("\n", "\r\n"), raw))
+        changed = document(setting("a"))
+        changed["settings"][0]["key"] = "another_setting"
+        self.assertTrue(gen.behind(current, json.dumps(changed).encode("utf-8")))
+
+    def test_a_server_that_cannot_be_read_is_a_failure(self):
+        def nobody():
+            raise OSError("no network")
+
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(gen.check_against_server(nobody), 1)
+        self.assertIn("SETTINGS_CONTRACT=FAIL", out.getvalue())
+
+    def test_a_server_ahead_of_the_copy_is_a_failure(self):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(gen.check_against_server(lambda: json.dumps(document(setting("a"))).encode("utf-8")), 1)
+        self.assertIn("behind", out.getvalue())
 
 
 if __name__ == "__main__":

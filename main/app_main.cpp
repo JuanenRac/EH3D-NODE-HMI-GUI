@@ -707,7 +707,7 @@ static void link_task(void*) {
                 }
             }
         }
-        if (xTaskGetTickCount() >= next_poll) {
+        if (xTaskGetTickCount() >= next_poll || srvlink::code_ready()) {  // a code lives for a short time: its login does not wait for the next poll
             next_poll = xTaskGetTickCount() + pdMS_TO_TICKS(g_settings.poll_s * 1000);
             hmi::Response fr;
             hmi::FleetView view;
@@ -1105,6 +1105,12 @@ extern "C" void app_main() {
                 case ui::What::AckRelease:
                     if (gate.acknowledge_release()) g_halt_release_due = true;
                     break;
+                case ui::What::LoginCode:
+                    srvlink::give_code(r.setting);
+                    break;
+                case ui::What::LoginCodeCancel:
+                    srvlink::dismiss_code(board::now_ms());
+                    break;
                 case ui::What::Cancel:
                     g_editor.cancel();  // the question of a change of a setting, when that is the one on the screen
                     gate.cancel();
@@ -1449,6 +1455,8 @@ extern "C" void app_main() {
         if (spindle_new || stage_changed) refresh_job();
         else if (fleet_new) refresh_hud();  // the progress and the model change with every reading; the tool chips are not rebuilt for them
         if (contract_redraw) ui::show_server_settings(contract_page, g_settings);
+        if (srvlink::code_asked()) ui::show_code_pad(g_settings);  // the login waits for the code of the second step
+        else ui::hide_code_pad();
         if (quality_new && hmi::controls_for(g_settings.machine).quality_check) ui::show_quality(quality, light, quality_running, g_settings);
         if (g_editor.busy() && g_editor.step() != hmi::EditStep::Sent) ui::ask_text(g_editor.question(g_settings.language), g_settings, g_editor.remaining_ms(board::now_ms()));  // the question of a change of a setting
         else if (gate.pending()) ui::ask_tick(gate.remaining_ms(board::now_ms()), g_settings);  // the countdown to the abort

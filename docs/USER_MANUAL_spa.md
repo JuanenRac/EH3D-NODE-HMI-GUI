@@ -76,7 +76,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `server_plain_local` | `off` | On: HTTP en claro a un nombre `.local` (el token viaja sin cifrar). |
 | `server_machine` | — | Máquina del servidor. |
 | `token` | — | Token, solo escritura. |
-| `server_user / server_password` | — | Sesión como aplicación `hmi`. |
+| `server_user / server_password` | — | Sesión como aplicación `hmi`. Con el segundo paso activado, la pantalla pide el código de seis cifras en un teclado (no en un puesto con `login_without_code`; un código de recuperación no se puede escribir ahí). |
 | `server_station_key` | — | Clave de puesto, para que un inicio cuente como hecho en la máquina. |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | Confirmación de movimientos y husillo. |
 | `jog_max_mm` | `20` | Jog máximo, mm. |

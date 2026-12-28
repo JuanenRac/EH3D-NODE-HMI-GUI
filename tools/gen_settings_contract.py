@@ -14,16 +14,21 @@ it read-only. The texts are written in the order of lang.hpp (en, es, it, de, fr
 
     py -3 -I tools/gen_settings_contract.py            write the file
     py -3 -I tools/gen_settings_contract.py --check    fail when the file is not the one the server gives (skipped when EH3D-SERVER is not next to this repository)
+    py -3 -I tools/gen_settings_contract.py --check --against-server
+                                                       fail when the copy is behind the server: the EH3D-SERVER next to this repository, else its main branch on GitHub.
+                                                       An unreadable server is a failure too (this is the check of CI).
 """
 import hashlib
 import json
 import sys
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT.parent / "EH3D-SERVER" / "docs" / "settings-contract.json"
 OUT = ROOT / "core" / "settings_contract_gen.hpp"
 
+SERVER_URL = "https://raw.githubusercontent.com/JuanenRac/EH3D-SERVER/main/docs/settings-contract.json"
 SCHEMA = "eh3d.settings.contract/1"
 CONTRACT_LANGS = ["en", "es", "de", "fr", "it", "ja", "zh", "pt"]
 SCREEN_LANGS = ["en", "es", "it", "de", "fr", "pt", "zh", "ja"]  # the order of core/lang.hpp
@@ -144,12 +149,43 @@ def header(doc: dict, digest: str) -> str:
     return "\n".join(out)
 
 
-def build() -> str:
-    raw = SOURCE.read_bytes()
+def server_document() -> bytes:
+    """The contract of the server: the file next to this repository, else the one of its main branch."""
+    if SOURCE.is_file():
+        return SOURCE.read_bytes()
+    with urllib.request.urlopen(SERVER_URL, timeout=30) as answer:  # noqa: S310 - a fixed https address
+        return answer.read()
+
+
+def behind(current: str, raw: bytes) -> bool:
+    """True when `current`, the header of the screen, is not the one the server's document gives."""
+    return current.replace("\r\n", "\n") != from_document(raw)
+
+
+def from_document(raw: bytes) -> str:
     return header(json.loads(raw.decode("utf-8")), hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest())
 
 
+def build() -> str:
+    return from_document(SOURCE.read_bytes())
+
+
+def check_against_server(read=server_document) -> int:
+    try:
+        stale = behind(OUT.read_bytes().decode("utf-8"), read())
+    except (OSError, ValueError) as error:
+        print(f"SETTINGS_CONTRACT=FAIL (the contract of the server cannot be read: {error})")
+        return 1
+    if stale:
+        print("SETTINGS_CONTRACT=FAIL (the copy is behind EH3D-SERVER: run py -3 -I tools/gen_settings_contract.py with EH3D-SERVER next to this repository)")
+        return 1
+    print("SETTINGS_CONTRACT=PASS (up to date with EH3D-SERVER)")
+    return 0
+
+
 def main() -> int:
+    if "--against-server" in sys.argv:
+        return check_against_server()
     if not SOURCE.is_file():
         print("SETTINGS_CONTRACT=SKIP (EH3D-SERVER is not next to this repository)")
         return 0

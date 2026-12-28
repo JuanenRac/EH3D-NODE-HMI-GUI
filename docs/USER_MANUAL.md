@@ -76,7 +76,7 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 | `server_plain_local` | `off` | On: plain HTTP to a `.local` name (the token travels in the clear). |
 | `server_machine` | — | Machine of the server. |
 | `token` | — | Token, write-only. |
-| `server_user / server_password` | — | Login as application `hmi`. |
+| `server_user / server_password` | — | Login as application `hmi`. With the second step on, the screen asks for the six-digit code on a pad (not at a station with `login_without_code`; a recovery code cannot be typed there). |
 | `server_station_key` | — | Station key, so a start counts as made at the machine. |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | Confirmation of moves and spindle. |
 | `jog_max_mm` | `20` | Longest jog, mm. |

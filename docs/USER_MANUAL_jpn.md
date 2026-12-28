@@ -76,7 +76,7 @@ GET  /api/v1/settings/values
 | `server_plain_local` | `off` | On：`.local` の名前への平文 HTTP（トークンは暗号化されずに流れます）。 |
 | `server_machine` | — | サーバー上の機械。 |
 | `token` | — | トークン（書き込み専用）。 |
-| `server_user / server_password` | — | アプリ `hmi` としてログイン。 |
+| `server_user / server_password` | — | アプリ `hmi` としてログイン。二段階認証が有効な場合、画面はテンキーで 6 桁のコードを尋ねます（`login_without_code` のステーションでは尋ねません。復旧コードはここでは入力できません）。 |
 | `server_station_key` | — | ステーションキー。開始を機械前で行ったものと扱います。 |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | 移動とスピンドルの確認。 |
 | `jog_max_mm` | `20` | ジョグの最大距離（mm）。 |

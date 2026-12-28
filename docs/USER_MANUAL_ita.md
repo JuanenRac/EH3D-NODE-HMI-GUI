@@ -76,7 +76,7 @@ Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta i
 | `server_plain_local` | `off` | On: HTTP in chiaro verso un nome `.local` (il token viaggia in chiaro). |
 | `server_machine` | — | Macchina del server. |
 | `token` | — | Token, sola scrittura. |
-| `server_user / server_password` | — | Accesso come applicazione `hmi`. |
+| `server_user / server_password` | — | Accesso come applicazione `hmi`. Con il secondo passaggio attivo, lo schermo chiede il codice di sei cifre su un tastierino (non su una postazione con `login_without_code`; un codice di recupero non si può digitare). |
 | `server_station_key` | — | Chiave di postazione, perché un avvio conti come fatto alla macchina. |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | Conferma di movimenti e mandrino. |
 | `jog_max_mm` | `20` | Jog massimo, mm. |

@@ -51,6 +51,10 @@ jobs:
           python-version: "3.12"
       - name: Texts of the eight languages and the characters of the fonts
         run: python -I tools/make_locales.py --check
+      - name: The copies of the server are up to date
+        run: |
+          python -I tools/gen_settings_contract.py --check --against-server
+          python -I tools/gen_server_errors.py --check --against-server
 
   host-tests:
     name: Host tests (core)

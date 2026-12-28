@@ -76,7 +76,7 @@ Je Zeile `Schlüssel = Wert` in `hmi.cfg`; ein falscher Wert wird gemeldet und d
 | `server_plain_local` | `off` | On: Klartext-HTTP zu einem `.local`-Namen (das Token läuft unverschlüsselt). |
 | `server_machine` | — | Maschine des Servers. |
 | `token` | — | Token, nur schreibbar. |
-| `server_user / server_password` | — | Anmeldung als Anwendung `hmi`. |
+| `server_user / server_password` | — | Anmeldung als Anwendung `hmi`. Ist der zweite Schritt aktiv, fragt der Bildschirm den sechsstelligen Code auf einem Ziffernfeld ab (nicht an einer Station mit `login_without_code`; ein Wiederherstellungscode lässt sich dort nicht eingeben). |
 | `server_station_key` | — | Stationsschlüssel, damit ein Start als an der Maschine gilt. |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | Bestätigung von Bewegungen und Spindel. |
 | `jog_max_mm` | `20` | Längster Jog, mm. |

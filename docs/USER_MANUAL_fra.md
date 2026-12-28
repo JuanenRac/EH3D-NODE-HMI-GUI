@@ -76,7 +76,7 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 | `server_plain_local` | `off` | On : HTTP en clair vers un nom `.local` (le jeton circule en clair). |
 | `server_machine` | — | Machine du serveur. |
 | `token` | — | Jeton, écriture seule. |
-| `server_user / server_password` | — | Connexion en tant qu'application `hmi`. |
+| `server_user / server_password` | — | Connexion en tant qu'application `hmi`. Avec la seconde étape activée, l'écran demande le code à six chiffres sur un pavé (pas sur un poste avec `login_without_code` ; un code de secours ne peut pas y être saisi). |
 | `server_station_key` | — | Clé de poste, pour qu'un démarrage compte comme fait à la machine. |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | Confirmation des mouvements et de la broche. |
 | `jog_max_mm` | `20` | Jog maximal, mm. |

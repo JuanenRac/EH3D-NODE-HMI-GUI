@@ -76,7 +76,7 @@ GET  /api/v1/settings/values
 | `server_plain_local` | `off` | On：对 `.local` 名称使用明文 HTTP（令牌明文传输）。 |
 | `server_machine` | — | 服务器上的机器。 |
 | `token` | — | 令牌，只写。 |
-| `server_user / server_password` | — | 以应用 `hmi` 登录。 |
+| `server_user / server_password` | — | 以应用 `hmi` 登录。启用两步验证时，屏幕会用数字键盘要求输入 6 位代码（启用 `login_without_code` 的工位除外；此处无法输入恢复代码）。 |
 | `server_station_key` | — | 工位密钥，使启动视为在机器旁操作。 |
 | `confirm_moves / confirm_timeout_ms` | `on / 8000` | 运动和主轴需确认。 |
 | `jog_max_mm` | `20` | 最长点动距离（mm）。 |

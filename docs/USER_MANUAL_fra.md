@@ -44,7 +44,7 @@ Broches tirées de la démo du fabricant du module (nouvelle variante de dalle).
 |---|---|
 | Machines et postes | La flotte lue sur le serveur toutes les `poll_s` secondes. |
 | Travail | Fichiers de la carte, celui choisi, sa taille face à la table, envoi en travail en attente. |
-| Machine | Démarrer, pause, arrêt, progression ; en CNC aussi la fiche du travail, la barre d'outils et les mouvements manuels. |
+| Machine | Démarrer, pause, arrêt, progression ; en CNC aussi la fiche du travail, la barre d'outils et les mouvements manuels. En placement, aussi le nœud de tête, le doseur et les actionneurs, en lecture seule. |
 | Réglages | Langue, voix, luminosité, valeurs de `hmi.cfg` et réglages du serveur (lecture seule sauf activation). |
 | Visionneuse | Encore une fiche vide. |
 

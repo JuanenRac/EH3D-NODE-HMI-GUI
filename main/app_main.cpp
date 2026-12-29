@@ -25,6 +25,7 @@
 #include "freertos/task.h"
 #include "sdkconfig.h"
 
+#include "../core/head_status.hpp"
 #include "../core/hmi_config.hpp"
 #include "../core/job_card.hpp"
 #include "../core/job_memory.hpp"
@@ -118,6 +119,7 @@ static bool g_finger_down = false;      // an arrow of the panel is under a fing
 static bool g_estop_now = true;         // the hardware stop is pressed or not yet acknowledged (set by the application loop)
 static std::vector<hmi::WorkMachine> g_work;  // the machines of the plugins, read now and then by the task of the link (only that task touches it)
 static hmi::EndWatcher g_end;           // tells once when a stage is done or the whole job is over
+static hmi::HeadView g_head;            // the head node of a pick and place machine, its dispenser and actuators, read only (guarded by g_lock)
 
 // the quality check: what the server last said, the ring of LEDs, and what the operator chose for the next request
 static hmi::QualityView g_quality;
@@ -616,6 +618,7 @@ static void link_task(void*) {
     TickType_t next_poll = 0;
     unsigned polls = 0;
     unsigned work_round = 0;  // the machines of the plugins are asked every fifth reading
+    unsigned head_round = 0;  // the head of a pick and place machine is asked every third reading
     hmi::PositionWatch position;
     for (;;) {
         ServerJob job;
@@ -789,6 +792,19 @@ static void link_task(void*) {
                         xSemaphoreGive(g_lock);
                     }
                 }
+                // the head of a pick and place machine, READ ONLY: the health of its node and, while the server gives them, its dispenser and actuators. A server without the nodes (403, 404, 501) shows nothing
+                if (g_settings.machine == hmi::MachineKind::PickAndPlace && !g_settings.server_machine.empty() && (head_round++ % 3) == 0) {
+                    hmi::HeadView head;
+                    hmi::Response nr;
+                    if (srvlink::call(g_settings, hmi::pnp_nodes_request(), nr, error, 0, 0) && nr.status == 200 && hmi::parse_head_node(nr.body, g_settings.server_machine, head) && head.ready) {
+                        hmi::Response outr;
+                        if (srvlink::call(g_settings, hmi::head_outputs_request(head.id), outr, error, 0, 0) && outr.status == 200) hmi::parse_head_outputs(outr.body, head.outputs);
+                    }
+                    xSemaphoreTake(g_lock, portMAX_DELAY);
+                    g_head = head;
+                    g_fleet_new = true;  // the machine page is drawn again
+                    xSemaphoreGive(g_lock);
+                }
                 // the settings of the server: its contract is read now and then (one answer of some 250 KB, so rarely); a server that refuses it (the login is not an administrator) leaves the copy
                 // of the screen, read only. A change the operator confirmed is written by setting_write_job, and the contract is read again soon after a saved one.
                 // A login that is not an administrator reads the light view instead (GET /api/v1/settings/values, a few KB, any login) with the ETag of the last answer: a 304 changes nothing on
@@ -816,6 +832,9 @@ static void link_task(void*) {
             } else {
                 xSemaphoreTake(g_lock, portMAX_DELAY);
                 g_server_ok = false;
+                if (g_head.known) g_fleet_new = true;
+                g_head = {};  // an old state of the head is never shown as the current one
+                head_round = 0;
                 xSemaphoreGive(g_lock);
             }
         }
@@ -827,6 +846,7 @@ static void refresh_hud() {
     xSemaphoreTake(g_lock, portMAX_DELAY);
     std::string text;
     if (g_settings.machine == hmi::MachineKind::Cnc && g_settings.tool_bar) text = hmi::hud_text(g_flow.bar(), g_settings.language, g_flow.model(), g_flow.route(), g_flow.tool_wait(), g_flow.pause_tool());
+    if (g_settings.machine == hmi::MachineKind::PickAndPlace) text = hmi::head_text(g_head, g_settings.language);
     // the card of the work in hand: the machine as the fleet reports it, and the wall clock (the system's when it is set, else the server's)
     const hmi::JobBar bar = g_flow.bar();
     const hmi::MachineRow* row = nullptr;

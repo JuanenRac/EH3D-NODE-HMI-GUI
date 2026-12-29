@@ -652,6 +652,12 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
                 lv_label_set_text(g_card_blocks[i], "");
             }
         }
+    } else if (s.machine == hmi::MachineKind::PickAndPlace) {
+        // the head of a pick and place machine, its dispenser and actuators: read only, no button
+        g_hud = lv_label_create(job);
+        lv_obj_set_width(g_hud, LV_PCT(100));
+        lv_label_set_long_mode(g_hud, LV_LABEL_LONG_WRAP);
+        lv_label_set_text(g_hud, "");
     }
     lv_obj_t* plan = card(g_pages[0], "2D");
     lv_obj_set_size(plan, col_w, layout.portrait ? 360 : LV_PCT(100));

@@ -44,7 +44,7 @@ Pins taken from the maker's demo of the module (new panel variant). The screen w
 |---|---|
 | Machines and stations | The fleet read from the server every `poll_s` seconds. |
 | Job | Files of the card, the chosen one, size against the table, sending it as a waiting job. |
-| Machine | Start, pause, stop, progress; on CNC also the card of the work, the tool bar and moves by hand. |
+| Machine | Start, pause, stop, progress; on CNC also the card of the work, the tool bar and moves by hand. On pick and place, also the head node, the dispenser and the actuators, read only. |
 | Settings | Language, voice, brightness, `hmi.cfg` values and the settings of the server (read only unless enabled). |
 | Viewer | Still an empty card. |
 

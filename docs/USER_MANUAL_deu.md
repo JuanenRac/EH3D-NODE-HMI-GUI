@@ -44,7 +44,7 @@ Pins aus dem Demo des Modulherstellers (neue Panel-Variante). Mit der Maschine w
 |---|---|
 | Maschinen und Stationen | Die Flotte, alle `poll_s` Sekunden vom Server gelesen. |
 | Auftrag | Dateien der Karte, die gewählte, Größe gegen den Tisch, Senden als wartender Auftrag. |
-| Maschine | Start, Pause, Stopp, Fortschritt; bei CNC auch Auftragskarte, Werkzeugleiste und Handbewegungen. |
+| Maschine | Start, Pause, Stopp, Fortschritt; bei CNC auch Auftragskarte, Werkzeugleiste und Handbewegungen. Bei Bestückungsmaschinen auch Kopfknoten, Dosierer und Aktoren, nur lesen. |
 | Einstellungen | Sprache, Stimme, Helligkeit, Werte aus `hmi.cfg` und Servereinstellungen (nur lesend, außer freigegeben). |
 | Betrachter | Noch eine leere Karte. |
 

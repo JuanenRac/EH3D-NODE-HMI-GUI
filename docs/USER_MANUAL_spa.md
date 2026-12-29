@@ -44,7 +44,7 @@ Pines tomados de la demo del fabricante del módulo (variante de panel nueva). L
 |---|---|
 | Máquinas y estaciones | La flota leída del servidor cada `poll_s` segundos. |
 | Trabajo | Archivos de la tarjeta, el elegido, su tamaño frente a la mesa y envío como trabajo en espera. |
-| Máquina | Iniciar, pausar, parar, progreso; en CNC además la ficha del trabajo, la barra de herramientas y movimientos a mano. |
+| Máquina | Iniciar, pausar, parar, progreso; en CNC además la ficha del trabajo, la barra de herramientas y movimientos a mano. En pick and place, además el nodo del cabezal, el dosificador y los actuadores, solo lectura. |
 | Ajustes | Idioma, voz, brillo, valores de `hmi.cfg` y ajustes del servidor (solo lectura salvo que se habilite). |
 | Visor | Todavía una ficha vacía. |
 

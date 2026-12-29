@@ -44,7 +44,7 @@ Pinos retirados da demonstração do fabricante do módulo (nova variante de pai
 |---|---|
 | Máquinas e estações | A frota lida do servidor a cada `poll_s` segundos. |
 | Trabalho | Ficheiros do cartão, o escolhido, o tamanho face à mesa, envio como trabalho em espera. |
-| Máquina | Iniciar, pausar, parar, progresso; em CNC também a ficha do trabalho, a barra de ferramentas e movimentos manuais. |
+| Máquina | Iniciar, pausar, parar, progresso; em CNC também a ficha do trabalho, a barra de ferramentas e movimentos manuais. Em pick and place, também o nó da cabeça, o doseador e os atuadores, só de leitura. |
 | Definições | Idioma, voz, brilho, valores de `hmi.cfg` e definições do servidor (só leitura salvo ativação). |
 | Visualizador | Ainda uma ficha vazia. |
 

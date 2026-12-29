@@ -44,7 +44,7 @@ Pin presi dalla demo del produttore del modulo (nuova variante di pannello). All
 |---|---|
 | Macchine e postazioni | La flotta letta dal server ogni `poll_s` secondi. |
 | Lavoro | File della scheda, quello scelto, dimensione rispetto al piano, invio come lavoro in attesa. |
-| Macchina | Avvio, pausa, arresto, avanzamento; su CNC anche scheda del lavoro, barra utensili e movimenti manuali. |
+| Macchina | Avvio, pausa, arresto, avanzamento; su CNC anche scheda del lavoro, barra utensili e movimenti manuali. In pick and place, anche il nodo testa, il dosatore e gli attuatori, in sola lettura. |
 | Impostazioni | Lingua, voce, luminosità, valori di `hmi.cfg` e impostazioni del server (sola lettura salvo abilitazione). |
 | Visore | Ancora una scheda vuota. |
 

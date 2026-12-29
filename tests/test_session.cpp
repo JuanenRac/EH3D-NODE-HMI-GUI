@@ -420,7 +420,10 @@ static void the_code_of_the_second_step() {
 // The head of a pick and place machine: read only.
 static void the_head_of_the_machine() {
     CHECK(pnp_nodes_request().method == "GET" && pnp_nodes_request().path == "/api/v1/pnp/nodes");
-    CHECK(head_outputs_request("h/../1").method == "GET" && head_outputs_request("h/../1").path == "/api/v1/pnp/nodes/h1/outputs");
+    CHECK(head_outputs_request("h/../1").method == "GET" && head_outputs_request("h/../1").path == "/api/v1/pnp/nodes/h..1/outputs");  // one segment: the slashes are gone
+    HeadView named;
+    CHECK(parse_head_node("{\"nodes\":[{\"id\":\"a\",\"kind\":\"head\",\"machine\":\"m\",\"name\":\"Jos\xC3\xA9\"}]}", "m", named) && named.name == "Jos\xC3\xA9");
+    CHECK(parse_head_node("{\"nodes\":[{\"id\":\"a\",\"kind\":\"head\",\"machine\":\"m\",\"name\":\"abcdefghijklmnopqrstuvw\xC3\xA9z\"}]}", "m", named) && named.name == "abcdefghijklmnopqrstuvw");
 
     const std::string list =
         "{\"nodes\":[{\"id\":\"f1\",\"kind\":\"feeder\",\"machine\":\"m1\",\"health\":\"ok\",\"ready\":true},"

@@ -55,9 +55,13 @@ inline bool parse_head_node(const std::string& body, const std::string& machine,
         v.known = true;
         v.id = n.str("id");
         for (const char c : n.str("name")) {
-            if (static_cast<unsigned char>(c) >= 0x20 && v.name.size() < 24) v.name += c;
+            if (static_cast<unsigned char>(c) >= 0x20) v.name += c;
         }
-        while (!v.name.empty() && (static_cast<unsigned char>(v.name.back()) & 0x80) != 0) v.name.pop_back();  // no half character at the cut
+        if (v.name.size() > 24) {
+            std::size_t cut = 24;
+            while (cut > 0 && (static_cast<unsigned char>(v.name[cut]) & 0xC0) == 0x80) --cut;  // no half character at the cut
+            v.name.resize(cut);
+        }
         v.health = n.str("health");
         const Json* ready = n.get("ready");
         v.ready = ready && ready->type == Json::Type::Bool && ready->b;

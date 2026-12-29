@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The head check before pick and place (needs a server with it; not tried on a screen or a server):** the copy of the settings contract has the 183 settings of the server, with `pnp_head_check_required` and `pnp_head_phone_outputs` (both off by default, the screen only shows them), and the refusal `pnp_head_check_missing` has its sentence in eight languages (270 codes).
 - **The head of a pick and place machine, read only:** with `machine_kind = pnp` and `server_machine` set, the machine page shows the health of the head node of that machine and, while the server has `pnp_head_outputs_enabled`, the state of its paste dispenser (and its count of pulses) and the percent of its actuators, in the eight languages. The screen has no button that switches any of them on or off. Written and tested on a computer against made answers; not seen on a screen and nothing tried against a node.
 - **The copy of the settings has the 181 settings of the server** (`pnp_head_outputs_enabled` is the new one) and the texts of its 269 error codes; the four refusals of the outputs of a head take their words from Studio, as the phone application does not have them yet (`tools/gen_server_errors.py` now looks there). The fonts and `core/font_ranges.hpp` were built again for the new characters. The translations were not reviewed by a native speaker.
 - **CI prints the number of checks of the host tests** (`ctest -V`), so the counts of the documents can be checked against a run.

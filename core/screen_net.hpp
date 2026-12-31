@@ -78,6 +78,37 @@ inline std::uint32_t retry_wait_ms(unsigned failures) {
     return 1000u << (failures - 1);
 }
 
+/// How long a join may stay half way (also associated and never given an address) before it is started again.
+constexpr std::uint32_t kJoinLimitMs = 30000;
+
+/// Where the radio is, as the watch of the join sees it.
+enum class Phase { Off, Joining, Joined, Failed };
+
+/// What the task of the network has to do with a stored network, each `step_ms`: nothing while it is joined; join again after the growing wait when the join failed, also when it failed
+/// before the radio left `Off`; and after `kJoinLimitMs` when it stays half way.
+class JoinWatch {
+public:
+    bool again(Phase p, std::uint32_t step_ms) {
+        if (p == Phase::Joined) {
+            reset();
+            return false;
+        }
+        waited_ms_ += step_ms;
+        if (waited_ms_ < (p == Phase::Joining ? kJoinLimitMs : retry_wait_ms(failures_ + 1))) return false;
+        ++failures_;
+        waited_ms_ = 0;
+        return true;
+    }
+    void reset() {
+        failures_ = 0;
+        waited_ms_ = 0;
+    }
+
+private:
+    unsigned failures_ = 0;
+    std::uint32_t waited_ms_ = 0;
+};
+
 /// What the screen says about the network.
 enum class Status { NoRadio, NotSet, Joining, Joined, Failed };
 

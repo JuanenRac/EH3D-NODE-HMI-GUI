@@ -115,7 +115,24 @@ static void the_line_of_the_card_never_shows_more_than_the_name_and_the_address(
   CHECK(status_line(Status::Failed, "shop", "", Lang::Es) == "Wi-Fi  Sin conexión: shop");
 }
 
+static void a_join_that_fails_or_stays_half_way_is_tried_again() {
+  // a join that failed before the radio left Off, and one that failed: again after the wait
+  for (const Phase p : {Phase::Off, Phase::Failed}) {
+    JoinWatch w;
+    CHECK(!w.again(p, 500));
+    CHECK(w.again(p, 500));
+    CHECK(!w.again(p, 500));  // the next wait is longer
+  }
+  // associated and never given an address
+  JoinWatch half;
+  for (std::uint32_t t = 500; t < kJoinLimitMs; t += 500) CHECK(!half.again(Phase::Joining, 500));
+  CHECK(half.again(Phase::Joining, 500));
+  JoinWatch good;
+  CHECK(!good.again(Phase::Joined, 600000));
+}
+
 int main() {
+    a_join_that_fails_or_stays_half_way_is_tried_again();
   the_cable_wins_and_wifi_needs_a_stored_network();
   names_and_passwords_have_their_limits();
   the_console_command_is_read_strictly();

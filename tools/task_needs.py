@@ -11,6 +11,8 @@ NEEDS = {
     "say": (8192, "plays a recorded notice: the samples of a whole file are in memory"),
     "link": (8192, "every request to the server, the JSON of the fleet and the copies of the job"),
     "stop": (6144, "the stop: short requests with three tries"),
+    "pause": (10240, "the pause and the going on: requests to the server that do not wait behind the readings"),
+    "card": (8192, "reads a file of the card and goes through its tools"),
     "net": (6144, "joins the stored Wi-Fi network: the calls to the radio and the copies of its name and password"),
 }
 

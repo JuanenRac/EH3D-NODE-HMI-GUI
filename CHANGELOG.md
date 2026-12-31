@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Changes of a setting of the server (not tried on a screen or a server):** an answer lost or one that does not name the setting is told as "not known whether it was saved" and the values are read again (before, "nothing was sent", or "saved" for any 200); a job launched by another program now blocks the change, also when it starts while the question is open.
 - **Mistakes in `hmi.cfg` (not tried on a screen):** a line without `=` is no longer written to the log (it could hold the token); the problem that leaves the screen with no server is named first, without "line 0"; a `server_machine` the server would not take is refused instead of trimmed; a place of `rack_places` that does not exist is reported; the example offers only the eight languages.
 - **The scripts of the computer no longer hide a failure:** `build.bat` showed a pass with a broken build; `test.bat` and `test.sh` now run the checks CI runs (the third-party notices, the CHANGELOG, the copies of the server when it is beside the repository) and a host test left out for lack of mbedTLS is said.
 - **A laser or a pick and place machine is no longer shown as "another server" (not tried on a screen or a server):** the screen looked for the machine only in the first list of the fleet, not in the list of the plugins.

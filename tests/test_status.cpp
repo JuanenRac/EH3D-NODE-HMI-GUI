@@ -296,7 +296,20 @@ static void the_languages_the_example_offers_are_taken() {
     }
 }
 
+static void a_job_of_another_program_is_work_in_hand() {
+    FleetView v;
+    CHECK(!machine_has_job(v, "m1"));
+    MachineRow m;
+    m.id = "m1";
+    m.state = "idle";
+    v.machines.push_back(m);
+    CHECK(!machine_has_job(v, "m1"));
+    v.machines[0].job_id = "job-9";
+    CHECK(machine_has_job(v, "m1") && !machine_has_job(v, "m2"));
+}
+
 int main() {
+    a_job_of_another_program_is_work_in_hand();
     the_languages_the_example_offers_are_taken();
     what_is_wrong_in_the_file_is_said_without_leaking_or_guessing();
     a_machine_of_a_plugin_is_not_another_server();

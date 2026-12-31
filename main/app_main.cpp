@@ -1250,6 +1250,11 @@ extern "C" void app_main() {
                     ui::ask(nullptr, g_settings);
                     break;
                 case ui::What::Confirm: {
+                    if (g_editor.busy() && g_settings.settings_block_running && (state.armed || machine_busy)) {
+                        g_editor.cancel();  // a job started while the question was open
+                        set_note(hmi::settings_text(hmi::ST::RoRunning, g_settings.language));
+                        break;
+                    }
                     if (g_editor.busy()) {
                         // the answer to the question of a change of a setting of the server: the request goes to the task of the link only when the editor gives it and it passes its last check
                         hmi::Request to_send;
@@ -1339,7 +1344,7 @@ extern "C" void app_main() {
                     } else if (st == nullptr) {
                         set_note(hmi::settings_text(hmi::ST::RoUnknown, g_settings.language));
                     } else {
-                        const hmi::ReadOnlyWhy why = hmi::edit_blocked_by(*st, shown_contract, g_settings, shown_role, state.armed);
+                        const hmi::ReadOnlyWhy why = hmi::edit_blocked_by(*st, shown_contract, g_settings, shown_role, state.armed || machine_busy);
                         if (why != hmi::ReadOnlyWhy::None) set_note(hmi::settings_text(hmi::read_only_text(why), g_settings.language));
                         else ui::open_setting_editor(hmi::editor_spec(*st, shown_contract, g_settings.language), g_settings);
                     }
@@ -1353,7 +1358,7 @@ extern "C" void app_main() {
                         break;
                     }
                     const hmi::SValue chosen = st->type == hmi::SType::Boolean ? hmi::SValue::of_bool(r.flag) : hmi::SValue::of_int(r.number);
-                    const hmi::EditStartResult began = hmi::start_edit(g_editor, shown_contract, g_settings, shown_role, state.armed, r.setting, chosen, board::now_ms());
+                    const hmi::EditStartResult began = hmi::start_edit(g_editor, shown_contract, g_settings, shown_role, state.armed || machine_busy, r.setting, chosen, board::now_ms());
                     if (began.result == hmi::EditStart::ReadOnly) set_note(hmi::settings_text(hmi::read_only_text(began.why), g_settings.language));
                     else if (began.result == hmi::EditStart::BadValue) set_note(hmi::problem_text(began.guard == hmi::WriteGuard::WrongType ? hmi::InputProblem::Whole : hmi::InputProblem::Number, *st, g_settings.language));
                     else if (began.result == hmi::EditStart::Busy) note(hmi::ScreenNote::Busy);
@@ -1493,7 +1498,7 @@ extern "C" void app_main() {
             if (write_ready) {
                 g_editor.on_result(write_result, board::now_ms());
                 set_note(hmi::save_text(write_result, write_setting, g_settings.language, g_settings));  // saved, refused (not an administrator, writing off, a bad value) or not sent (no answer)
-                if (write_result.kind == hmi::SaveKind::Saved) g_reread.store(true);
+                if (write_result.kind == hmi::SaveKind::Saved || write_result.kind == hmi::SaveKind::Unknown) g_reread.store(true);
             }
             if (g_editor.tick(board::now_ms())) set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));
         }
@@ -1534,11 +1539,7 @@ extern "C" void app_main() {
         // the machine counts as armed while the job of this screen runs or waits for the operator
         state.armed = g_flow.stage() == hmi::Stage::Running || g_flow.stage() == hmi::Stage::Waiting;
         // a job of another program on the machine (the fleet shows a job on it, or it is busy or waiting) also blocks the moves by hand
-        machine_busy = false;
-        for (const hmi::MachineRow& m : fleet.machines)
-            if (m.id == g_settings.server_machine && (!m.job_id.empty() || m.state == "busy" || m.state == "waiting")) machine_busy = true;
-        for (const hmi::WorkMachine& w : fleet.work)
-            if (w.id == g_settings.server_machine && !w.job.empty()) machine_busy = true;
+        machine_busy = hmi::machine_has_job(fleet, g_settings.server_machine);
         // over for good: finished well, or stopped or failed (kept to go on from). A job that left the machine and that the server has not been asked about is neither
         const bool over = g_flow.settled();
         const bool ended_well = g_flow.ended_well();
@@ -1588,7 +1589,7 @@ extern "C" void app_main() {
         const bool contract_redraw = g_settings.settings_contract && (contract_changed || static_cast<int>(g_settings.language) != shown_lang);
         hmi::PageView contract_page;
         if (contract_redraw) {
-            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed, &hmi::screen_writable_keys());
+            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed || machine_busy, &hmi::screen_writable_keys());
             shown_lang = static_cast<int>(g_settings.language);
         }
         board::lvgl_lock();

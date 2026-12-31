@@ -443,8 +443,11 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Saved && r.restart_required);  // the server says so
     r = interpret_save(later, true, CallError::None, answer(200, "{\"changed\":{\"key\":\"b\"}}"));
     CHECK(r.kind == SaveKind::Saved && r.restart_required);  // it does not say: the apply of the contract decides
-    r = interpret_save(now, true, CallError::None, answer(200, "{}"));
-    CHECK(r.kind == SaveKind::Saved && !r.restart_required);
+    // a 200 that does not name the setting that was sent proves nothing about it
+    for (const char* other : {"{}", "{\"changed\":5}", "{\"ok\":true}", "{\"changed\":{\"key\":\"b\"}}", "{\"key\":\"b\",\"changed\":true}"}) {
+        r = interpret_save(now, true, CallError::None, answer(200, other));
+        CHECK(r.kind == SaveKind::Unknown);
+    }
     r = interpret_save(later, true, CallError::None, answer(200, "not json"));
     CHECK(r.kind == SaveKind::Refused && r.code == "bad_answer");  // a router page that says 200 saved nothing
     r = interpret_save(later, true, CallError::None, answer(200, "<html>ok</html>"));
@@ -453,8 +456,6 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Refused);
     r = interpret_save(later, true, CallError::None, answer(200, "[1]"));
     CHECK(r.kind == SaveKind::Refused);
-    r = interpret_save(now, true, CallError::None, answer(200, "{\"changed\":5}"));
-    CHECK(r.kind == SaveKind::Saved);
     r = interpret_save(now, true, CallError::None, answer(409, "{\"error\":\"weak_confirm_required\",\"detail\":\"looser than recommended\"}"));
     CHECK(r.kind == SaveKind::NeedsWeakConfirm && r.code == "weak_confirm_required");
     r = interpret_save(now, true, CallError::None, answer(422, "{\"error\":\"bad_policy\",\"detail\":\"password_min_len: 3 is below 8\"}"));
@@ -463,8 +464,12 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Refused && r.code == "forbidden_scope");
     r = interpret_save(now, true, CallError::None, answer(503, "<html>gateway</html>"));
     CHECK(r.kind == SaveKind::Refused && r.code == "http_503" && r.detail.empty());
-    r = interpret_save(now, false, CallError::NoAnswer, Response());
-    CHECK(r.kind == SaveKind::Unreachable && r.error == CallError::NoAnswer);
+    for (CallError e : {CallError::NoAnswer, CallError::Broke, CallError::Send, CallError::TooLong}) {
+        r = interpret_save(now, false, e, Response());
+        CHECK(r.kind == SaveKind::Unknown && r.error == e);
+    }
+    r = interpret_save(now, false, CallError::NoServer, Response());
+    CHECK(r.kind == SaveKind::Unreachable && r.error == CallError::NoServer);
     // the sentences
     Settings cfg;
     cfg.language = Lang::Es;
@@ -477,8 +482,10 @@ static void the_answer_of_a_write() {
     CHECK(has(save_text(refused, now, Lang::En, cfg), "The server refused it: ") && save_text(refused, now, Lang::En, cfg).size() > 25);
     SaveResult odd = interpret_save(now, true, CallError::None, answer(422, "{\"error\":\"a_code_of_the_future\",\"detail\":\"x\"}"));
     CHECK(has(save_text(odd, now, Lang::En, cfg), "a_code_of_the_future: x"));  // a code the table does not have is shown as it is
-    SaveResult gone = interpret_save(now, false, CallError::NoAnswer, Response());
+    SaveResult gone = interpret_save(now, false, CallError::NoServer, Response());
     CHECK(has(save_text(gone, now, Lang::En, cfg), "Nothing was sent: "));
+    SaveResult unsure = interpret_save(now, false, CallError::TooLong, Response());
+    CHECK(has(save_text(unsure, now, Lang::En, cfg), "It is not known whether it was saved") && !has(save_text(unsure, now, Lang::En, cfg), "Nothing was sent"));
     CHECK(save_text(interpret_save(now, true, CallError::None, answer(409, "{\"error\":\"weak_confirm_required\"}")), now, Lang::En, cfg) == settings_text(ST::AskWeak, Lang::En));
 }
 
@@ -1800,13 +1807,13 @@ static void a_change_from_touch_to_answer() {
         const char* says;  // in the English text of the line of the page
     };
     const Case cases[] = {
-        {1, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {1, SaveKind::Unknown, "", "It is not known whether it was saved"},
         {2, SaveKind::Refused, "forbidden", "Your role does not allow this."},
         {3, SaveKind::Refused, "settings_write_off", "Changing settings from a client is off on this server"},
         {4, SaveKind::Refused, "bad_setting", "That value does not fit this setting."},
         {5, SaveKind::Refused, "settings_file", "could not read or write its server.cfg"},
         {6, SaveKind::Refused, "bad_answer", "bad_answer"},
-        {7, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {7, SaveKind::Unknown, "", "It is not known whether it was saved"},
         {8, SaveKind::Refused, "http_403", "Your role does not allow this."},
     };
     for (const Case& c : cases) {
@@ -1867,10 +1874,10 @@ static void the_end_of_a_write() {
     alien.body = "{\"key\":\"slice_enabled\",\"value\":true}";
     CHECK(finish_write(*keep, alien, true, CallError::None, answer(200, "{}")).kind == SaveKind::Refused);
     // the ordinary answers
-    const SaveResult ok = finish_write(*keep, good, true, CallError::None, answer(200, "{\"restart_required\":true}"));
+    const SaveResult ok = finish_write(*keep, good, true, CallError::None, answer(200, "{\"key\":\"keep_jobs\",\"restart_required\":true}"));
     CHECK(ok.kind == SaveKind::Saved && ok.restart_required);
     const SaveResult lost = finish_write(*keep, good, false, CallError::NoAnswer, Response());
-    CHECK(lost.kind == SaveKind::Unreachable && lost.error == CallError::NoAnswer);
+    CHECK(lost.kind == SaveKind::Unknown && lost.error == CallError::NoAnswer);
     const SaveResult denied = finish_write(*keep, good, true, CallError::None, answer(403, "{\"error\":\"forbidden\"}"));
     CHECK(denied.kind == SaveKind::Refused && denied.code == "forbidden");
     // the reasons, in the order the page says them

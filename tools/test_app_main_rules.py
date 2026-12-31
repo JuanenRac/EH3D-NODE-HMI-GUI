@@ -118,5 +118,13 @@ class CardRule(unittest.TestCase):
         self.assertNotIn("sd_read", case, "the application task reads the card: the screen and the stop wait for it")
 
 
+class SettingsWhileBusyRule(unittest.TestCase):
+    def test_a_job_of_another_program_blocks_a_change_of_a_setting_also_at_the_confirmation(self):
+        text = code()
+        self.assertEqual(len(re.findall(r"shown_role, state\.armed \|\| machine_busy", text)), 3)
+        confirm = text[text.index("case ui::What::Confirm:"):text.index("hmi::take_write(")]
+        self.assertRegex(confirm, r"settings_block_running && \(state\.armed \|\| machine_busy\)")
+
+
 if __name__ == "__main__":
     unittest.main()

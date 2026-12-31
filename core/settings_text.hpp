@@ -31,7 +31,7 @@ enum class ST : unsigned {
     NewKeys, RackWarn, BodyWarn,
     SourceLight, NotAvailable, HashDiffers,
     RoServerOff, PendingRestart,
-    RoNotAllowed, GaveUp,
+    RoNotAllowed, GaveUp, Unsure,
     Count
 };
 
@@ -144,6 +144,10 @@ inline const Row& settings_text_row(ST t) {
          "Cet écran ne modifie pas ce réglage.", "Este ecrã não altera esta definição.", "此屏幕不修改该设置。", "この画面ではこの設定を変更しません。"},
         {"Time ran out: nothing was sent.", "Se acabó el tiempo: no se envió nada.", "Tempo scaduto: non è stato inviato nulla.", "Zeit abgelaufen: es wurde nichts gesendet.",
          "Temps écoulé : rien n'a été envoyé.", "Tempo esgotado: não foi enviado nada.", "时间已到：未发送任何内容。", "時間切れ：何も送信されませんでした。"},
+        {"It is not known whether it was saved ({why}). The values are read again.", "No se sabe si se guardó ({why}). Se vuelven a leer los valores.",
+         "Non si sa se è stato salvato ({why}). I valori vengono riletti.", "Es ist nicht bekannt, ob gespeichert wurde ({why}). Die Werte werden neu gelesen.",
+         "On ne sait pas si c'est enregistré ({why}). Les valeurs sont relues.", "Não se sabe se foi guardado ({why}). Os valores são lidos de novo.",
+         "不知道是否已保存（{why}）。将重新读取值。", "保存されたか分かりません（{why}）。値を読み直します。"},
     }};
     return rows[static_cast<std::size_t>(t)];
 }

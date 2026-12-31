@@ -62,6 +62,10 @@ static TaskHandle_t g_say_task = nullptr;   // the task of the notices
 static TaskHandle_t g_link_task = nullptr;  // the task of the link
 static hmi::StopLatch g_stop_latch;            // the stop asked, read by the stop task (it never travels in the queue of the touches)
 static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the queue
+static TaskHandle_t g_card_task = nullptr;        // the task that reads a file of the card
+static char g_card_file[sizeof(ui::Request::file)] = {0};  // the file it is asked to open (guarded by g_lock)
+static std::atomic<bool> g_card_busy{false};      // a file is being read: no job is made or started until it is in
+static std::atomic<bool> g_card_loaded{false};    // a file was taken: the screen draws its tools
 
 // what the link task is asked to do
 struct ServerJob {
@@ -970,13 +974,40 @@ static void refresh_job() {
     refresh_hud();
 }
 
+// A file of the card is read by a task of its own, with no lock taken: a slow or failing card held the screen, its stop button, the stop input and the task of the stop for as long as the
+// reading lasted. Only the taking of the text that was read needs the lock.
+static void card_task(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        std::string file, text, tools, why;
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        file = g_card_file;
+        xSemaphoreGive(g_lock);
+        const bool read = board::sd_read(file, text, 512 * 1024);
+        if (read && hmi::kind_of_file(file) != hmi::FileKind::Gcode) {
+            // the tool table of the same name, when the card has one
+            std::string base = file;
+            const std::size_t dot = base.rfind('.');
+            if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
+            board::sd_read(base + (hmi::kind_of_file(file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
+        }
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        const bool ok = read && g_flow.choose(file, text, why);
+        if (ok) g_flow.set_tools(tools);
+        xSemaphoreGive(g_lock);
+        if (ok) note(hmi::ScreenNote::File, file); else if (why.empty()) note(hmi::ScreenNote::Unreadable); else set_note(hmi::reason_note(why, g_settings.language));
+        if (ok) g_card_loaded.store(true);
+        g_card_busy.store(false);
+    }
+}
+
 // The stack each task has left, as the lowest it has ever been (bytes): logged now and then, and a warning when one is short, so an overflow shows on the bench before it corrupts memory.
 static void stack_report() {
     struct Entry {
         const char* name;
         TaskHandle_t handle;
     };
-    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}, {"pause", g_pause_task}};
+    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}, {"pause", g_pause_task}, {"card", g_card_task}};
     for (const Entry& t : tasks) {
         if (t.handle == nullptr) continue;
         const unsigned left = static_cast<unsigned>(uxTaskGetStackHighWaterMark(t.handle));
@@ -1055,6 +1086,7 @@ extern "C" void app_main() {
     xTaskCreate(link_task, "link", 10240, nullptr, 4, &g_link_task);
     xTaskCreate(stop_task, "stop", 10240, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
     xTaskCreate(pause_task, "pause", 10240, nullptr, 5, &g_pause_task);
+    xTaskCreate(card_task, "card", 8192, nullptr, 3, &g_card_task);
     rebuild(false);
     if (hmi::controls_for(g_settings.machine).quality_check) {
         // the last check of the machine, so the screen shows what the desktop program found too
@@ -1138,6 +1170,11 @@ extern "C" void app_main() {
             } else if (!stretches.empty()) {
                 g_jog->release();
             }
+        }
+        if (g_card_loaded.exchange(false)) {
+            board::lvgl_lock();
+            refresh_job();
+            board::lvgl_unlock();
         }
         if (g_touch_dropped.exchange(false)) note(hmi::ScreenNote::Busy);   // a touch did not fit in the queue: the operator is told, not left to guess
         ui::Request r;
@@ -1241,6 +1278,10 @@ extern "C" void app_main() {
                     {
                         // a start with no job ready is answered here, before the gate asks anything
                         if (r.action.kind == hmi::Kind::Start) {
+                            if (g_card_busy.load()) {
+                                note(hmi::ScreenNote::Busy);
+                                break;
+                            }
                             xSemaphoreTake(g_lock, portMAX_DELAY);
                             const bool ready = !g_flow.start_request().path.empty();
                             xSemaphoreGive(g_lock);
@@ -1366,21 +1407,14 @@ extern "C" void app_main() {
                     ui::show_card(board::sd_list(), g_settings);
                     break;
                 case ui::What::OpenCard: {
-                    std::string text, why;
-                    xSemaphoreTake(g_lock, portMAX_DELAY);
-                    bool ok = board::sd_read(r.file, text, 512 * 1024) && g_flow.choose(r.file, text, why);
-                    if (ok) {
-                        // the tool table of the same name, when the card has one
-                        std::string base = r.file;
-                        const std::size_t dot = base.rfind('.');
-                        if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
-                        std::string tools;
-                        if (hmi::kind_of_file(r.file) != hmi::FileKind::Gcode) board::sd_read(base + (hmi::kind_of_file(r.file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
-                        g_flow.set_tools(tools);
+                    if (g_card_busy.exchange(true)) {
+                        note(hmi::ScreenNote::Busy);
+                        break;
                     }
+                    xSemaphoreTake(g_lock, portMAX_DELAY);
+                    std::snprintf(g_card_file, sizeof g_card_file, "%s", r.file);
                     xSemaphoreGive(g_lock);
-                    if (ok) note(hmi::ScreenNote::File, r.file); else if (why.empty()) note(hmi::ScreenNote::Unreadable); else set_note(hmi::reason_note(why, g_settings.language));
-                    if (ok) refresh_job();
+                    if (g_card_task != nullptr) xTaskNotifyGive(g_card_task);
                     break;
                 }
                 case ui::What::ToggleTool: {
@@ -1411,6 +1445,10 @@ extern "C" void app_main() {
                     break;
                 }
                 case ui::What::SendJob: {
+                    if (g_card_busy.load()) {  // the job would be the one of the file before
+                        note(hmi::ScreenNote::Busy);
+                        break;
+                    }
                     xSemaphoreTake(g_lock, portMAX_DELAY);
                     // a drilling file with every tool off while a routing file waits: the routing is the job
                     const bool moved_on = g_flow.nothing_to_do() && g_flow.skip_empty();

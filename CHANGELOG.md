@@ -4,7 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-- **An order that does not fit in the queue of the link is told (not tried on a screen):** going on with a job, the next program after a drilling, a quality check and others were lost in silence; a check that did not fit stayed \"running\" for good.
+- **Opening a file of the card no longer holds the screen or the stop (not tried on a screen or a card):** the file was read with the locks of the screen and of the stop taken; a task of its own reads it now, and no job is made or started until it is in.
+- **An order that does not fit in the queue of the link is told (not tried on a screen):** going on with a job, the next program after a drilling, a quality check and others were lost in silence; a check that did not fit stayed "running" for good.
 - **A pause no longer waits behind the readings (not tried on a screen or a machine):** it was queued for the task of the link, behind a file being sent and every reading with its timeouts; it now has a task of its own and a short timeout.
 - **The panel that moves by hand uses the machine position (not tried on a screen or a machine):** the limits of the table and of the board were worked out from the work position, so a work zero away from the zero of the machine shifted them. A server that gives no machine position leaves the panel without a place.
 - **The switch of the orders to Klipper and OctoPrint printers (not tried on a screen or a server):** the copy of the settings contract has `printer3d_lan_enabled` and the refusal `printer_lan_off` is told in the eight languages.

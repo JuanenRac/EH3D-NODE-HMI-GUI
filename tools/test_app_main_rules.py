@@ -103,5 +103,20 @@ class QueueRule(unittest.TestCase):
         self.assertRegex(text, r"!queue_job\(job\) && job\.what == ServerJob::Do::Inspect", "a check that did not fit stays as running")
 
 
+class CardRule(unittest.TestCase):
+    def test_a_file_of_the_card_is_read_by_its_own_task_with_no_lock_taken(self):
+        text = code()
+        task = function_body(text, "static void card_task(")
+        self.assertIn("board::sd_read(file, text", task)
+        held = False
+        for match in re.finditer(r"xSemaphoreTake\(g_lock|xSemaphoreGive\(g_lock|board::sd_read\(", task):
+            if match.group(0).startswith("xSemaphore"):
+                held = match.group(0).startswith("xSemaphoreTake")
+            else:
+                self.assertFalse(held, "the card is read with g_lock taken")
+        case = text[text.index("case ui::What::OpenCard:"):text.index("case ui::What::ToggleTool:")]
+        self.assertNotIn("sd_read", case, "the application task reads the card: the screen and the stop wait for it")
+
+
 if __name__ == "__main__":
     unittest.main()

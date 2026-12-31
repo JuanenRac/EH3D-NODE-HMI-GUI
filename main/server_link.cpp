@@ -32,7 +32,7 @@ std::mutex g_session_mutex;
 // ---- HTTPS with the pinned key (server_tls = on) --------------------------------------------------------------------------------------------------
 // The certificate of the server is trusted only when the pin of hmi.cfg proves it (server_pin, the base64 SHA-256 of the SubjectPublicKeyInfo of the server's certificate or of its authority,
 // as the QR code of Studio gives it): main/tls_pin.hpp. The chain is still built and its signatures checked by mbedTLS; the name is not checked: the pin is.
-std::string g_pin;            // the pin of the request being made (one request at a time: the calls are serialised by the caller)
+std::string g_pin;            // the pin of hmi.cfg: written once by set_pin before the tasks start, only read after (several tasks ask the server at once)
 
 esp_err_t attach_pin(void* conf) {
     auto* ssl = static_cast<mbedtls_ssl_config*>(conf);
@@ -66,7 +66,6 @@ bool call_once(const hmi::Settings& s, const hmi::Request& r, hmi::Response& out
     cfg.port = s.server_port;
     cfg.path = r.path.c_str();
     if (s.server_tls) {
-        g_pin = s.server_pin;
         cfg.transport_type = HTTP_TRANSPORT_OVER_SSL;
         cfg.crt_bundle_attach = attach_pin;
         cfg.skip_cert_common_name_check = true;
@@ -141,6 +140,8 @@ bool call_once(const hmi::Settings& s, const hmi::Request& r, hmi::Response& out
 void set_verdict(hmi::Health verdict) { g_verdict.store(static_cast<int>(verdict)); }
 
 void set_client(const std::string& client) { g_client = client; }
+
+void set_pin(const std::string& pin) { g_pin = pin; }
 
 bool call(const hmi::Settings& s, const hmi::Request& r, hmi::Response& out, hmi::CallError& error, int timeout_ms, int retries, const std::string& if_none_match, std::string* etag, const std::function<bool()>& given_up) {
     error = hmi::CallError::None;

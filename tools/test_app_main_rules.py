@@ -133,5 +133,12 @@ class OldPlaceRule(unittest.TestCase):
         self.assertRegex(text, r"g_data_old = state\.stale;\s*refresh_jog\(\)")
 
 
+class PinRule(unittest.TestCase):
+    def test_the_pinned_key_is_written_once_and_not_by_each_request(self):
+        link = (SOURCE.parent / "server_link.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertEqual(re.findall(r"g_pin = ([^;]+);", link), ["pin"])
+        self.assertIn("srvlink::set_pin(g_settings.server_pin)", code())
+
+
 if __name__ == "__main__":
     unittest.main()

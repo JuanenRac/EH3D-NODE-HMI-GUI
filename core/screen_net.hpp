@@ -109,6 +109,12 @@ private:
     std::uint32_t waited_ms_ = 0;
 };
 
+/// Whether a new firmware image may be confirmed: the loop of the screen and the task of the link went round since the last look, and, when a network is stored, it is joined.
+/// An image that never gets there stays on probation, and the next start goes back to the one before.
+inline bool image_may_be_confirmed(bool loop_alive, bool link_alive, bool network_stored, bool network_joined) {
+    return loop_alive && link_alive && (!network_stored || network_joined);
+}
+
 /// What the screen says about the network.
 enum class Status { NoRadio, NotSet, Joining, Joined, Failed };
 

@@ -131,7 +131,16 @@ static void a_join_that_fails_or_stays_half_way_is_tried_again() {
   CHECK(!good.again(Phase::Joined, 600000));
 }
 
+static void a_new_image_is_confirmed_only_when_the_screen_works() {
+  CHECK(image_may_be_confirmed(true, true, false, false));
+  CHECK(image_may_be_confirmed(true, true, true, true));
+  CHECK(!image_may_be_confirmed(true, true, true, false));  // a stored network that never connects
+  CHECK(!image_may_be_confirmed(false, true, false, false));
+  CHECK(!image_may_be_confirmed(true, false, false, false));
+}
+
 int main() {
+    a_new_image_is_confirmed_only_when_the_screen_works();
     a_join_that_fails_or_stays_half_way_is_tried_again();
   the_cable_wins_and_wifi_needs_a_stored_network();
   names_and_passwords_have_their_limits();

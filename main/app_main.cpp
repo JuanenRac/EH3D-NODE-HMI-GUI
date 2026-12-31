@@ -66,6 +66,8 @@ static TaskHandle_t g_card_task = nullptr;        // the task that reads a file 
 static char g_card_file[sizeof(ui::Request::file)] = {0};  // the file it is asked to open (guarded by g_lock)
 static std::atomic<bool> g_card_busy{false};      // a file is being read: no job is made or started until it is in
 static std::atomic<bool> g_card_loaded{false};    // a file was taken: the screen draws its tools
+static std::atomic<std::uint32_t> g_loop_beats{0};  // rounds of the loop of the screen and of the task of the link: a new image is confirmed only while both go round
+static std::atomic<std::uint32_t> g_link_beats{0};
 
 // what the link task is asked to do
 struct ServerJob {
@@ -679,6 +681,7 @@ static void link_task(void*) {
     unsigned head_round = 0;  // the head of a pick and place machine is asked every third reading
     hmi::PositionWatch position;
     for (;;) {
+        ++g_link_beats;
         ServerJob job;
         const bool asked = xQueueReceive(g_to_server, &job, pdMS_TO_TICKS(200)) == pdTRUE;
         hmi::CallError error = hmi::CallError::None;
@@ -1005,6 +1008,19 @@ static void card_task(void*) {
     }
 }
 
+// Whether the screen works, asked by the task that confirms a new image: both loops went round since the last look and a stored network is joined.
+static bool image_ready() {
+    static std::uint32_t loop_seen = 0, link_seen = 0;
+    const std::uint32_t loop_now = g_loop_beats.load(), link_now = g_link_beats.load();
+    const bool loop_alive = loop_now != loop_seen, link_alive = link_now != link_seen;
+    loop_seen = loop_now;
+    link_seen = link_now;
+    std::string name, address;
+    const hmi::net::Status net = screen_net::status(name, address);
+    const bool stored = net != hmi::net::Status::NoRadio && net != hmi::net::Status::NotSet;
+    return hmi::net::image_may_be_confirmed(loop_alive, link_alive, stored, net == hmi::net::Status::Joined);
+}
+
 // The stack each task has left, as the lowest it has ever been (bytes): logged now and then, and a warning when one is short, so an overflow shows on the bench before it corrupts memory.
 static void stack_report() {
     struct Entry {
@@ -1048,6 +1064,7 @@ extern "C" void app_main() {
         return false;
     }();
     g_settings = hmi::parse_settings(read_file(CONFIG_HMI_CONFIG_PATH), g_problems);
+    srvlink::set_pin(g_settings.server_pin);
     for (const auto& p : g_problems) ESP_LOGW(TAG, "settings line %d (%s): %s", p.line, p.key.c_str(), p.what.c_str());
     {
         // who this firmware is: shown on the screen and sent to the server in every request
@@ -1062,7 +1079,7 @@ extern "C" void app_main() {
         imgconfirm::display_failed();
         return;
     }
-    imgconfirm::start();   // an image on probation is confirmed after a while of running
+    imgconfirm::start(image_ready);   // an image on probation is confirmed once the screen works
     board::set_brightness(g_settings.brightness_percent);
     if (!board::audio_start()) ESP_LOGW(TAG, "no sound: the alerts are only shown");
     if (!board::sd_mount()) ESP_LOGW(TAG, "no microSD card: files cannot be opened or saved");
@@ -1114,6 +1131,7 @@ extern "C" void app_main() {
     std::uint32_t next_stack_report = board::now_ms() + 5000;
     bool machine_busy = false;  // a job of another program runs on the machine of the screen (the fleet says it): no move by hand is sent
     for (;;) {
+        ++g_loop_beats;
         // a stop of the screen or the voice latches the gate as the hardware stop does: until the operator acknowledges, no move, no jog and no start passes
         if (g_gate_stop.exchange(false)) {
             gate.software_stop();

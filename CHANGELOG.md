@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The pinned key of HTTPS is set once, before the tasks start (not tried on a board):** every request wrote it while another task could be reading it.
+- **A new image is confirmed only when the screen works (not tried on a board):** 30 s of running were enough; now the screen and the link task must be going round and a stored network joined.
 - **A Wi-Fi join that fails at its start or never gets an address is tried again (not tried on a screen or a network):** it stayed like that until the next restart.
 - **A wrong bar of the tool changer is no longer sent again without it (not tried on a screen or a server):** when the server says `bad_rack` the reason is shown; the job without the bar goes only to a server that does not know the field.
 - **The panel that moves by hand shows dashes when the data are old (not tried on a screen):** it went on showing the last position as current with the link lost.

@@ -8,6 +8,7 @@
 
     python -I -m unittest discover -s tools -p "test_scripts.py"
 """
+import re
 import unittest
 from pathlib import Path
 
@@ -40,6 +41,26 @@ class ExampleRules(unittest.TestCase):
         lines = read("hmi.cfg.example").split("\n")
         at = next(i for i, line in enumerate(lines) if line.startswith("language ="))
         self.assertTrue(lines[at - 1].endswith(" en es it de fr pt zh ja"), lines[at - 1])
+
+
+class SettingsDocRules(unittest.TestCase):
+    NO_EFFECT = ("theme", "idle_dim_s", "link_idle_ms", "voice_alerts", "mic_gain_percent", "server_mdns")
+
+    def keys(self):
+        return re.findall(r'key == "([a-z0-9_]+)"', read("core/hmi_config.hpp"))
+
+    def test_every_key_the_screen_reads_is_in_the_manual(self):
+        manual = read("docs/USER_MANUAL.md")
+        self.assertEqual([k for k in self.keys() if not re.search(r"\b%s\b" % k, manual)], [])
+
+    def test_a_key_nothing_uses_says_so(self):
+        code = "".join(read(p.relative_to(ROOT).as_posix()) for folder in ("main", "core") for p in sorted((ROOT / folder).glob("*.[ch]pp"))
+                       if p.name not in ("hmi_config.hpp", "keyboard.hpp"))
+        unused = [k for k in self.keys() if not re.search(r"(?:settings|\bs|\bcfg|g_settings)\.%s\b" % k, code)]
+        row = next(line for line in read("docs/USER_MANUAL.md").split("\n") if "without effect yet" in line)
+        for key in self.NO_EFFECT:
+            self.assertIn(key, unused)
+            self.assertIn("`%s`" % key, row)
 
 
 if __name__ == "__main__":

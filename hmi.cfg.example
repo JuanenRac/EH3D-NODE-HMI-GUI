@@ -1,12 +1,14 @@
 # EH3D-NODE-HMI-GUI settings: copy to hmi.cfg in the config partition. Every value is optional; the defaults are the safe ones.
 # the language of the screen: en es it de fr pt zh ja
 language = en
+# no effect yet: read, and nothing uses it
 theme = forge
 # auto, landscape (1280 x 800) or portrait (800 x 1280)
 orientation = auto
 # 10..100
 brightness_percent = 80
 # 0 never
+# no effect yet: read, and nothing uses it
 idle_dim_s = 120
 
 # the EH3D server that moves the machine; empty = nothing is controlled. Without TLS it must be a private address of the local network
@@ -41,6 +43,7 @@ server_timeout_s = 15
 # how many more tries after a failure on the network, 0..5 (a request that creates something is never sent twice after a time-out)
 server_retries = 2
 # look for the server on the local network (_eh3d._tcp): off. This screen has no resolver yet; the address is the one above
+# no effect yet: read, and nothing uses it
 server_mdns = off
 
 # the kind of machine: cnc (it has a spindle and the visual check of the board), laser or pnp (pick and place). The screen never starts a spindle on a laser or on a pick and place machine, and only a CNC machine has the page and the notices of the visual check
@@ -68,6 +71,7 @@ hw_stop_required = on
 # the contact of the stop button: off (factory) normally closed, so a cut wire stops; on normally open (a cut wire is then NOT seen)
 hw_stop_normally_open = off
 # 200..60000
+# no effect yet: read, and nothing uses it
 link_idle_ms = 3000
 # the data shown are marked old when the server has not updated them for this many seconds, 2..3600
 stale_after_s = 15
@@ -93,12 +97,14 @@ settings_write_keys =
 settings_block_running = on
 
 # voice
+# no effect yet: read, and nothing uses it
 voice_alerts = on
 # spoken orders; a spoken order always asks for a confirmation
 voice_orders = off
 # on: a spoken "yes" confirms; off: only a touch does
 voice_confirm = off
 volume_percent = 60
+# no effect yet: read, and nothing uses it
 mic_gain_percent = 50
 
 # the notices: off, default (the tone) or a recorded voice in the folder voices of the card: voice:LANG:f (female) or voice:LANG:m (male); LANG is en, es, it, de, fr, pt, zh or ja

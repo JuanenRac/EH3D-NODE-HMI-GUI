@@ -92,6 +92,19 @@ Uma linha `chave = valor` em `hmi.cfg`; um valor errado é comunicado e fica a p
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Sem movimento durante um trabalho, limites, subir Z primeiro. |
 | `jog_board_z_mm` | `0` | Profundidade da placa abaixo do zero; 0: Z não se move à mão. |
 | `rack_places / rack_check` | `1-14 / on` | Lugares do trocador e verificação. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Tamanho da mesa; 0: o do servidor. |
+| `server_timeout_s / server_retries` | `15 / 2` | Tempo de uma tentativa e tentativas após falha de rede. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Ficha do trabalho, encadeamento da barra, janela entre programas. |
+| `clock_utc_offset_min` | `0` | Minutos desde UTC da hora de fim. |
+| `volume_percent` | `60` | Volume dos avisos. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Avisos: fim do trabalho, troca de ferramenta, fim da furação. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Avisos da verificação visual. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Passos do movimento manual, o inicial, seta premida. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Velocidades do movimento manual, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Troço da seta premida, altura para atravessar a placa, descida abaixo dela (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Ler as definições do servidor. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Vista leve dessas definições; sem alterações durante um trabalho. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | São lidas, mas **ainda não têm efeito**: o ecrã não escurece. |
 
 ## Segurança e comportamento de paragem
 

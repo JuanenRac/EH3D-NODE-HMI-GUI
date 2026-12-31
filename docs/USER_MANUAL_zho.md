@@ -92,6 +92,19 @@ GET  /api/v1/settings/values
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | 任务中禁止移动、限位、先抬 Z。 |
 | `jog_board_z_mm` | `0` | 板面低于原点的深度；0 表示 Z 不可手动移动。 |
 | `rack_places / rack_check` | `1-14 / on` | 换刀库位置及检查。 |
+| `table_width_mm / table_depth_mm` | `0 / 0` | 工作台尺寸；0：使用服务器的值。 |
+| `server_timeout_s / server_retries` | `15 / 2` | 单次尝试的时间和网络故障后的重试次数。 |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | 作业卡片、刀库衔接、程序之间的窗口。 |
+| `clock_utc_offset_min` | `0` | 结束时间相对 UTC 的分钟数。 |
+| `volume_percent` | `60` | 提示音量。 |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | 提示：作业完成、换刀、钻孔结束。 |
+| `sound_check_ok / sound_check_bad` | `off / off` | 目视检查的提示。 |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | 手动移动的步距、初始步距、长按箭头。 |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | 手动移动速度（mm/min）。 |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | 长按时每段距离、越过电路板的高度、低于板面的深度（mm）。 |
+| `settings_contract / settings_poll_s` | `on / 600` | 读取服务器设置。 |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | 这些设置的简要视图；作业进行时不可更改。 |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | 会读取，但**目前没有效果**：屏幕不会变暗。 |
 
 ## 安全与停机行为
 

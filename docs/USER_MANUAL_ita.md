@@ -92,6 +92,19 @@ Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta i
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Nessun movimento durante un lavoro, limiti, prima alzare Z. |
 | `jog_board_z_mm` | `0` | Profondità della scheda sotto lo zero; 0: Z non si muove a mano. |
 | `rack_places / rack_check` | `1-14 / on` | Posti del cambio utensili e controllo. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Dimensioni del piano; 0: quelle del server. |
+| `server_timeout_s / server_retries` | `15 / 2` | Tempo di un tentativo e tentativi dopo un errore di rete. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Scheda del lavoro, concatenamento della barra, finestra tra i programmi. |
+| `clock_utc_offset_min` | `0` | Minuti da UTC dell'ora di fine. |
+| `volume_percent` | `60` | Volume degli avvisi. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Avvisi: fine lavoro, cambio utensile, fine foratura. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Avvisi del controllo visivo. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Passi del movimento manuale, il primo, freccia tenuta. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Velocità del movimento manuale, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Tratto della freccia tenuta, altezza per attraversare la scheda, discesa sotto (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Leggere le impostazioni del server. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Vista leggera di quelle impostazioni; nessuna modifica durante un lavoro. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | Lette, ma **ancora senza effetto**: lo schermo non si attenua. |
 
 ## Sicurezza e comportamento all'arresto
 

@@ -92,6 +92,19 @@ Je Zeile `Schlüssel = Wert` in `hmi.cfg`; ein falscher Wert wird gemeldet und d
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Keine Bewegung während eines Auftrags, Grenzen, erst Z heben. |
 | `jog_board_z_mm` | `0` | Tiefe der Platte unter Nullpunkt; 0: Z wird nicht von Hand bewegt. |
 | `rack_places / rack_check` | `1-14 / on` | Plätze des Werkzeugwechslers und Prüfung. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Größe des Tisches; 0: die des Servers. |
+| `server_timeout_s / server_retries` | `15 / 2` | Zeit eines Versuchs und Versuche nach Netzfehler. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Auftragskarte, Verkettung der Leiste, Fenster zwischen den Programmen. |
+| `clock_utc_offset_min` | `0` | Minuten ab UTC der Endzeit. |
+| `volume_percent` | `60` | Lautstärke der Hinweise. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Hinweise: Auftragsende, Werkzeugwechsel, Bohrende. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Hinweise der Sichtprüfung. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Schritte der Handbewegung, der erste, gehaltener Pfeil. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Geschwindigkeiten der Handbewegung, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Teilstrecke bei gehaltenem Pfeil, Höhe über der Platine, Tiefe darunter (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Einstellungen des Servers lesen. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Leichte Ansicht davon; keine Änderung während eines Auftrags. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | Werden gelesen, **wirken aber noch nicht**: der Bildschirm dunkelt nicht ab. |
 
 ## Sicherheit und Stoppverhalten
 

@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The manual lists every setting, and says which do nothing yet:** `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent` and `server_mdns` are read and nothing uses them; the checklist no longer expects the screen to dim.
 - **The self-test accepts the HTTPS settings of the guide:** it failed every port but 18200; with `server_tls = on` it also no longer asks a real server in plain HTTP, which would have sent the token in the clear.
 - **The pinned key of HTTPS is set once, before the tasks start (not tried on a board):** every request wrote it while another task could be reading it.
 - **A new image is confirmed only when the screen works (not tried on a board):** 30 s of running were enough; now the screen and the link task must be going round and a stored network joined.

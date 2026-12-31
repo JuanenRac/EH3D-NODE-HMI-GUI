@@ -92,6 +92,19 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | No move during a job, limits, raise Z first. |
 | `jog_board_z_mm` | `0` | Depth of the board below home; 0: Z does not move by hand. |
 | `rack_places / rack_check` | `1-14 / on` | Places of the tool changer and their check. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Size of the table; 0: the server's. |
+| `server_timeout_s / server_retries` | `15 / 2` | Time of one try and tries after a network failure. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Card of the work, chaining of the bar, window between the programs. |
+| `clock_utc_offset_min` | `0` | Minutes from UTC of the hour a job ends. |
+| `volume_percent` | `60` | Volume of the notices. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Notices: end of a job, tool asked, end of the drilling. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Notices of the visual check. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Steps of the moves by hand, the first one, held arrows. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Speeds of the moves by hand, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Stretch of a held arrow, height to cross the board, depth below it (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Read the settings of the server. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Light view of those settings; no change while a job runs. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | Read, but **without effect yet**: the screen does not dim. |
 
 ## Safety and stop behaviour
 

@@ -92,6 +92,19 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Pas de mouvement pendant un travail, limites, lever Z d'abord. |
 | `jog_board_z_mm` | `0` | Profondeur de la plaque sous l'origine ; 0 : Z ne bouge pas à la main. |
 | `rack_places / rack_check` | `1-14 / on` | Places du changeur et leur contrôle. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Taille de la table ; 0 : celle du serveur. |
+| `server_timeout_s / server_retries` | `15 / 2` | Durée d'un essai et essais après une panne réseau. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Fiche du travail, enchaînement de la barre, fenêtre entre les programmes. |
+| `clock_utc_offset_min` | `0` | Minutes depuis UTC de l'heure de fin. |
+| `volume_percent` | `60` | Volume des avis. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Avis : fin du travail, changement d'outil, fin du perçage. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Avis du contrôle visuel. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Pas du déplacement manuel, le premier, flèche maintenue. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Vitesses du déplacement manuel, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Tronçon d'une flèche maintenue, hauteur pour traverser la carte, profondeur dessous (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Lire les réglages du serveur. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Vue légère de ces réglages ; aucun changement pendant un travail. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | Lus, mais **encore sans effet** : l'écran ne s'assombrit pas. |
 
 ## Sécurité et comportement à l'arrêt
 

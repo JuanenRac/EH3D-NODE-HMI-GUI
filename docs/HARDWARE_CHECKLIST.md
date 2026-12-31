@@ -24,7 +24,7 @@ A value in `hmi.cfg` must stand alone on its line: a `#` comment after a value i
 | 5 | Touch Stop during a job | The machine stops at once, whatever the screen was showing | |
 | 6 | Make the job reach a tool change | The notice sounds (if switched on) and the screen asks for the tool | |
 | 7 | Cause a message (a refused move, a job error) | The message is shown in the language of `hmi.cfg` and can be dismissed | |
-| 8 | Leave the screen idle | It dims after `idle_dim_s` and wakes on touch | |
+| 8 | Leave the screen idle | It stays at `brightness_percent`: dimming (`idle_dim_s`) is not done yet | |
 | 9 | Turn the unit to portrait | The layout follows (with `orientation = auto`) | |
 | 10 | Set `machine_kind = laser` (or `pnp`) and restart | The spindle button and the visual check of the board disappear; the screen never starts a spindle | |
 | 11 | Set `server_user` and `server_password` of a real login (and no `token`), restart | The screen logs in as the application `hmi` (the server's audit shows `login` with app `hmi`) and the fleet is read with that login | |

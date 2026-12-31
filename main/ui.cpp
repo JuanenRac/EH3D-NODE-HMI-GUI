@@ -592,6 +592,12 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         lv_label_set_text(l, i < 5 ? hmi::text(names[i], s.language) : hmi::quality_text(hmi::Q::Title, s.language));
     }
     g_armed = lv_label_create(top);
+    // without TLS the token and the password travel in the clear: one fixed, quiet mark beside the state of the link (an icon and the name of the protocol, the same in every language)
+    if (hmi::link_in_clear(s)) {
+        lv_obj_t* clear = lv_label_create(top);
+        lv_label_set_text(clear, LV_SYMBOL_EYE_OPEN " HTTP");
+        lv_obj_set_style_text_color(clear, kAmber, 0);
+    }
     g_banner = lv_label_create(top);
     lv_obj_set_style_text_color(g_banner, kBad, 0);
 

@@ -4,6 +4,9 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A stop says what became of it (not tried on a screen or a machine):** the screen reads the server's `outcome`, not only the HTTP status. A stop that was refused, got no answer or did not reach the machine is no longer counted as delivered: a red line stays, a login that ran out is renewed and the stop asked again, and a server error is tried again. When the server says there was nothing to stop, the screen says that instead of `Stop sent`.
+- **The job of a plugin machine is not forgotten:** its list is read at every round when the machine of the screen is one of them, a failed reading keeps the list held (only `403` and `404` empty it), and the reading no longer holds the lock the stop needs.
+- **One fixed mark for a link without TLS:** an eye and `HTTP` at the top while `server_tls` is off. The default does not change.
 - **A stop nobody answered is asked again:** when the server took the connection and did not answer in time, or closed it half way through the answer, the screen counted the call as good and did not repeat the stop.
 - **`STOP` stops the job of any plugin machine:** with a pick and place machine or a 3D printer of a plugin only the stop of a machine was sent, which the server answers with `404`. The job of the plugin is now cancelled, a 3D printer also gets its emergency stop, and an emergency stop that answers `not_reached` keeps the red line. Written and tested on a computer; not tried on a screen or a machine.
 - **The counts of the READMEs** (183 settings, 380999 checks of the host tests) are the ones the tests print.

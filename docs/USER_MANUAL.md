@@ -97,6 +97,8 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 
 - Stop, pause and information always pass the gate. A stop from screen, voice or input latches it until you acknowledge on the screen with the button released.
 - A stop has its own task and is retried (`stop_retries`); if it cannot be delivered the screen says so. **A stop over the network can fail: use the hardware button.**
+- What the screen says of a stop is what the server answered: sent, nothing to stop, refused, or not delivered. An accepted request is not proof that the machine stopped. A red line stays while no stop is known to have arrived.
+- A link without TLS (`server_tls = off`, the default) carries one fixed mark at the top, an eye and `HTTP`: the token and the password travel in the clear on the local network.
 - Moves and spindle orders need confirmation; a spoken order always does, and spoken orders are off.
 - Without a wired stop input (and `hw_stop_required`) nothing controls the machine.
 - A held arrow is never sent; a move that fails part-way makes the screen forget the head position.

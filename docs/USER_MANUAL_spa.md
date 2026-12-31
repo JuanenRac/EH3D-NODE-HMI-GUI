@@ -97,6 +97,8 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 
 - Parar, pausar e informar siempre pasan la compuerta. Una parada desde pantalla, voz o entrada la enclava hasta reconocerla en pantalla con el botón suelto.
 - La parada tiene su propia tarea y se reintenta (`stop_retries`); si no se puede entregar, la pantalla lo dice. **Una parada por red puede fallar: use el botón físico.**
+- Lo que la pantalla dice de una parada es lo que contestó el servidor: enviada, nada que parar, rechazada o no entregada. Una petición aceptada no prueba que la máquina haya parado. Una línea roja se queda mientras no conste que alguna parada llegó.
+- Un enlace sin TLS (`server_tls = off`, de fábrica) lleva una marca fija arriba, un ojo y `HTTP`: el token y la contraseña viajan en claro por la red local.
 - Movimientos y husillo piden confirmación; una orden hablada siempre, y las órdenes habladas vienen apagadas.
 - Sin entrada de paro cableada (y `hw_stop_required`) no se controla la máquina.
 - Una flecha mantenida nunca se envía; un movimiento que falla a medias hace que la pantalla olvide la posición.

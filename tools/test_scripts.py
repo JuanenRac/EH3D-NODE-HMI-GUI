@@ -35,5 +35,12 @@ class ScriptRules(unittest.TestCase):
         self.assertRegex(read("tests/CMakeLists.txt"), r"message\(WARNING [^)]*LEFT OUT")
 
 
+class ExampleRules(unittest.TestCase):
+    def test_the_example_offers_only_the_languages_the_screen_takes(self):
+        lines = read("hmi.cfg.example").split("\n")
+        at = next(i for i, line in enumerate(lines) if line.startswith("language ="))
+        self.assertTrue(lines[at - 1].endswith(" en es it de fr pt zh ja"), lines[at - 1])
+
+
 if __name__ == "__main__":
     unittest.main()

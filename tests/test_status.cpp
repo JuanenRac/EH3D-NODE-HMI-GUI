@@ -264,7 +264,41 @@ static void a_machine_of_a_plugin_is_not_another_server() {
     CHECK(fleet_has_machine(v, "laser-1") && !fleet_has_machine(v, "laser-2"));
 }
 
+static void what_is_wrong_in_the_file_is_said_without_leaking_or_guessing() {
+    // a key typed with no "=": no part of the line is kept, so none reaches the log
+    std::vector<Problem> p;
+    parse_settings("token SECRETVALUE\n", p);
+    CHECK(p.size() == 1 && p[0].key.find("SECRET") == std::string::npos && p[0].what.find("SECRET") == std::string::npos);
+    // the problem that leaves the screen with no server is named first and has no line 0
+    p.clear();
+    parse_settings("flux = 1\nserver_host = cm5.local\n", p);
+    const std::string report = cfg_report(p, Lang::En);
+    CHECK(has(report, "(server_host)") && !has(report, "line 0") && !has(report, " 0"));
+    // a name the server would not take is refused, never trimmed into the name of another machine
+    p.clear();
+    Settings s = parse_settings("server_machine = cnc 1\n", p);
+    CHECK(s.server_machine.empty() && p.size() == 1 && p[0].key == "server_machine");
+    p.clear();
+    s = parse_settings("server_machine = cnc-1\n", p);
+    CHECK(s.server_machine == "cnc-1" && p.empty());
+    // a place that the bar does not have is not dropped in silence
+    for (const char* bad : {"rack_places = 1,2,20\n", "rack_places = 0-3\n"}) {
+        p.clear();
+        s = parse_settings(bad, p);
+        CHECK(s.rack_places == "1-14" && p.size() == 1 && p[0].key == "rack_places");
+    }
+}
+
+static void the_languages_the_example_offers_are_taken() {
+    for (const char* code : {"en", "es", "it", "de", "fr", "pt", "zh", "ja"}) {
+        Lang l;
+        CHECK(lang_from_code(code, l));
+    }
+}
+
 int main() {
+    the_languages_the_example_offers_are_taken();
+    what_is_wrong_in_the_file_is_said_without_leaking_or_guessing();
     a_machine_of_a_plugin_is_not_another_server();
     errors_of_the_settings_file();
     the_link();

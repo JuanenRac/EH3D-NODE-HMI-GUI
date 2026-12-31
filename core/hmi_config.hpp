@@ -255,6 +255,14 @@ inline bool to_key_list(const std::string& v, std::vector<std::string>& out) {
 
 }  // namespace detail
 
+/// Whether `id` can be the name of a machine of the server: 1 to 32 lower-case letters, digits and hyphens.
+inline bool machine_id_ok(const std::string& id) {
+    if (id.empty() || id.size() > 32) return false;
+    for (char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+    return true;
+}
+
 /// Reads a settings file. The result starts from the defaults; every line that cannot be used is listed in `problems` and changes nothing.
 /// Whether `pin` has the form of a pin: the SHA-256 of the public key (SubjectPublicKeyInfo) of a certificate in base64, 44 characters ending in one "=".
 inline bool pin_well_formed(const std::string& pin) {
@@ -294,7 +302,7 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
         if (line.empty() || line[0] == '#') continue;
         std::size_t eq = line.find('=');
         if (eq == std::string::npos) {
-            problems.push_back({line_no, line, "not a key = value line", CfgReason::NotPair});
+            problems.push_back({line_no, "", "not a key = value line", CfgReason::NotPair});  // the line is not kept: it may hold a token or a password
             continue;
         }
         std::string key = detail::trim(line.substr(0, eq));
@@ -341,7 +349,8 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
         } else if (key == "server_port") {
             if (num(1, 65535)) s.server_port = static_cast<std::uint16_t>(n);
         } else if (key == "server_machine") {
-            s.server_machine = val;
+            // the rule of the server for the name of a machine: anything else would be trimmed on its way into a path and could name another machine
+            if (val.empty() || machine_id_ok(val)) s.server_machine = val; else bad("up to 32 lower-case letters, digits and hyphens");
         } else if (key == "server_user") {
             if (val.size() <= 64) s.server_user = val; else bad("up to 64 characters", CfgReason::Range);
         } else if (key == "server_password") {
@@ -449,7 +458,8 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
             if (flag()) s.jog_send = b;
         } else if (key == "rack_places") {
             std::vector<int> places;
-            if (parse_places(val, places) && !places.empty()) s.rack_places = val; else bad("places from 1 to 14, like 1-14 or 1,2,5-8", CfgReason::Range);
+            bool dropped = false;
+            if (parse_places(val, places, &dropped) && !places.empty() && !dropped) s.rack_places = val; else bad("places from 1 to 14, like 1-14 or 1,2,5-8", CfgReason::Range);
         } else if (key == "rack_check") {
             if (flag()) s.rack_check = b;
         } else if (key == "rack_chain") {

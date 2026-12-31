@@ -246,8 +246,9 @@ public:
         if ((r.status != 200 && r.status != 201) || !parse_json(r.body, j) || j.str("id").empty()) {
             why = error_line(r);
             stage_ = Stage::FileChosen;
-            // a server that turns the bar down (400 or 422) gets the job again without it: the tools are then taken in the order of the job
-            if (with_rack && (r.status == 400 || r.status == 422)) {
+            // a server that does not know the bar (400 or 422) gets the job again without it: the tools are then taken in the order of the job. A server that knows it and says the places
+            // are wrong (`bad_rack`) is right: nothing is sent again, and the operator reads why
+            if (with_rack && (r.status == 400 || r.status == 422) && j.str("error") != "bad_rack") {
                 rack_fallback_ = true;
                 rack_retry_ = true;
             }

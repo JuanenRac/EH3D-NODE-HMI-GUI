@@ -1039,7 +1039,19 @@ static void an_old_place_is_not_shown_as_current() {
     CHECK(!jog_place_shown(true, true) && !jog_place_shown(false, false) && !jog_place_shown(false, true));
 }
 
+static void a_wrong_place_of_the_bar_is_not_sent_again_without_it() {
+    std::string why;
+    Json j;
+    Workflow w;
+    CHECK(w.choose("board.NCD", kDrill, why));
+    w.on_fleet(fleet_with("", "ccd-atc"), "m1");
+    CHECK(parse_json(w.create_request("m1").body, j) && j.get("rack") != nullptr);
+    CHECK(!w.on_created(answer(422, "{\"error\":\"bad_rack\",\"detail\":\"place 3 twice\"}"), why) && !w.take_rack_retry() && !why.empty());
+    CHECK(parse_json(w.create_request("m1").body, j) && j.get("rack") != nullptr);
+}
+
 int main() {
+    a_wrong_place_of_the_bar_is_not_sent_again_without_it();
     an_old_place_is_not_shown_as_current();
     the_panel_works_with_the_machine_position_not_the_work_one();
     a_move_cut_by_the_network_leaves_the_place_unknown();

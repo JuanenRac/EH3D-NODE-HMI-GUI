@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A wrong bar of the tool changer is no longer sent again without it (not tried on a screen or a server):** when the server says `bad_rack` the reason is shown; the job without the bar goes only to a server that does not know the field.
 - **The panel that moves by hand shows dashes when the data are old (not tried on a screen):** it went on showing the last position as current with the link lost.
 - **Changes of a setting of the server (not tried on a screen or a server):** an answer lost or one that does not name the setting is told as "not known whether it was saved" and the values are read again (before, "nothing was sent", or "saved" for any 200); a job launched by another program now blocks the change, also when it starts while the question is open.
 - **Mistakes in `hmi.cfg` (not tried on a screen):** a line without `=` is no longer written to the log (it could hold the token); the problem that leaves the screen with no server is named first, without "line 0"; a `server_machine` the server would not take is refused instead of trimmed; a place of `rack_places` that does not exist is reported; the example offers only the eight languages.

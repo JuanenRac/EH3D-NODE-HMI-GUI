@@ -72,11 +72,14 @@ inline Answer classify_fleet(bool reached, const Response& r, bool parsed) {
     return Answer::NotEh3d;
 }
 
-/// True when the machine of the settings is among the machines the server lists (or the settings name none).
+/// True when the machine of the settings is among the machines the server lists (or the settings name none). The machines of the plugins (a laser, a pick and place machine, a printer)
+/// are not in the first list of the fleet: the server gives them in a list of their own.
 inline bool fleet_has_machine(const FleetView& v, const std::string& machine) {
     if (machine.empty()) return true;
     for (const MachineRow& m : v.machines)
         if (m.id == machine) return true;
+    for (const WorkMachine& w : v.work)
+        if (w.id == machine) return true;
     return false;
 }
 

@@ -254,7 +254,18 @@ static void the_position_of_a_cnc_machine() {
     }
 }
 
+// A laser or a pick and place machine is only in the list of the plugins: that is still this server.
+static void a_machine_of_a_plugin_is_not_another_server() {
+    FleetView v;
+    CHECK(!fleet_has_machine(v, "laser-1"));
+    WorkMachine w;
+    w.id = "laser-1";
+    v.work.push_back(w);
+    CHECK(fleet_has_machine(v, "laser-1") && !fleet_has_machine(v, "laser-2"));
+}
+
 int main() {
+    a_machine_of_a_plugin_is_not_another_server();
     errors_of_the_settings_file();
     the_link();
     the_notes();

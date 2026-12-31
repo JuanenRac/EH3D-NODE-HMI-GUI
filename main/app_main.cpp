@@ -797,6 +797,16 @@ static void link_task(void*) {
             }
             const bool reached = health == hmi::Health::Silent ? false : health == hmi::Health::NotEh3d ? true : srvlink::call(g_settings, hmi::fleet_request(), fr, error);
             const bool parsed = reached && health != hmi::Health::NotEh3d && fr.status == 200 && hmi::parse_fleet(fr.body, view);
+            // the machines of the plugins (a laser, a printer...) with their detail, before the link is judged: the machine of the screen may be only there. Asked WITHOUT the lock the stop
+            // needs (core/server_link.hpp says when, and what a failed reading keeps)
+            if (parsed) {
+                if (hmi::work_machines_due(work_round++, view.machines, g_settings.server_machine)) {
+                    hmi::Response wr;
+                    const bool got = srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0);
+                    hmi::hold_work_machines(g_work, got, wr.status, wr.body);
+                }
+                view.work = g_work;
+            }
             link_update(hmi::classify_fleet(reached, fr, parsed), !parsed || hmi::fleet_has_machine(view, g_settings.server_machine), fr);
             // the position of a CNC machine, read only: asked with the fleet, and forgotten when the fleet could not be read
             if (!parsed) position.forget();
@@ -810,14 +820,7 @@ static void link_task(void*) {
             g_position_seq = position.readings();
             xSemaphoreGive(g_lock);
             if (parsed) {
-                // the machines of the plugins (a laser, a printer...) with their detail; asked WITHOUT the lock the stop needs (core/server_link.hpp says when, and what a failed reading keeps)
-                if (hmi::work_machines_due(work_round++, view.machines, g_settings.server_machine)) {
-                    hmi::Response wr;
-                    const bool got = srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0);
-                    hmi::hold_work_machines(g_work, got, wr.status, wr.body);
-                }
                 xSemaphoreTake(g_lock, portMAX_DELAY);
-                view.work = g_work;
                 g_fleet = view;
                 g_fleet_new = true;
                 g_server_ok = true;

@@ -29,6 +29,17 @@ def run(argv):
     return code, out.getvalue(), report
 
 
+class Https(unittest.TestCase):
+    def test_the_https_settings_of_the_guide_pass_and_nothing_goes_in_the_clear(self):
+        path = cfg_file("server_tls = on\nserver_port = 443\nserver_pin = " + "A" * 43 + "=\n")
+        try:
+            code, _, report = run(["--cfg", path, "--server", "127.0.0.1:443", "--token", "secret-token-123"])
+        finally:
+            os.unlink(path)
+        self.assertEqual(code, 0, report)
+        self.assertIn("speaks plain HTTP only", report)
+
+
 def cfg_file(text):
     f = tempfile.NamedTemporaryFile("w", suffix=".cfg", delete=False, encoding="utf-8")
     f.write(text)

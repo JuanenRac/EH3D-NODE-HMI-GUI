@@ -643,6 +643,8 @@ def main(argv=None):
         port = settings.get("server_port")
         if port is None:
             raise Skip("server_port is not set: the screen uses its default")
+        if settings.get("server_tls") in ("on", "true", "yes", "1"):
+            return "server_port = %s, with HTTPS (the port of whatever serves it)" % port
         if int(port) != DEFAULT_PORT:
             raise Fail("server_port is %s, the EH3D server listens on %d" % (port, DEFAULT_PORT))
         return "server_port = %s" % port
@@ -654,7 +656,15 @@ def main(argv=None):
         check_server(rep, "127.0.0.1", toy.port, TOY_TOKEN, "toy", "toy server", writes_ok=True)
     finally:
         toy.close()
-    if args.server:
+    with_tls = False
+    try:
+        with open(args.cfg, encoding="utf-8") as f:
+            with_tls = parse_cfg(f.read())[0].get("server_tls") in ("on", "true", "yes", "1")
+    except OSError:
+        pass   # said above by the step of hmi.cfg
+    if args.server and with_tls:
+        rep.add(SKIP, "real server", "server_tls is on and this tool speaks plain HTTP only: nothing was sent, ask the server with the screen")
+    elif args.server:
         host, _, port = args.server.rpartition(":")
         if not host or not port.isdigit():
             rep.add(FAIL, "real server", "--server must be HOST:PORT")

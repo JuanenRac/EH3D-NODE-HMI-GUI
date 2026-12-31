@@ -50,9 +50,21 @@ enum class ResumeStep { Made, Fallback, Refused };
 
 class Workflow {
 public:
-    /// The operator chose a file of the card (its name and text). A file of another kind than a drilling or routing job is refused. A drilling file and a routing
+    /// What a file says about its tools. Reading a big file takes long, so the screen works it out with no lock held and hands it to `choose`.
+    static FileSummary tools_of(const std::string& name, const std::string& text, const std::string& drill_format) {
+        const FileKind k = kind_of_file(name);
+        if (k == FileKind::Drill) return summarize_drill(text, drill_format);
+        if (k == FileKind::Route) return summarize_route(text);
+        return FileSummary{};
+    }
+    /// The number format the drilling files that declare none are read with now.
+    const std::string& drill_format() const { return drill_format_; }
+
+    bool choose(const std::string& name, const std::string& text, std::string& why) { return choose(name, text, why, tools_of(name, text, drill_format_)); }
+
+    /// The operator chose a file of the card (its name, its text and what `tools_of` said of it). A file of another kind than a drilling or routing job is refused. A drilling file and a routing
     /// file chosen one after the other are two programs of one job: the drilling goes first, the routing after it. Choosing a file once a job was sent starts again.
-    bool choose(const std::string& name, const std::string& text, std::string& why) {
+    bool choose(const std::string& name, const std::string& text, std::string& why, const FileSummary& summary) {
         FileKind k = kind_of_file(name);
         if (k != FileKind::Drill && k != FileKind::Route && k != FileKind::Gcode) {
             why = reasons::kNotAJobFile;
@@ -81,7 +93,7 @@ public:
         s.gcode = gcode;
         s.name = name;
         s.text = text;
-        if (!gcode) s.sw.reset(route ? summarize_route(text) : summarize_drill(text, drill_format_));  // every tool starts on; a G-code program has no tools to switch
+        if (!gcode) s.sw.reset(summary);  // every tool starts on; a G-code program has no tools to switch
         last_ = route ? 1 : 0;
         cur_ = first_to_do();
         job_id_.clear();

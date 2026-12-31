@@ -158,6 +158,15 @@ static FleetView fleet_of(const std::string& job_id, const std::string& state, i
     return f;
 }
 
+static void a_file_gone_through_apart_is_chosen_the_same() {
+    const std::string drill = "M48\nMETRIC,TZ\nT1C0.800\nT2C1.000\n%\nT1\nX1000Y1000\nT2\nX2000Y2000\nM30\n";
+    Workflow plain, apart;
+    std::string why;
+    CHECK(plain.choose("board.ncd", drill, why));
+    CHECK(apart.choose("board.ncd", drill, why, Workflow::tools_of("board.ncd", drill, apart.drill_format())));
+    CHECK(plain.stage() == apart.stage() && plain.tool_switch().summary().tools.size() == apart.tool_switch().summary().tools.size() && plain.tool_switch().summary().tools.size() == 2);
+}
+
 static void the_flow_of_a_job() {
     Workflow w;
     std::string why;
@@ -1056,6 +1065,7 @@ static void numbers_of_the_server_out_of_range() {
 }
 
 int main() {
+    a_file_gone_through_apart_is_chosen_the_same();
     a_stop_says_what_became_of_it();
     the_job_of_a_plugin_machine_is_not_forgotten();
     numbers_of_the_server_out_of_range();

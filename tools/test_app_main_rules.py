@@ -118,6 +118,15 @@ class CardRule(unittest.TestCase):
         self.assertNotIn("sd_read", case, "the application task reads the card: the screen and the stop wait for it")
 
 
+class CardParseRule(unittest.TestCase):
+    def test_the_file_of_the_card_is_gone_through_before_the_lock_is_taken(self):
+        task = function_body(code(), "static void card_task(")
+        parse = task.index("Workflow::tools_of(")
+        between = task[task.index("board::sd_read("):parse]
+        self.assertNotIn("xSemaphoreTake(g_lock", between)
+        self.assertIn("g_flow.choose(file, text, why, summary)", task[parse:])
+
+
 class SettingsWhileBusyRule(unittest.TestCase):
     def test_a_job_of_another_program_blocks_a_change_of_a_setting_also_at_the_confirmation(self):
         text = code()

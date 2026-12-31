@@ -986,9 +986,10 @@ static void refresh_job() {
 static void card_task(void*) {
     for (;;) {
         ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-        std::string file, text, tools, why;
+        std::string file, text, tools, why, format;
         xSemaphoreTake(g_lock, portMAX_DELAY);
         file = g_card_file;
+        format = g_flow.drill_format();
         xSemaphoreGive(g_lock);
         const bool read = board::sd_read(file, text, 512 * 1024);
         if (read && hmi::kind_of_file(file) != hmi::FileKind::Gcode) {
@@ -998,8 +999,11 @@ static void card_task(void*) {
             if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
             board::sd_read(base + (hmi::kind_of_file(file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
         }
+        // the file is gone through with no lock held either: the stop and the screen do not wait for it
+        const hmi::FileSummary summary = read ? hmi::Workflow::tools_of(file, text, format) : hmi::FileSummary{};
         xSemaphoreTake(g_lock, portMAX_DELAY);
-        const bool ok = read && g_flow.choose(file, text, why);
+        // a number format changed meanwhile: the file is read again with the new one
+        const bool ok = read && (format == g_flow.drill_format() ? g_flow.choose(file, text, why, summary) : g_flow.choose(file, text, why));
         if (ok) g_flow.set_tools(tools);
         xSemaphoreGive(g_lock);
         if (ok) note(hmi::ScreenNote::File, file); else if (why.empty()) note(hmi::ScreenNote::Unreadable); else set_note(hmi::reason_note(why, g_settings.language));

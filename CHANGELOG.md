@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **An order that waited in the screen is not sent after a stop (not tried on a screen or a machine):** a start, a resume or a "tool changed" that was waiting for the link when `STOP` was pressed (touch, voice or the hardware input) went out after the stop, and the machine could start. Every order now carries the count of stops of the moment it was asked and is not sent, nor tried again, after a later one; the screen says that it was not sent. When one was already on its way, the stop is asked again behind it.
 - **A stop says what became of it (not tried on a screen or a machine):** the screen reads the server's `outcome`, not only the HTTP status. A stop that was refused, got no answer or did not reach the machine is no longer counted as delivered: a red line stays, a login that ran out is renewed and the stop asked again, and a server error is tried again. When the server says there was nothing to stop, the screen says that instead of `Stop sent`.
 - **The job of a plugin machine is not forgotten:** its list is read at every round when the machine of the screen is one of them, a failed reading keeps the list held (only `403` and `404` empty it), and the reading no longer holds the lock the stop needs.
 - **One fixed mark for a link without TLS:** an eye and `HTTP` at the top while `server_tls` is off. The default does not change.

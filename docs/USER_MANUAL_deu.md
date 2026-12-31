@@ -98,6 +98,7 @@ Je Zeile `Schlüssel = Wert` in `hmi.cfg`; ein falscher Wert wird gemeldet und d
 - Stopp, Pause und Information passieren immer. Ein Stopp von Bildschirm, Stimme oder Eingang rastet ein, bis Sie bei gelöstem Taster quittieren.
 - Der Stopp hat eine eigene Task und wird wiederholt (`stop_retries`); kommt er nicht an, zeigt der Bildschirm das. **Ein Stopp über das Netz kann scheitern: Hardwaretaster benutzen.**
 - Was der Bildschirm zu einem Stopp sagt, ist die Antwort des Servers: gesendet, nichts zu stoppen, abgelehnt oder nicht zugestellt. Eine angenommene Anfrage beweist nicht, dass die Maschine steht. Eine rote Zeile bleibt, solange kein Stopp sicher angekommen ist.
+- Ein Stopp verwirft auch die Aufträge, die im Bildschirm warteten: ein Start, eine Fortsetzung oder ein «Werkzeug gewechselt», die davor gegeben und noch nicht gesendet wurden (die Verbindung war belegt), werden nicht gesendet, und der Bildschirm sagt es. War einer davon schon unterwegs, wird der Stopp danach erneut gesendet.
 - Eine Verbindung ohne TLS (`server_tls = off`, ab Werk) hat oben ein festes Zeichen, ein Auge und `HTTP`: Token und Passwort laufen unverschlüsselt durch das lokale Netz.
 - Bewegungen und Spindel brauchen Bestätigung; Sprachbefehle immer, und sie sind ab Werk aus.
 - Ohne verdrahteten Stoppeingang (mit `hw_stop_required`) wird nichts gesteuert.

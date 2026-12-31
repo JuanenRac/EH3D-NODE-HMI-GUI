@@ -65,7 +65,15 @@ static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the 
 // what the link task is asked to do
 struct ServerJob {
     enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
+    std::uint32_t stops = 0;  // the stops asked when the operator gave the order (core/stop_latch.hpp)
 };
+
+// The orders of the job: the ones that are not sent when a stop was asked while they waited. A pause only holds the machine and always goes; a jog has its own halt.
+static bool is_job_order(ServerJob::Do what) {
+    return what == ServerJob::Do::Create || what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::ResumeFrom || what == ServerJob::Do::Release;
+}
+// The ones that set the machine moving: when one was already on its way as the stop was asked, the stop is asked again behind it.
+static bool moves_the_machine(ServerJob::Do what) { return what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::Release; }
 
 static hmi::FleetView g_fleet;
 static bool g_fleet_new = false;
@@ -247,7 +255,9 @@ static void post(const ui::Request& r) {
         if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
         return;
     }
-    if (g_requests != nullptr && xQueueSend(g_requests, &r, 0) != pdTRUE) g_touch_dropped.store(true);
+    ui::Request stamped = r;
+    stamped.stops = g_stop_latch.count();
+    if (g_requests != nullptr && xQueueSend(g_requests, &stamped, 0) != pdTRUE) g_touch_dropped.store(true);
 }
 
 // What the screen says about hmi.cfg: it is missing, or the first line that could not be used and why.
@@ -581,12 +591,13 @@ static void run_jog(const hmi::Action& go) {
 }
 
 // What the operator asked, once the gate lets it go: the job of the screen is started, held, let go on or answered at a tool change.
-static void run_action(const hmi::Action& go) {
+static void run_action(const hmi::Action& go, std::uint32_t stops) {
     if (go.kind == hmi::Kind::Jog) {
         run_jog(go);
         return;
     }
     ServerJob job;
+    job.stops = stops;
     if (go.op == hmi::Op::StartJob) job.what = ServerJob::Do::Start;
     else if (go.op == hmi::Op::Pause) job.what = ServerJob::Do::Pause;
     else if (go.op == hmi::Op::ResumeJob) job.what = ServerJob::Do::Release;
@@ -636,7 +647,12 @@ static void link_task(void*) {
             jog_job();
         } else if (asked && job.what >= ServerJob::Do::Light) {
             quality_job(job);
+        } else if (asked && is_job_order(job.what) && g_stop_latch.asked_since(job.stops)) {
+            note(hmi::ScreenNote::StopDropped);  // a stop was asked while this order waited: it is not sent
         } else if (asked) {
+            // asked before every try: an order whose connection could not be made is not tried again after a stop
+            const auto stopped = [&job] { return is_job_order(job.what) && g_stop_latch.asked_since(job.stops); };
+            bool may_have_arrived = false;
             hmi::Request req;
             xSemaphoreTake(g_lock, portMAX_DELAY);
             switch (job.what) {
@@ -658,13 +674,14 @@ static void link_task(void*) {
             xSemaphoreGive(g_lock);
             if (req.path.empty()) {
                 note(hmi::ScreenNote::NothingToSend);
-            } else if (!srvlink::call(g_settings, req, r, error)) {
+            } else if (!srvlink::call(g_settings, req, r, error, 0, -1, "", nullptr, stopped)) {
+                may_have_arrived = error == hmi::CallError::Broke || error == hmi::CallError::Send || error == hmi::CallError::TooLong;
                 if (job.what == ServerJob::Do::ResumeFrom) {
                     xSemaphoreTake(g_lock, portMAX_DELAY);
                     g_flow.resume_failed();
                     xSemaphoreGive(g_lock);
                 }
-                set_note(said(error));
+                if (error == hmi::CallError::None) note(hmi::ScreenNote::StopDropped); else set_note(said(error));
             } else if (job.what == ServerJob::Do::ResumeFrom) {
                 // the server makes the new job from the request it kept; an old one has no such route and the screen sends the file it keeps
                 std::string why;
@@ -674,6 +691,7 @@ static void link_task(void*) {
                 if (step == hmi::ResumeStep::Fallback) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
+                    again.stops = job.stops;
                     xQueueSend(g_to_server, &again, 0);
                     note(hmi::ScreenNote::OldServer);
                 } else {
@@ -698,6 +716,7 @@ static void link_task(void*) {
                 if (retry_plain) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
+                    again.stops = job.stops;
                     xQueueSend(g_to_server, &again, 0);
                     set_note(hmi::text(hmi::T::RackNotChained, g_settings.language));
                 } else if (ok) {
@@ -713,10 +732,18 @@ static void link_task(void*) {
                     });
                     board::sd_write(file, "job " + name + "\n" + r.body + "\n");
                 }
+                may_have_arrived = true;
+            }
+            if (req.path.empty()) may_have_arrived = false;
+            // a start, a "continue" or a "tool changed" that was already on its way when STOP was pressed may have reached the server after the stop: the stop is asked again
+            if (may_have_arrived && moves_the_machine(job.what) && g_stop_latch.asked_since(job.stops)) {
+                g_stop_latch.ask();
+                if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
             }
         }
         if (xTaskGetTickCount() >= next_poll || srvlink::code_ready()) {  // a code lives for a short time: its login does not wait for the next poll
             next_poll = xTaskGetTickCount() + pdMS_TO_TICKS(g_settings.poll_s * 1000);
+            const std::uint32_t poll_stops = g_stop_latch.count();
             hmi::Response fr;
             hmi::FleetView view;
             // After a start or a loss of the link the first request is the health check (open to anyone, no token goes with it): it tells "nobody answers" from "something answers that is not
@@ -772,6 +799,7 @@ static void link_task(void*) {
                     if (next) {
                         ServerJob again;
                         again.what = ServerJob::Do::Create;
+                        again.stops = poll_stops;
                         xQueueSend(g_to_server, &again, 0);
                         set_note(std::string(hmi::text(hmi::T::Next, g_settings.language)) + ": " + next_name);
                     }
@@ -1079,6 +1107,10 @@ extern "C" void app_main() {
         ui::Request r;
         while (xQueueReceive(g_requests, &r, 0) == pdTRUE) {
             board::lvgl_lock();
+            if (g_gate_stop.exchange(false)) {
+                gate.software_stop();
+                g_halt_release_due = false;
+            }
             // a press on the panel, the home button and a place to go to are orders like any other: they go through the gate
             if (g_jog != nullptr) {
                 if (r.what == ui::What::JogPress && r.index >= 0 && r.index < 6) {
@@ -1163,7 +1195,7 @@ extern "C" void app_main() {
                     hmi::Action go;
                     if (gate.confirm(hmi::Origin::Touch, board::now_ms(), go)) {
                         ESP_LOGI(TAG, "confirmed: %s", go.what.c_str());
-                        run_action(go);
+                        run_action(go, r.stops);
                     }
                     ui::ask(nullptr, g_settings);
                     break;
@@ -1216,7 +1248,7 @@ extern "C" void app_main() {
                         } else {
                             // the bench setting without the question: the order goes now (a stop and a question have nothing more to do)
                             if (d.clipped) set_note(std::string(hmi::text(hmi::T::SpindleCut, g_settings.language)) + ": " + std::to_string(d.asked_rpm) + " > " + std::to_string(d.rpm) + " rpm");
-                            if (r.action.kind != hmi::Kind::Stop && r.action.kind != hmi::Kind::Info) run_action(r.action);
+                            if (r.action.kind != hmi::Kind::Stop && r.action.kind != hmi::Kind::Info) run_action(r.action, r.stops);
                         }
                     }
                     break;
@@ -1269,6 +1301,7 @@ extern "C" void app_main() {
                     if (ok) {
                         ServerJob job;
                         job.what = by_server ? ServerJob::Do::ResumeFrom : ServerJob::Do::Create;
+                        job.stops = r.stops;
                         xQueueSend(g_to_server, &job, 0);
                         note(hmi::ScreenNote::GoingOn);
                         refresh_job();
@@ -1349,6 +1382,7 @@ extern "C" void app_main() {
                     }
                     ServerJob job;
                     job.what = ServerJob::Do::Create;
+                    job.stops = r.stops;
                     xQueueSend(g_to_server, &job, 0);
                     break;
                 }

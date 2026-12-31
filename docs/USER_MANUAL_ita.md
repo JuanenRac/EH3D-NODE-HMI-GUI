@@ -98,6 +98,7 @@ Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta i
 - Arresto, pausa e informazioni passano sempre. Un arresto da schermo, voce o ingresso si aggancia finché non lo si riconosce sullo schermo a pulsante rilasciato.
 - L'arresto ha una sua task e viene ripetuto (`stop_retries`); se non arriva, lo schermo lo dice. **Un arresto via rete può fallire: usare il pulsante fisico.**
 - Quello che lo schermo dice di un arresto è ciò che ha risposto il server: inviato, niente da fermare, rifiutato o non consegnato. Una richiesta accettata non prova che la macchina si sia fermata. Una riga rossa resta finché non risulta arrivato un arresto.
+- Un arresto annulla anche gli ordini che aspettavano nello schermo: un avvio, una ripresa o un «utensile cambiato» dati prima e non ancora inviati (il collegamento era occupato) non vengono inviati, e lo schermo lo dice. Se uno di essi era già in viaggio, l'arresto viene inviato di nuovo dietro di esso.
 - Un collegamento senza TLS (`server_tls = off`, di fabbrica) ha un segno fisso in alto, un occhio e `HTTP`: il token e la password viaggiano in chiaro sulla rete locale.
 - Movimenti e mandrino chiedono conferma; un comando vocale sempre, e i comandi vocali sono spenti.
 - Senza ingresso di arresto cablato (con `hw_stop_required`) non si comanda la macchina.

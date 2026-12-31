@@ -63,5 +63,13 @@ class SettingsDocRules(unittest.TestCase):
             self.assertIn("`%s`" % key, row)
 
 
+class VersionToolRule(unittest.TestCase):
+    def test_the_version_tool_reads_the_manifest_this_repository_has(self):
+        tool = read("bump_manifest_version.py")
+        self.assertIn('ROOT / "eh3d.project.json"', tool)
+        self.assertNotIn("urtc", tool.lower())
+        self.assertTrue((ROOT / "eh3d.project.json").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()

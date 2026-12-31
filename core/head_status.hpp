@@ -105,7 +105,7 @@ enum class HeadWord : unsigned {
 
 inline const Row& head_row(HeadWord w) {
     static const std::array<Row, static_cast<std::size_t>(HeadWord::Count)> rows = {{
-        {"Head", "Cabezal", "Testa", "Kopf", "Tête", "Cabeça", "刀头", "ヘッド"},
+        {"Head", "Cabezal", "Testa", "Kopf", "Tête", "Cabeça", "贴装头", "ヘッド"},
         {"Dispenser", "Dosificador", "Dosatore", "Dosierer", "Doseur", "Doseador", "点胶器", "ディスペンサー"},
         {"Actuators", "Actuadores", "Attuatori", "Aktoren", "Actionneurs", "Atuadores", "执行器", "アクチュエーター"},
         {"pulses", "pulsos", "impulsi", "Impulse", "impulsions", "impulsos", "次数", "回数"},

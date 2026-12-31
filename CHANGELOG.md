@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The switch of the orders to Klipper and OctoPrint printers (not tried on a screen or a server):** the copy of the settings contract has `printer3d_lan_enabled` and the refusal `printer_lan_off` is told in the eight languages.
 - **A move by hand can be confirmed again (not tried on a screen or a machine):** with no job running, the question "move the machine?" disappeared on the next pass of the loop, so a move could only be made with `confirm_moves = off`.
 - **The confirmed move is the one that was asked:** the step, the speed and the mode are taken with the question; changing them while it is open, or while the move is on its way, no longer changes what is sent nor gets undone by the answer.
 - **The panel does not invent places (not tried on a screen or a machine):** with the size of the table unknown there are no moves in X or Y and the panel says why (before, a saved place was pulled to X0 Y0); a saved place outside the table is refused instead of moved to its edge; a place cannot be saved while the position of the head is not known.

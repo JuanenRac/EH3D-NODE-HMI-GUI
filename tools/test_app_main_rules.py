@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_app_main_rules.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+"""Rules of main/app_main.cpp that no host test of the core can see, read from the source.
+
+main/app_main.cpp joins the core to the tasks of the firmware and only ESP-IDF compiles it. Two rules keep a stop from being held back there:
+
+* no request to the server is made while the lock that the task of the stop needs (`g_lock`) is taken: a slow server would delay the stop and freeze the screen;
+* an order of the job (create, start, resume, tool changed) carries the count of stops of the moment it was asked, and the task of the link does not send it, nor try it again, after a later stop.
+
+    python -I -m unittest discover -s tools -p "test_app_main_rules.py"
+"""
+import re
+import unittest
+from pathlib import Path
+
+SOURCE = Path(__file__).resolve().parent.parent / "main" / "app_main.cpp"
+ORDERS = ("Create", "Start", "Confirm", "ResumeFrom", "Release")
+
+
+def code() -> str:
+    """The source without comments, so a comment cannot satisfy or break a rule."""
+    text = SOURCE.read_text(encoding="utf-8").replace("\r\n", "\n")
+    text = re.sub(r"/\*.*?\*/", "", text, flags=re.S)
+    return re.sub(r"(?m)//[^\n\"]*$", "", text)
+
+
+def function_body(text: str, signature: str) -> str:
+    start = text.index(signature)
+    depth = 0
+    for i in range(text.index("{", start), len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:i + 1]
+    raise AssertionError("the body of " + signature + " does not close")
+
+
+class LockRule(unittest.TestCase):
+    def test_no_request_to_the_server_is_made_with_the_lock_taken(self):
+        held = False
+        bad = []
+        for number, line in enumerate(code().split("\n"), 1):
+            for match in re.finditer(r"xSemaphoreTake\(g_lock|xSemaphoreGive\(g_lock|srvlink::call\(", line):
+                word = match.group(0)
+                if word.startswith("xSemaphoreTake"):
+                    held = True
+                elif word.startswith("xSemaphoreGive"):
+                    held = False
+                elif held:
+                    bad.append(line.strip())
+        self.assertEqual(bad, [], "a request is made while g_lock is taken: the stop waits for the server")
+
+
+class StopWiringRule(unittest.TestCase):
+    def setUp(self):
+        self.text = code()
+
+    def test_a_touch_is_stamped_with_the_count_of_stops(self):
+        post = function_body(self.text, "static void post(")
+        self.assertRegex(post, r"stops\s*=\s*g_stop_latch\.count\(\)")
+
+    def test_every_order_of_the_job_that_is_queued_carries_a_stamp(self):
+        queued = 0
+        for match in re.finditer(r"ServerJob (\w+);(.*?)xQueueSend\(g_to_server, &\1,", self.text, flags=re.S):
+            name, between = match.group(1), match.group(2)
+            what = re.findall(name + r"\.what = ServerJob::Do::(\w+)", between)
+            if what and not any(w in ORDERS for w in what):
+                continue  # a reading, a jog (it has its own halt) or a check: not an order of the job
+            queued += 1
+            self.assertRegex(between, r"\b" + name + r"\.stops = ", "an order of the job is queued with no stamp of the stops:\n" + between)
+        self.assertGreaterEqual(queued, 3)
+
+    def test_the_task_of_the_link_drops_an_order_that_waited_through_a_stop(self):
+        task = function_body(self.text, "static void link_task(")
+        drop = task.index("is_job_order(job.what) && g_stop_latch.asked_since(job.stops)")
+        self.assertLess(drop, task.index("g_flow.start_request()"), "the stop is looked at after the request of the order is made")
+        self.assertRegex(task, r"srvlink::call\(g_settings, req, r, error, 0, -1, \"\", nullptr, stopped\)", "a try after a failed connection does not look at the stop")
+
+
+if __name__ == "__main__":
+    unittest.main()

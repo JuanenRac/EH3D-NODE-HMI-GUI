@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The panel that moves by hand uses the machine position (not tried on a screen or a machine):** the limits of the table and of the board were worked out from the work position, so a work zero away from the zero of the machine shifted them. A server that gives no machine position leaves the panel without a place.
 - **The switch of the orders to Klipper and OctoPrint printers (not tried on a screen or a server):** the copy of the settings contract has `printer3d_lan_enabled` and the refusal `printer_lan_off` is told in the eight languages.
 - **A move by hand can be confirmed again (not tried on a screen or a machine):** with no job running, the question "move the machine?" disappeared on the next pass of the loop, so a move could only be made with `confirm_moves = off`.
 - **The confirmed move is the one that was asked:** the step, the speed and the mode are taken with the question; changing them while it is open, or while the move is on its way, no longer changes what is sent nor gets undone by the answer.

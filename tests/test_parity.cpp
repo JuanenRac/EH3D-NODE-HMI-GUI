@@ -829,22 +829,22 @@ static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
     CHECK(jog.known() && jog.press(JogDir::XPlus, free, o) == JogRefusal::None);
     // the place the server reports becomes the place of the panel: Z is upwards there and downwards in the panel
     PositionView w;
-    w.known = true;
-    w.x = 12;
-    w.y = 7;
-    w.z = 3;
-    const JogPos p = jog_pos_from_work(w);
+    w.known = w.machine_known = true;
+    w.mx = 12;
+    w.my = 7;
+    w.mz = 3;
+    const JogPos p = jog_pos_from_machine(w);
     CHECK(close_to(p.x, 12) && close_to(p.y, 7) && close_to(p.z, -3));
-    w.z = 0;
-    CHECK(jog_pos_from_work(w).z == 0.0 && !std::signbit(jog_pos_from_work(w).z));
+    w.mz = 0;
+    CHECK(jog_pos_from_machine(w).z == 0.0 && !std::signbit(jog_pos_from_machine(w).z));
 }
 
 static PositionView reading_at(double x, double y, double z) {
     PositionView w;
-    w.known = true;
-    w.x = x;
-    w.y = y;
-    w.z = z;
+    w.known = w.machine_known = true;
+    w.x = w.mx = x;
+    w.y = w.my = y;
+    w.z = w.mz = z;
     return w;
 }
 
@@ -1009,14 +1009,33 @@ static void a_move_cut_by_the_network_leaves_the_place_unknown() {
     CHECK(panel.home(JogGate{false, false}, orders) == JogRefusal::Unknown && orders.empty());
     JogSync sync;
     PositionView at;
-    at.known = true;
-    at.x = 30;
-    at.y = 10;
+    at.known = at.machine_known = true;
+    at.x = at.mx = 30;
+    at.y = at.my = 10;
     CHECK(!sync.offer(panel, at, 1, true, true) && !panel.known());
     CHECK(sync.offer(panel, at, 2, true, true) && panel.known() && panel.pos().x == 30);
 }
 
+// A work zero that is not the zero of the machine: the limits of the table are those of the machine.
+static void the_panel_works_with_the_machine_position_not_the_work_one() {
+    PositionView at;
+    CHECK(parse_work_position("{\"machine_mm\":{\"x\":300,\"y\":50,\"z\":0},\"work_mm\":{\"x\":0,\"y\":0,\"z\":0}}", at));
+    const Settings s;
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    JogSync sync;
+    CHECK(!sync.offer(jog, at, 1, true, true));
+    CHECK(sync.offer(jog, at, 2, true, true) && close_to(jog.pos().x, 300) && close_to(jog.pos().y, 50));
+    std::vector<JogOrder> orders;
+    CHECK(jog.press(JogDir::XPlus, JogGate{}, orders) == JogRefusal::Limit && orders.empty());
+    // a server that gives no machine position: the panel does not take the work one in its place
+    CHECK(parse_work_position("{\"work_mm\":{\"x\":1,\"y\":2,\"z\":0}}", at) && !at.machine_known);
+    JogPanel blind(s, make_jog_limits(300, 200, s));
+    JogSync other;
+    CHECK(!other.offer(blind, at, 1, true, true) && !other.offer(blind, at, 2, true, true) && !blind.known());
+}
+
 int main() {
+    the_panel_works_with_the_machine_position_not_the_work_one();
     a_move_cut_by_the_network_leaves_the_place_unknown();
     places_of_the_bar();
     chaining_the_programs();

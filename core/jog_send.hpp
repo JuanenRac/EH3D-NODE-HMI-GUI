@@ -181,9 +181,9 @@ inline JogSent jog_finish(const JogRun& run, std::size_t total) {
     return run.answered == 0 ? JogSent::Refused : JogSent::Partial;
 }
 
-/// The place of the head in the frame of the panel (Z positive downwards from the zero of the machine) out of the work position the server reports (Z is positive upwards there, as in
-/// the jogs it takes). The two frames share the zero of the machine: this was not seen on a machine.
-inline JogPos jog_pos_from_work(const PositionView& w) { return JogPos{w.x, w.y, w.z == 0.0 ? 0.0 : -w.z}; }
+/// The place of the head in the frame of the panel (Z positive downwards from the zero of the machine) out of the machine position the server reports (Z is positive upwards there, as in
+/// the jogs it takes). The limits of the table and of the board are measured from the zero of the machine, so the work position, which has a zero of its own, is never used here.
+inline JogPos jog_pos_from_machine(const PositionView& w) { return JogPos{w.mx, w.my, w.mz == 0.0 ? 0.0 : -w.mz}; }
 
 /// Brings the place of the panel from the readings of the server. The panel does not know where the head is at the start nor after a move that may or may not have gone: it takes a
 /// reading only when the same place comes twice in a row (a head that is still moving does not give the same place twice), and a reading that is not where the panel believes the head
@@ -196,11 +196,11 @@ public:
     /// A reading (`seq` is its number, which grows with each reading), taken after the last order of the panel was answered when `settled`; `idle` is true when no order is on its way and
     /// no arrow is held. True when the panel took the place.
     bool offer(JogPanel& jog, const PositionView& reading, std::uint32_t seq, bool settled, bool idle) {
-        if (!reading.known || !settled || !idle) return false;
+        if (!reading.known || !reading.machine_known || !settled || !idle) return false;
         if (have_seq_ && seq == seq_) return false;
         have_seq_ = true;
         seq_ = seq;
-        const JogPos p = jog_pos_from_work(reading);
+        const JogPos p = jog_pos_from_machine(reading);
         if (jog.known() && same_place(jog.pos(), p, kAgreeMm)) {
             have_prev_ = false;
             return false;

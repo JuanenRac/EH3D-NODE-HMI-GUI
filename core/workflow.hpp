@@ -255,7 +255,8 @@ public:
         Json j;
         RackPlan sent;
         const bool with_rack = rack_for_request(sent);
-        if ((r.status != 200 && r.status != 201) || !parse_json(r.body, j) || j.str("id").empty()) {
+        const bool read = parse_json(r.body, j);  // a refusal is read too: its code says whether the bar was the trouble
+        if ((r.status != 200 && r.status != 201) || !read || j.str("id").empty()) {
             why = error_line(r);
             stage_ = Stage::FileChosen;
             // a server that does not know the bar (400 or 422) gets the job again without it: the tools are then taken in the order of the job. A server that knows it and says the places

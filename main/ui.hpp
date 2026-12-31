@@ -6,6 +6,7 @@
 // EH3D-NODE-HMI-GUI - main/ui.hpp: the screens of the touch display. GPL-3.0-or-later.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -60,6 +61,7 @@ struct Request {
     bool flag = false;       // SettingAsk: the choice of a switch
     int index = 0;        // JogPress: the arrow (0 X-, 1 X+, 2 Y-, 3 Y+, 4 Z down, 5 Z up); JogStep: the step; JogSpeed: 0 slow, 1 medium, 2 fast; JogPlace: the place 0..3
     bool save = false;    // JogPlace: keep the place of the head there instead of going to it
+    std::uint32_t stops = 0;  // how many stops had been asked when the operator touched: an order of a touch older than a stop is not sent
     bool route_tool = false;  // RackSet: the tool is a cutter (a routing pen), not a drill
     int slot = 0;         // RackSet: the place of the bar (0 takes it away)
 };

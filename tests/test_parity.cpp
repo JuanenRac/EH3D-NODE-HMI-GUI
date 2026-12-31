@@ -594,7 +594,7 @@ static void the_answer_of_a_move_does_not_undo_the_choices() {
     jog.set_speed(JogSpeed::Fast);
     JogPanel trial = jog;
     trial.use(asked);
-    CHECK(trial.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, asked.step_mm) && close_to(o[0].feed, trial.feed_of(JogSpeed::Slow)));
+    CHECK(trial.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, jog.steps()[asked.step]) && close_to(o[0].feed, trial.feed_of(JogSpeed::Slow)));
     // while the move was on its way the person changed the step and kept another place: the answer brings the position only
     jog.set_step(1);
     CHECK(jog.save_place(1));
@@ -821,6 +821,7 @@ static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
     jog.set_pos(JogPos{250, 150, 0});
     CHECK(jog.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, 1));
     // a move that may or may not have gone: the place is forgotten, the places that were kept stay
+    CHECK(jog.save_place(0));
     jog.forget();
     CHECK(!jog.known() && jog.has_place(0) && jog.press(JogDir::XMinus, free, o) == JogRefusal::Unknown && o.empty());
     // a person who has brought the head to the zero says so

@@ -123,6 +123,7 @@ static hmi::JogSync g_jog_sync;                   // brings the place of the hea
 static std::atomic<bool> g_gate_stop{false};      // a stop of the screen or the voice: the application task latches the gate with it
 static bool g_halt_release_due = false;           // the operator acknowledged the stop: the halt of the jogs ends once no jog is on its way (the application task only)
 static hmi::JogPanel* g_jog_trial = nullptr;  // the panel as it will be when the moves have gone (only the application task touches it)
+static hmi::JogPick g_jog_asked;                  // the choices of the panel when the last move was asked (the application task only)
 static bool g_finger_down = false;      // an arrow of the panel is under a finger now
 static bool g_estop_now = true;         // the hardware stop is pressed or not yet acknowledged (set by the application loop)
 static std::vector<hmi::WorkMachine> g_work;  // the machines of the plugins, read now and then by the task of the link (only that task touches it)
@@ -443,6 +444,7 @@ static const char* jog_refusal_text(hmi::JogRefusal r) {
         case hmi::JogRefusal::Limit: return hmi::text(hmi::T::JogLimit, g_settings.language);
         case hmi::JogRefusal::RaiseZ: return hmi::text(hmi::T::JogRaise, g_settings.language);
         case hmi::JogRefusal::Unknown: return hmi::text(hmi::T::JogUnknown, g_settings.language);
+        case hmi::JogRefusal::NoTable: return hmi::text(hmi::T::JogNoTable, g_settings.language);
         case hmi::JogRefusal::None: break;
     }
     return "";
@@ -486,7 +488,7 @@ static void take_jog_answer() {
     xSemaphoreGive(g_lock);
     if (g_jog != nullptr) {
         if (state == static_cast<int>(hmi::JogSent::Done) && g_jog_trial != nullptr) {
-            *g_jog = *g_jog_trial;
+            g_jog->take_position(*g_jog_trial);  // the step, the speed and the places chosen while the move was on its way stay
             g_jog_note.clear();
         } else if (state == static_cast<int>(hmi::JogSent::Partial)) {
             g_jog->forget();  // some of the moves went and some did not, or one was not answered: where the head is is not known until the server says it
@@ -555,6 +557,8 @@ static void run_jog(const hmi::Action& go) {
     xSemaphoreGive(g_lock);
     g_jog->set_limits(hmi::make_jog_limits(table.width, table.depth, g_settings));
     hmi::JogPanel trial = *g_jog;
+    const hmi::JogPick chosen = trial.pick();
+    trial.use(g_jog_asked);  // the step, the speed and the mode the question was asked with, not the ones touched since
     const bool mode = trial.continuous();
     const hmi::JogGate jg{running, g_estop_now};
     std::vector<hmi::JogOrder> orders;
@@ -585,6 +589,7 @@ static void run_jog(const hmi::Action& go) {
         refresh_jog();
         return;
     }
+    trial.use(chosen);
     *g_jog = trial;
     g_jog_note.clear();
     refresh_jog();
@@ -792,10 +797,12 @@ static void link_task(void*) {
                     const bool got = srvlink::call(g_settings, ended, rr, error);
                     xSemaphoreTake(g_lock, portMAX_DELAY);
                     if (got) g_flow.on_report(rr);
+                    const bool end_unknown = g_flow.take_end_unknown();
                     // the drilling is done and the routing comes after it (or the other way round for the files chosen): its job is made and waits for the operator
                     const bool next = got && g_flow.advance();
                     const std::string next_name = g_flow.name();
                     xSemaphoreGive(g_lock);
+                    if (end_unknown) set_note(hmi::text(hmi::T::JobEndUnknown, g_settings.language));
                     if (next) {
                         ServerJob again;
                         again.what = ServerJob::Do::Create;
@@ -1122,7 +1129,8 @@ extern "C" void app_main() {
                     r.what = ui::What::Action;
                 } else if (r.what == ui::What::JogPlace && r.index >= 0 && r.index < hmi::JogPanel::kPlaces) {
                     if (r.save) {
-                        g_jog->save_place(static_cast<std::size_t>(r.index));  // keeping a place moves nothing
+                        // keeping a place moves nothing; a place the panel does not know is not kept
+                        g_jog_note = g_jog->save_place(static_cast<std::size_t>(r.index)) ? std::string() : std::string(jog_refusal_text(hmi::JogRefusal::Unknown));
                         refresh_jog();
                     } else if (g_jog->has_place(static_cast<std::size_t>(r.index))) {
                         r.action = {hmi::Kind::Jog, hmi::jog_goto_id(r.index)};
@@ -1230,6 +1238,7 @@ extern "C" void app_main() {
                             g_pressed_question = g_shown_question;
                             xSemaphoreGive(g_lock);
                         }
+                        if (r.action.kind == hmi::Kind::Jog && g_jog != nullptr) g_jog_asked = g_jog->pick();
                         hmi::Decision d = gate.request(r.action, hmi::Origin::Touch, board::now_ms());
                         if (d.verdict == hmi::Verdict::NeedConfirm) {
                             // the confirmation shows the turns the spindle will really get; when they were cut the screen says so

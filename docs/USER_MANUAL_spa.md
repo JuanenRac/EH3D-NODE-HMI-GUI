@@ -84,6 +84,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocidad máxima (0: nunca), pedida, `clip` o `refuse`. |
 | `drill_format` | `ask` | Formato de archivos de taladrado que no declaran ninguno. |
 | `hw_stop_required` | `on` | Exigir la entrada de paro cableada. |
+| `hw_stop_gpio` | `-1` | GPIO del botón de parada (2..5, 28..33, 46..53); `-1`: el pin elegido al compilar la imagen. |
 | `hw_stop_normally_open` | `off` | Contacto del botón de paro normalmente abierto en vez de cerrado. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Enlace inactivo y antigüedad de los datos. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Reintentos de una parada que no llegó. |

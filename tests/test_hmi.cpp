@@ -189,6 +189,15 @@ static void stop_contact() {
     CHECK(!parse_settings("", p).hw_stop_normally_open && p.empty());
     CHECK(parse_settings("hw_stop_normally_open = on", p).hw_stop_normally_open && p.empty());
     CHECK(!parse_settings("hw_stop_normally_open = maybe", p).hw_stop_normally_open && p.size() == 1);
+    // the pin of the button is named in the file, so the published image can read a stop without being built again; a pin the module uses is not taken
+    CHECK(Settings{}.hw_stop_gpio == -1);
+    p.clear();
+    CHECK(parse_settings("hw_stop_gpio = 28", p).hw_stop_gpio == 28 && p.empty());
+    CHECK(parse_settings("hw_stop_gpio = -1", p).hw_stop_gpio == -1 && p.empty());
+    for (const char* bad : {"hw_stop_gpio = 23", "hw_stop_gpio = 18", "hw_stop_gpio = 37", "hw_stop_gpio = 99", "hw_stop_gpio = x"}) {
+        p.clear();
+        CHECK(parse_settings(bad, p).hw_stop_gpio == -1 && p.size() == 1);
+    }
     // the cut wire in the middle of the work: the gate latches and refuses until the loop is closed again and the operator acknowledges
     Settings s = ready_settings();
     Gate g(s);

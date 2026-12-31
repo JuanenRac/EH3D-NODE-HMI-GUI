@@ -1138,7 +1138,7 @@ extern "C" void app_main() {
             g_halt_release_due = false;
         }
         bool wired = false, closed = false;
-        const bool readable = board::read_hardware_stop(wired, closed);
+        const bool readable = board::read_hardware_stop(g_settings.hw_stop_gpio, wired, closed);
         const bool pressed = wired && hmi::stop_input_pressed(readable, closed, g_settings.hw_stop_normally_open);
         gate.hardware_stop(wired, pressed);
         gate.machine_busy(machine_busy);

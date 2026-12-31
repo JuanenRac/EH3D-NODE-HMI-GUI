@@ -21,7 +21,7 @@ The unit this firmware is meant for has the **new** panel variant (the maker shi
 | Display reset | 27 |
 | Touch reset and interrupt | 22 and 21 (new panel) |
 
-These come from the board support code of the maker's demo and are to be checked against the schematic of the unit before anything is connected. The backlight (GPIO 23 by default, `HMI_BACKLIGHT_GPIO`) is taken from the demos of the maker for this family of modules; the amplifier is enabled by GPIO 20 in the maker's schematic (`HMI_AMP_GPIO`, not measured on a unit; `-1`: not driven). The stop input is not one of them: `HMI_HW_STOP_GPIO` in menuconfig names the pin, and `-1` means that no stop is wired, which the screen treats as "do not control the machine" while `hw_stop_required` is on.
+These come from the board support code of the maker's demo and are to be checked against the schematic of the unit before anything is connected. The backlight (GPIO 23 by default, `HMI_BACKLIGHT_GPIO`) is taken from the demos of the maker for this family of modules; the amplifier is enabled by GPIO 20 in the maker's schematic (`HMI_AMP_GPIO`, not measured on a unit; `-1`: not driven). The stop input is not one of them: `hw_stop_gpio` in `hmi.cfg` names the pin (a free one of the module: 2 to 5, 28 to 33 or 46 to 53, to be checked against the schematic of the unit), or else `HMI_HW_STOP_GPIO` in menuconfig; with `-1` in both no stop is wired, which the screen treats as "do not control the machine" while `hw_stop_required` is on.
 
 ## The drivers
 

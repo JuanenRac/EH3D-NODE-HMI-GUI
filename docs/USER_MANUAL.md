@@ -84,6 +84,7 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Top speed (0: never), asked speed, `clip` or `refuse`. |
 | `drill_format` | `ask` | Format of drilling files that declare none. |
 | `hw_stop_required` | `on` | Require the wired stop input. |
+| `hw_stop_gpio` | `-1` | GPIO of the stop button (2..5, 28..33, 46..53); `-1`: the pin the image was built with. |
 | `hw_stop_normally_open` | `off` | Stop button contact normally open instead of normally closed. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Idle link and age of data. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Retries of a stop that did not arrive. |

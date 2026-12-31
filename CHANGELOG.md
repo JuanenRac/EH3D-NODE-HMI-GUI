@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The pin of the stop button can be named in `hmi.cfg` (not tried on a unit):** `hw_stop_gpio` takes a free pin of the module, so the published image can read the button without being built again or having `hw_stop_required` switched off.
 - **The guides say what the firmware does:** it checks no signature of its own, the watcher of stuck builds is started by hand, and the moves by hand are sent to the server (never tried on a machine).
 - **The counts and the outcomes in the guide of the server settings are the ones of the screen:** it still counted one setting less and did not say what is shown when it is not known whether a change was saved.
 - **The version tool reads the manifest of this repository:** it asked for a file that is not here and stopped.

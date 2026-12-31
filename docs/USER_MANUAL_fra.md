@@ -84,6 +84,7 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Vitesse maximale (0 : jamais), demandée, `clip` ou `refuse`. |
 | `drill_format` | `ask` | Format des fichiers de perçage qui n'en déclarent pas. |
 | `hw_stop_required` | `on` | Exiger l'entrée d'arrêt câblée. |
+| `hw_stop_gpio` | `-1` | GPIO du bouton d'arrêt (2..5, 28..33, 46..53) ; `-1` : la broche choisie à la compilation de l'image. |
 | `hw_stop_normally_open` | `off` | Contact du bouton d'arrêt normalement ouvert au lieu de fermé. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Liaison inactive et âge des données. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Nouvelles tentatives d'un arrêt non parvenu. |

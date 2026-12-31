@@ -133,6 +133,11 @@ class OldPlaceRule(unittest.TestCase):
         self.assertRegex(text, r"g_data_old = state\.stale;\s*refresh_jog\(\)")
 
 
+class StopPinRule(unittest.TestCase):
+    def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
+        self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())
+
+
 class PinRule(unittest.TestCase):
     def test_the_pinned_key_is_written_once_and_not_by_each_request(self):
         link = (SOURCE.parent / "server_link.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")

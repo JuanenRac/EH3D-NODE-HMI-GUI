@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A stop nobody answered is asked again:** when the server took the connection and did not answer in time, or closed it half way through the answer, the screen counted the call as good and did not repeat the stop.
+- **`STOP` stops the job of any plugin machine:** with a pick and place machine or a 3D printer of a plugin only the stop of a machine was sent, which the server answers with `404`. The job of the plugin is now cancelled, a 3D printer also gets its emergency stop, and an emergency stop that answers `not_reached` keeps the red line. Written and tested on a computer; not tried on a screen or a machine.
 - **The counts of the READMEs** (183 settings, 380999 checks of the host tests) are the ones the tests print.
 - **The head check before pick and place (needs a server with it; not tried on a screen or a server):** the copy of the settings contract has the 183 settings of the server, with `pnp_head_check_required` and `pnp_head_phone_outputs` (both off by default, the screen only shows them), and the refusal `pnp_head_check_missing` has its sentence in eight languages (270 codes).
 - **The head of a pick and place machine, read only:** with `machine_kind = pnp` and `server_machine` set, the machine page shows the health of the head node of that machine and, while the server has `pnp_head_outputs_enabled`, the state of its paste dispenser (and its count of pulses) and the percent of its actuators, in the eight languages. The screen has no button that switches any of them on or off. Written and tested on a computer against made answers; not seen on a screen and nothing tried against a node.

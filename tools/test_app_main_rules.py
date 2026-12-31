@@ -67,7 +67,7 @@ class StopWiringRule(unittest.TestCase):
 
     def test_every_order_of_the_job_that_is_queued_carries_a_stamp(self):
         queued = 0
-        for match in re.finditer(r"ServerJob (\w+);(.*?)xQueueSend\(g_to_server, &\1,", self.text, flags=re.S):
+        for match in re.finditer(r"ServerJob (\w+);(.*?)queue_job\(\1\)", self.text, flags=re.S):
             name, between = match.group(1), match.group(2)
             what = re.findall(name + r"\.what = ServerJob::Do::(\w+)", between)
             if what and not any(w in ORDERS for w in what):
@@ -92,6 +92,15 @@ class PauseRule(unittest.TestCase):
         self.assertRegex(task, r"srvlink::call\(g_settings, req, r, error, 1500\)")
         self.assertRegex(function_body(text, "static void run_action("), r"xTaskNotifyGive\(g_pause_task\)")
         self.assertRegex(text, r'xTaskCreate\(pause_task, "pause"')
+
+
+class QueueRule(unittest.TestCase):
+    def test_every_order_for_the_link_goes_through_the_function_that_tells_when_it_does_not_fit(self):
+        text = code()
+        helper = function_body(text, "static bool queue_job(")
+        self.assertRegex(helper, r"note\(hmi::ScreenNote::Busy\)")
+        self.assertEqual(text.count("xQueueSend(g_to_server"), 1, "an order is queued with its result not looked at")
+        self.assertRegex(text, r"!queue_job\(job\) && job\.what == ServerJob::Do::Inspect", "a check that did not fit stays as running")
 
 
 if __name__ == "__main__":

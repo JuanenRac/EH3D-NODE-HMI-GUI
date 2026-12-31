@@ -76,6 +76,14 @@ static bool is_job_order(ServerJob::Do what) {
 // The ones that set the machine moving: when one was already on its way as the stop was asked, the stop is asked again behind it.
 static bool moves_the_machine(ServerJob::Do what) { return what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::Release; }
 
+// The one way into the queue of the link: an order that does not fit is told to the operator, and the caller undoes what it had marked as on its way. Never with g_lock taken (the note takes it).
+static void note(hmi::ScreenNote n, const std::string& detail = "");
+static bool queue_job(const ServerJob& job) {
+    if (xQueueSend(g_to_server, &job, 0) == pdTRUE) return true;
+    note(hmi::ScreenNote::Busy);
+    return false;
+}
+
 static hmi::FleetView g_fleet;
 static bool g_fleet_new = false;
 static hmi::PositionView g_position;  // where the CNC machine is, as the task of the link last read it (guarded by g_lock)
@@ -243,7 +251,7 @@ static void set_stop_lost(const std::string& s) {
 }
 
 // A note in the language of the operator (the texts are in core/status.hpp, never literals here).
-static void note(hmi::ScreenNote n, const std::string& detail = "") { set_note(hmi::note_with(n, detail, g_settings.language)); }
+static void note(hmi::ScreenNote n, const std::string& detail) { set_note(hmi::note_with(n, detail, g_settings.language)); }
 static std::string said(hmi::CallError e) { return hmi::call_error_text(e, g_settings, g_settings.language); }
 
 // called by the screens in the LVGL task. A stop never waits in the queue of the touches (eight places, which a busy task leaves full): it is a flag that the task of the stop reads, and
@@ -491,7 +499,7 @@ static bool queue_jog(const std::vector<hmi::JogOrder>& orders, const hmi::JogPa
     g_jog_state.store(static_cast<int>(hmi::JogSent::Waiting));
     ServerJob job;
     job.what = ServerJob::Do::Jog;
-    if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
+    if (!queue_job(job)) {
         g_jog_state.store(static_cast<int>(hmi::JogSent::Idle));
         return false;
     }
@@ -635,7 +643,7 @@ static void run_action(const hmi::Action& go, std::uint32_t stops) {
         note(hmi::ScreenNote::MoveNoLink);
         return;
     }
-    if (xQueueSend(g_to_server, &job, 0) != pdTRUE) note(hmi::ScreenNote::Busy);
+    queue_job(job);
 }
 
 // The change of a setting of the server that the operator confirmed: the request is checked once more (only one of the seven settings of the screen, only through the route of server.cfg), sent
@@ -720,8 +728,7 @@ static void link_task(void*) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
                     again.stops = job.stops;
-                    xQueueSend(g_to_server, &again, 0);
-                    note(hmi::ScreenNote::OldServer);
+                    if (queue_job(again)) note(hmi::ScreenNote::OldServer);
                 } else {
                     if (step == hmi::ResumeStep::Made) note(hmi::ScreenNote::GoingOn); else set_note(hmi::resume_note(why, g_settings.language));
                 }
@@ -745,8 +752,7 @@ static void link_task(void*) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
                     again.stops = job.stops;
-                    xQueueSend(g_to_server, &again, 0);
-                    set_note(hmi::text(hmi::T::RackNotChained, g_settings.language));
+                    if (queue_job(again)) set_note(hmi::text(hmi::T::RackNotChained, g_settings.language));
                 } else if (ok) {
                     note(hmi::ScreenNote::Ok);
                 } else {
@@ -830,8 +836,7 @@ static void link_task(void*) {
                         ServerJob again;
                         again.what = ServerJob::Do::Create;
                         again.stops = poll_stops;
-                        xQueueSend(g_to_server, &again, 0);
-                        set_note(std::string(hmi::text(hmi::T::Next, g_settings.language)) + ": " + next_name);
+                        if (queue_job(again)) set_note(std::string(hmi::text(hmi::T::Next, g_settings.language)) + ": " + next_name);
                     }
                 }
                 // the spindle of the machine: asked at the first reading and then every tenth
@@ -1055,7 +1060,7 @@ extern "C" void app_main() {
         // the last check of the machine, so the screen shows what the desktop program found too
         ServerJob last;
         last.what = ServerJob::Do::Last;
-        xQueueSend(g_to_server, &last, 0);
+        queue_job(last);
     }
 
     g_flow.configure_rack(g_settings);
@@ -1215,10 +1220,7 @@ extern "C" void app_main() {
                             xSemaphoreGive(g_lock);
                             ServerJob job;
                             job.what = ServerJob::Do::SettingWrite;
-                            if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
-                                g_editor.cancel();
-                                note(hmi::ScreenNote::Busy);
-                            }
+                            if (!queue_job(job)) g_editor.cancel();
                         } else if (!g_editor.busy()) {
                             set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));  // the time of the question was over: nothing was sent
                         }
@@ -1335,8 +1337,13 @@ extern "C" void app_main() {
                         ServerJob job;
                         job.what = by_server ? ServerJob::Do::ResumeFrom : ServerJob::Do::Create;
                         job.stops = r.stops;
-                        xQueueSend(g_to_server, &job, 0);
-                        note(hmi::ScreenNote::GoingOn);
+                        if (queue_job(job)) {
+                            note(hmi::ScreenNote::GoingOn);
+                        } else if (by_server) {
+                            xSemaphoreTake(g_lock, portMAX_DELAY);
+                            g_flow.resume_failed();
+                            xSemaphoreGive(g_lock);
+                        }
                         refresh_job();
                     } else {
                         set_note(hmi::reason_note(why, g_settings.language));
@@ -1395,7 +1402,12 @@ extern "C" void app_main() {
                     else if (r.what == ui::What::InspectPreset) { g_arg_preset = r.preset; job.what = ServerJob::Do::Preset; }
                     else job.what = ServerJob::Do::Calibrate;
                     xSemaphoreGive(g_lock);
-                    xQueueSend(g_to_server, &job, 0);
+                    if (!queue_job(job) && job.what == ServerJob::Do::Inspect) {
+                        xSemaphoreTake(g_lock, portMAX_DELAY);
+                        g_quality_running = false;  // no check is on its way
+                        g_quality_new = true;
+                        xSemaphoreGive(g_lock);
+                    }
                     break;
                 }
                 case ui::What::SendJob: {
@@ -1416,7 +1428,7 @@ extern "C" void app_main() {
                     ServerJob job;
                     job.what = ServerJob::Do::Create;
                     job.stops = r.stops;
-                    xQueueSend(g_to_server, &job, 0);
+                    queue_job(job);
                     break;
                 }
             }

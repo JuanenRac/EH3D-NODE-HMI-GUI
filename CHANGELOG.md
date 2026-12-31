@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A pause no longer waits behind the readings (not tried on a screen or a machine):** it was queued for the task of the link, behind a file being sent and every reading with its timeouts; it now has a task of its own and a short timeout.
 - **The panel that moves by hand uses the machine position (not tried on a screen or a machine):** the limits of the table and of the board were worked out from the work position, so a work zero away from the zero of the machine shifted them. A server that gives no machine position leaves the panel without a place.
 - **The switch of the orders to Klipper and OctoPrint printers (not tried on a screen or a server):** the copy of the settings contract has `printer3d_lan_enabled` and the refusal `printer_lan_off` is told in the eight languages.
 - **A move by hand can be confirmed again (not tried on a screen or a machine):** with no job running, the question "move the machine?" disappeared on the next pass of the loop, so a move could only be made with `confirm_moves = off`.

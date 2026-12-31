@@ -57,6 +57,7 @@ static QueueHandle_t g_to_server = nullptr; // from the application task to the 
 static QueueHandle_t g_say = nullptr;       // the notices to say: hmi::Cue
 static SemaphoreHandle_t g_lock = nullptr;  // guards what the link task shares: the fleet, the note, the workflow
 static TaskHandle_t g_stop_task = nullptr;  // the task that sends a stop to the server, apart from the queue of the link
+static TaskHandle_t g_pause_task = nullptr;  // the task that sends a pause, apart from the queue of the link too
 static TaskHandle_t g_say_task = nullptr;   // the task of the notices
 static TaskHandle_t g_link_task = nullptr;  // the task of the link
 static hmi::StopLatch g_stop_latch;            // the stop asked, read by the stop task (it never travels in the queue of the touches)
@@ -64,11 +65,11 @@ static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the 
 
 // what the link task is asked to do
 struct ServerJob {
-    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
+    enum class Do { Create, Start, Confirm, ResumeFrom, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
     std::uint32_t stops = 0;  // the stops asked when the operator gave the order (core/stop_latch.hpp)
 };
 
-// The orders of the job: the ones that are not sent when a stop was asked while they waited. A pause only holds the machine and always goes; a jog has its own halt.
+// The orders of the job: the ones that are not sent when a stop was asked while they waited. A pause only holds the machine and has a task of its own; a jog has its own halt.
 static bool is_job_order(ServerJob::Do what) {
     return what == ServerJob::Do::Create || what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::ResumeFrom || what == ServerJob::Do::Release;
 }
@@ -414,6 +415,26 @@ static void request_stop() {
     if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
 }
 
+// A pause does not wait in the queue of the link either: there it sat behind a file being sent and every reading, each with its own timeout and tries. It has a task of its own (not the one of
+// the stop, so it never holds a stop back) and the same short timeout.
+static void pause_task(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        const hmi::Request req = g_flow.pause_request();
+        xSemaphoreGive(g_lock);
+        if (req.path.empty()) {
+            note(hmi::ScreenNote::NothingToSend);
+            continue;
+        }
+        hmi::Response r;
+        hmi::CallError error = hmi::CallError::None;
+        if (!srvlink::call(g_settings, req, r, error, 1500)) set_note(said(error));
+        else if (r.status == 200 || r.status == 202) note(hmi::ScreenNote::Ok);
+        else set_note(hmi::reason_note(hmi::error_line(r), g_settings.language));
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------ the panel that moves the machine by hand
 static const hmi::JogDir kJogDirs[6] = {hmi::JogDir::XMinus, hmi::JogDir::XPlus, hmi::JogDir::YMinus, hmi::JogDir::YPlus, hmi::JogDir::ZDown, hmi::JogDir::ZUp};
 
@@ -601,10 +622,13 @@ static void run_action(const hmi::Action& go, std::uint32_t stops) {
         run_jog(go);
         return;
     }
+    if (go.op == hmi::Op::Pause) {
+        if (g_pause_task != nullptr) xTaskNotifyGive(g_pause_task);
+        return;
+    }
     ServerJob job;
     job.stops = stops;
     if (go.op == hmi::Op::StartJob) job.what = ServerJob::Do::Start;
-    else if (go.op == hmi::Op::Pause) job.what = ServerJob::Do::Pause;
     else if (go.op == hmi::Op::ResumeJob) job.what = ServerJob::Do::Release;
     else if (go.op == hmi::Op::ToolChanged) job.what = ServerJob::Do::Confirm;
     else {
@@ -665,7 +689,6 @@ static void link_task(void*) {
                 case ServerJob::Do::Start: req = g_flow.start_request(); break;
                 case ServerJob::Do::Confirm: req = g_flow.confirm_request(g_pressed_question); break;
                 case ServerJob::Do::ResumeFrom: req = g_flow.resume_request(); break;
-                case ServerJob::Do::Pause: req = g_flow.pause_request(); break;
                 case ServerJob::Do::Release: req = g_flow.release_request(g_pressed_question); break;
                 // the quality check has its own function (quality_job) and the change of a setting has setting_write_job: they never get here
                 case ServerJob::Do::SettingWrite:
@@ -948,7 +971,7 @@ static void stack_report() {
         const char* name;
         TaskHandle_t handle;
     };
-    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}};
+    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}, {"pause", g_pause_task}};
     for (const Entry& t : tasks) {
         if (t.handle == nullptr) continue;
         const unsigned left = static_cast<unsigned>(uxTaskGetStackHighWaterMark(t.handle));
@@ -1026,6 +1049,7 @@ extern "C" void app_main() {
     }
     xTaskCreate(link_task, "link", 10240, nullptr, 4, &g_link_task);
     xTaskCreate(stop_task, "stop", 10240, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
+    xTaskCreate(pause_task, "pause", 10240, nullptr, 5, &g_pause_task);
     rebuild(false);
     if (hmi::controls_for(g_settings.machine).quality_check) {
         // the last check of the machine, so the screen shows what the desktop program found too

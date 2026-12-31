@@ -83,5 +83,16 @@ class StopWiringRule(unittest.TestCase):
         self.assertRegex(task, r"srvlink::call\(g_settings, req, r, error, 0, -1, \"\", nullptr, stopped\)", "a try after a failed connection does not look at the stop")
 
 
+class PauseRule(unittest.TestCase):
+    def test_a_pause_does_not_wait_in_the_queue_of_the_link(self):
+        text = code()
+        self.assertNotIn("ServerJob::Do::Pause", text)
+        task = function_body(text, "static void pause_task(")
+        self.assertRegex(task, r"g_flow\.pause_request\(\)")
+        self.assertRegex(task, r"srvlink::call\(g_settings, req, r, error, 1500\)")
+        self.assertRegex(function_body(text, "static void run_action("), r"xTaskNotifyGive\(g_pause_task\)")
+        self.assertRegex(text, r'xTaskCreate\(pause_task, "pause"')
+
+
 if __name__ == "__main__":
     unittest.main()

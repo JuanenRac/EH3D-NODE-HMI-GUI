@@ -329,6 +329,7 @@ static void quality_job(const ServerJob& job) {
 // again after `stop_retry_ms`, up to `stop_retries` more times, so a stop that did not get through is not forgotten. It cancels the job the fleet shows on the machine, whoever started it.
 static void stop_task(void*) {
     std::uint32_t round = 0;
+    hmi::StopLine line;  // the red line: what may clear it
     for (;;) {
         if (!g_stop_latch.pending()) {
             round = 0;
@@ -346,39 +347,43 @@ static void stop_task(void*) {
             note(hmi::ScreenNote::NoJobToStop);
             continue;
         }
-        bool delivered = true;
-        bool lost = false;      // the server answered an emergency stop but said it did not reach the controller of the machine
-        bool reached_controller = false;  // an emergency stop whose answer does not say it was lost
-        std::string lost_detail;
-        bool accepted = false;  // a stop of this round was taken by the server
+        // what the screen says is worked out from all the answers of the round (core/server_link.hpp): the server taking a request is not the machine stopping
+        hmi::StopRound said_round;
+        std::string lost_detail, refused_detail, silent_detail;
         for (const hmi::Request& req : reqs) {
             hmi::Response r;
             hmi::CallError error = hmi::CallError::None;
             bool reached = false;
             for (int attempt = 0; attempt < 3 && !reached; ++attempt) reached = srvlink::call(g_settings, req, r, error, 1500, 0);
-            if (!reached) {
-                delivered = false;
-                note(hmi::ScreenNote::StopFail, said(error));
-            } else if (r.status != 200 && r.status != 202 && r.status != 409) {
-                // a machine nobody had told the kind of is asked both ways: the way that is not its own is refused and says nothing over the one that was taken
-                if (!(accepted && hmi::is_work_emergency_stop(req))) note(hmi::ScreenNote::StopRefused, hmi::error_note(r, g_settings.language));  // 409: the job was no longer running
-            } else {
-                accepted = true;
-                if (hmi::is_work_emergency_stop(req)) {
-                    if (hmi::stop_not_delivered(r.body, lost_detail)) lost = true;
-                    else if (r.status != 409) reached_controller = true;  // a 409 says the stop was not taken: it never clears the red line
-                }
-                note(hmi::ScreenNote::StopSent);
+            // a login that ran out is renewed now and the stop asked once more: it does not wait for the next reading of the fleet
+            if (reached && r.status == 401) {
+                srvlink::keep_login(g_settings, board::now_ms());
+                reached = srvlink::call(g_settings, req, r, error, 1500, 0);
             }
+            if (!reached) {
+                said_round.unanswered(req);
+                silent_detail = said(error);
+                continue;
+            }
+            std::string detail;
+            const hmi::StopAnswer answer = hmi::stop_answer(req, r.status, r.body, detail);
+            if (answer == hmi::StopAnswer::NotReached) lost_detail = detail;
+            if (answer == hmi::StopAnswer::Refused || answer == hmi::StopAnswer::NoRoute) refused_detail = hmi::error_note(r, g_settings.language);
+            if (answer == hmi::StopAnswer::Again) silent_detail = hmi::error_note(r, g_settings.language);
+            said_round.answered(req, answer);
         }
-        if (lost) {
-            // the machine was NOT stopped: a red line that stays, the note says it too, and the stop is tried again like one that got no answer
-            delivered = false;
-            const std::string said_lost = hmi::stop_lost_text(lost_detail, g_settings.language);
-            set_stop_lost(said_lost);
-            set_note(said_lost);
-        } else if (reached_controller) {
-            set_stop_lost("");
+        const hmi::StopVerdict verdict = said_round.verdict();
+        const bool delivered = said_round.delivered();
+        const std::string& why = verdict == hmi::StopVerdict::NotReached ? lost_detail : verdict == hmi::StopVerdict::Refused ? refused_detail : silent_detail;
+        const hmi::StopLine::Do red = line.after(verdict);
+        if (red == hmi::StopLine::Do::Show) set_stop_lost(hmi::stop_lost_text(why, g_settings.language));
+        else if (red == hmi::StopLine::Do::Clear) set_stop_lost("");
+        switch (verdict) {
+            case hmi::StopVerdict::Sent: note(hmi::ScreenNote::StopSent); break;
+            case hmi::StopVerdict::Idle: note(hmi::ScreenNote::NoJobToStop); break;
+            case hmi::StopVerdict::NotReached: set_note(hmi::stop_lost_text(why, g_settings.language)); break;
+            case hmi::StopVerdict::Unanswered: note(hmi::ScreenNote::StopFail, why); break;
+            case hmi::StopVerdict::Refused: note(hmi::ScreenNote::StopRefused, why); break;
         }
         const hmi::StopRetry again = hmi::stop_retry_after(delivered, ++round, g_settings.stop_retries, g_settings.stop_retry_ms);
         if (again.retry) {
@@ -617,7 +622,7 @@ static void setting_write_job() {
 static void link_task(void*) {
     TickType_t next_poll = 0;
     unsigned polls = 0;
-    unsigned work_round = 0;  // the machines of the plugins are asked every fifth reading
+    unsigned work_round = 0;  // the machines of the plugins: every fifth reading, every one when the machine of the screen is one of them
     unsigned head_round = 0;  // the head of a pick and place machine is asked every third reading
     hmi::PositionWatch position;
     for (;;) {
@@ -740,14 +745,13 @@ static void link_task(void*) {
             g_position_seq = position.readings();
             xSemaphoreGive(g_lock);
             if (parsed) {
-                xSemaphoreTake(g_lock, portMAX_DELAY);
-                // the machines of the plugins (a laser, a printer...) with their detail: asked at the first reading and then every fifth; a server that does not give them (403, 404) shows none
-                if ((work_round++ % 5) == 0) {
+                // the machines of the plugins (a laser, a printer...) with their detail; asked WITHOUT the lock the stop needs (core/server_link.hpp says when, and what a failed reading keeps)
+                if (hmi::work_machines_due(work_round++, view.machines, g_settings.server_machine)) {
                     hmi::Response wr;
-                    std::vector<hmi::WorkMachine> found;
-                    if (srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0) && wr.status == 200 && hmi::parse_work_machines(wr.body, found)) g_work = found;
-                    else g_work.clear();
+                    const bool got = srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0);
+                    hmi::hold_work_machines(g_work, got, wr.status, wr.body);
                 }
+                xSemaphoreTake(g_lock, portMAX_DELAY);
                 view.work = g_work;
                 g_fleet = view;
                 g_fleet_new = true;

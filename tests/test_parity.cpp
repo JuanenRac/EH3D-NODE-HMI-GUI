@@ -1034,7 +1034,13 @@ static void the_panel_works_with_the_machine_position_not_the_work_one() {
     CHECK(!other.offer(blind, at, 1, true, true) && !other.offer(blind, at, 2, true, true) && !blind.known());
 }
 
+static void an_old_place_is_not_shown_as_current() {
+    CHECK(jog_place_shown(true, false));
+    CHECK(!jog_place_shown(true, true) && !jog_place_shown(false, false) && !jog_place_shown(false, true));
+}
+
 int main() {
+    an_old_place_is_not_shown_as_current();
     the_panel_works_with_the_machine_position_not_the_work_one();
     a_move_cut_by_the_network_leaves_the_place_unknown();
     places_of_the_bar();

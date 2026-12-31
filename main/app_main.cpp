@@ -125,6 +125,7 @@ static std::atomic<bool> g_cancel_edit{false};  // a stop was touched: a change 
 static hmi::TableSize g_table;  // the table of the machine, as the server says it (asked with the spindle)
 static hmi::JogPanel* g_jog = nullptr;  // the panel that moves the machine by hand (only the application task touches it)
 static std::string g_jog_note;          // why the last press did not move the machine
+static bool g_data_old = false;         // the data of the server are older than `stale_after_s` (the application task only)
 // The moves of the panel that go to the server (setting `jog_send`): the application task leaves the moves and the panel that will hold them if they went, the task of the link sends them one
 // request at a time (never again after a failure) and leaves what came of it, and the application task takes it. The moves in `g_jog_moves` and the answer text are guarded by g_lock;
 // `g_jog_state` is the hand-over between the two tasks.
@@ -462,7 +463,7 @@ static void refresh_jog() {
     v.feeds[2] = g_jog->feed_of(hmi::JogSpeed::Fast);
     for (int i = 0; i < 4; ++i) v.has_place[i] = g_jog->has_place(static_cast<std::size_t>(i));
     // the place of the head is shown only when it is known: a panel that has just started, or whose last move is not known, shows dashes until the server says where the head is
-    v.pos_known = g_jog->known();
+    v.pos_known = hmi::jog_place_shown(g_jog->known(), g_data_old);
     v.x = g_jog->pos().x;
     v.y = g_jog->pos().y;
     v.z = g_jog->pos().z;
@@ -1593,6 +1594,10 @@ extern "C" void app_main() {
             shown_lang = static_cast<int>(g_settings.language);
         }
         board::lvgl_lock();
+        if (state.stale != g_data_old) {
+            g_data_old = state.stale;
+            refresh_jog();
+        }
         if (!stage_window.empty()) ui::show_stage(stage_window, g_settings);
         ui::show(state, g_settings);
         if (fleet_new || state.stale != fleet_stale_shown) ui::show_fleet(fleet, g_settings, state.stale);

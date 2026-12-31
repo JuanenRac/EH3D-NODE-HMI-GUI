@@ -353,6 +353,9 @@ private:
     bool has_place_[kPlaces] = {false, false, false, false};
 };
 
+/// Whether the panel may show the place of the head as current: it has to be known, and the data of the server not old (the same rule as the bar of the position).
+inline bool jog_place_shown(bool known, bool data_old) { return known && !data_old; }
+
 /// The `what` of the action the gate asks about for a press: `jog X -`, `jog X +`... with the distance (`jog X +1 mm`), as `order_text` of status.hpp writes it.
 inline std::string jog_order_id(JogDir d, double step_mm, bool continuous) {
     const char* axis = (d == JogDir::XMinus || d == JogDir::XPlus) ? "X" : ((d == JogDir::YMinus || d == JogDir::YPlus) ? "Y" : "Z");

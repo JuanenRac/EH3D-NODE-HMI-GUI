@@ -126,5 +126,12 @@ class SettingsWhileBusyRule(unittest.TestCase):
         self.assertRegex(confirm, r"settings_block_running && \(state\.armed \|\| machine_busy\)")
 
 
+class OldPlaceRule(unittest.TestCase):
+    def test_the_panel_uses_the_age_of_the_data_and_is_drawn_again_when_it_changes(self):
+        text = code()
+        self.assertIn("v.pos_known = hmi::jog_place_shown(g_jog->known(), g_data_old)", text)
+        self.assertRegex(text, r"g_data_old = state\.stale;\s*refresh_jog\(\)")
+
+
 if __name__ == "__main__":
     unittest.main()

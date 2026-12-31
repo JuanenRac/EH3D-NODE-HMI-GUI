@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+# =============================================================================
+# EH3D-NODE-HMI-GUI - tools/test_scripts.py
+# Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
+# GPL-3.0-or-later - see LICENSE
+# =============================================================================
+"""Rules of the scripts that build and test on the computer of a person: a failure is not shown as a pass, and what CI checks is checked here too.
+
+    python -I -m unittest discover -s tools -p "test_scripts.py"
+"""
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def read(name: str) -> str:
+    return (ROOT / name).read_text(encoding="utf-8").replace("\r\n", "\n")
+
+
+class ScriptRules(unittest.TestCase):
+    def test_the_build_script_ends_with_the_result_of_the_build(self):
+        after = read("build.bat").split("\n:end\n", 1)[1]
+        self.assertTrue(after.startswith('set "RESULT=%ERRORLEVEL%"\n'), "the result is lost: a broken build shows as a pass")
+        self.assertIn("exit /b %RESULT%", after)
+
+    def test_the_local_tests_run_what_ci_runs(self):
+        for name in ("test.bat", "test.sh"):
+            text = read(name)
+            for step in ("third_party_notices.py --check", "changelog_pr_check.py --base", "gen_settings_contract.py --check --against-server",
+                         "gen_server_errors.py --check --against-server", "NOT CHECKED"):
+                self.assertIn(step, text, name)
+
+    def test_a_test_left_out_is_said(self):
+        self.assertRegex(read("tests/CMakeLists.txt"), r"message\(WARNING [^)]*LEFT OUT")
+
+
+if __name__ == "__main__":
+    unittest.main()

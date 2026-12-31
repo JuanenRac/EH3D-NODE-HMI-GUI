@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The scripts of the computer no longer hide a failure:** `build.bat` showed a pass with a broken build; `test.bat` and `test.sh` now run the checks CI runs (the third-party notices, the CHANGELOG, the copies of the server when it is beside the repository) and a host test left out for lack of mbedTLS is said.
 - **A laser or a pick and place machine is no longer shown as "another server" (not tried on a screen or a server):** the screen looked for the machine only in the first list of the fleet, not in the list of the plugins.
 - **Opening a file of the card no longer holds the screen or the stop (not tried on a screen or a card):** the file was read with the locks of the screen and of the stop taken; a task of its own reads it now, and no job is made or started until it is in.
 - **An order that does not fit in the queue of the link is told (not tried on a screen):** going on with a job, the next program after a drilling, a quality check and others were lost in silence; a check that did not fit stayed "running" for good.

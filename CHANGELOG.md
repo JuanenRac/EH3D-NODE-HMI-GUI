@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A job that crosses a keep-out box is refused in words (not tried on a screen or a server):** the two refusals `keepout_crossed` and `keepout_unchecked` of the server are told in the eight languages, and the fonts have the character they need.
 - **The copies of the settings and refusals of the server are up to date (not tried on a screen or a server):** the copy the screen carries has the switch that requires `If-Match` to save a machine, the new refusals are told in the eight languages and the fonts have the characters they need.
 - **A file of the card is gone through with no lock held (not tried on a screen):** a big one held the stop and the screen while its tools were listed.
 - **The pin of the stop button can be named in `hmi.cfg` (not tried on a unit):** `hw_stop_gpio` takes a free pin of the module, so the published image can read the button without being built again or having `hw_stop_required` switched off. The pins taken are 2..5, 28..33 and 46..53; the list is not confirmed yet and has to be checked against the schematic of the module, on a board.

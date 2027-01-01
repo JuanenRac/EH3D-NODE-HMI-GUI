@@ -114,6 +114,7 @@ Uma linha `chave = valor` em `hmi.cfg`; um valor errado é comunicado e fica a p
 - O que o ecrã diz de uma paragem é o que o servidor respondeu: enviada, nada para parar, recusada ou não entregue. Um pedido aceite não prova que a máquina parou. Uma linha vermelha fica enquanto não constar que alguma paragem chegou.
 - Uma paragem anula também as ordens que esperavam no ecrã: um início, uma retoma ou um «ferramenta trocada» dados antes e ainda não enviados (a ligação estava ocupada) não são enviados, e o ecrã di-lo. Se uma delas já ia a caminho, a paragem é enviada outra vez atrás dela.
 - Uma ligação sem TLS (`server_tls = off`, de fábrica) tem uma marca fixa no topo, um olho e `HTTP`: o token e a palavra-passe circulam em claro na rede local.
+- As definições mostram, por baixo da versão, a memória livre do ecrã; é lida de novo sempre que a página é aberta.
 - Uma máquina que o servidor diz ser apenas um modelo (nada real se move) põe uma única marca no topo, um `S`, enquanto for a máquina do ecrã.
 - Movimentos e árvore pedem confirmação; uma ordem falada sempre, e as ordens faladas vêm desligadas.
 - Sem entrada de paragem ligada (com `hw_stop_required`) nada comanda a máquina.

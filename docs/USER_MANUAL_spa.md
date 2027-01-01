@@ -114,6 +114,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 - Lo que la pantalla dice de una parada es lo que contestó el servidor: enviada, nada que parar, rechazada o no entregada. Una petición aceptada no prueba que la máquina haya parado. Una línea roja se queda mientras no conste que alguna parada llegó.
 - Una parada también anula las órdenes que esperaban en la pantalla: un inicio, una reanudación o un «herramienta cambiada» dados antes y aún sin enviar (el enlace estaba ocupado) no se envían, y la pantalla lo dice. Si una de ellas ya iba de camino, la parada se vuelve a enviar detrás.
 - Un enlace sin TLS (`server_tls = off`, de fábrica) lleva una marca fija arriba, un ojo y `HTTP`: el token y la contraseña viajan en claro por la red local.
+- Los ajustes muestran, debajo de la versión, la memoria libre de la pantalla; se vuelve a leer cada vez que se abre la página.
 - Una máquina que el servidor dice que es solo un modelo (no se mueve nada real) pone una única marca arriba, una `S`, mientras sea la máquina de la pantalla.
 - Movimientos y husillo piden confirmación; una orden hablada siempre, y las órdenes habladas vienen apagadas.
 - Sin entrada de paro cableada (y `hw_stop_required`) no se controla la máquina.

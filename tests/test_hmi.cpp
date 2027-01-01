@@ -39,6 +39,8 @@ static void restarts_are_said() {
         CHECK(restart_text(Restart::Ordinary, lang).empty());
         const std::string fault = restart_text(Restart::Fault, lang), hung = restart_text(Restart::Hung, lang), power = restart_text(Restart::Power, lang);
         CHECK(!fault.empty() && !hung.empty() && !power.empty() && fault != hung && hung != power && fault != power);
+        const std::string memory = free_memory_text(5u * 1024u * 1024u + 1023u, lang);
+        CHECK(memory.find(": 5120 KiB") != std::string::npos && memory.size() > std::string(": 5120 KiB").size());
     }
 }
 

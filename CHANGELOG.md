@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Free memory in Settings (not built or tried on a screen):** under the version, read again each time the page is opened, so a screen that is losing memory can be seen before it restarts.
 - **Cited files are checked:** a tool test fails when a document or a script names a file of this repository that does not exist.
 - **The sockets of the link are tested on a computer:** a host test compiles `main/server_link.cpp` itself over stand-ins of the HTTP client and of FreeRTOS (`tests/host_idf/`): the headers, what is tried again and with which waits, what ends a call, the pinned key of HTTPS and the login with its second step.
 - **The CI compares the two screens:** the check that the Bungard screen is this one plus its profile needs both repositories side by side, so the CI skipped it; it now clones the other one and runs it on every pull request.

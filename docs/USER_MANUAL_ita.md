@@ -114,6 +114,7 @@ Una riga `chiave = valore` in `hmi.cfg`; un valore errato è segnalato e resta i
 - Quello che lo schermo dice di un arresto è ciò che ha risposto il server: inviato, niente da fermare, rifiutato o non consegnato. Una richiesta accettata non prova che la macchina si sia fermata. Una riga rossa resta finché non risulta arrivato un arresto.
 - Un arresto annulla anche gli ordini che aspettavano nello schermo: un avvio, una ripresa o un «utensile cambiato» dati prima e non ancora inviati (il collegamento era occupato) non vengono inviati, e lo schermo lo dice. Se uno di essi era già in viaggio, l'arresto viene inviato di nuovo dietro di esso.
 - Un collegamento senza TLS (`server_tls = off`, di fabbrica) ha un segno fisso in alto, un occhio e `HTTP`: il token e la password viaggiano in chiaro sulla rete locale.
+- Le impostazioni mostrano, sotto la versione, la memoria libera dello schermo; viene riletta a ogni apertura della pagina.
 - Una macchina che il server indica come solo un modello (non si muove nulla di reale) mette un solo segno in alto, una `S`, finché è la macchina dello schermo.
 - Movimenti e mandrino chiedono conferma; un comando vocale sempre, e i comandi vocali sono spenti.
 - Senza ingresso di arresto cablato (con `hw_stop_required`) non si comanda la macchina.

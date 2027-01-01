@@ -4,6 +4,18 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.6] - Moves by hand, stops and the link to the server, said honestly (not tried on a screen or a machine)
+
+**Safety and moves by hand:** a pause no longer waits behind the readings, the panel does not invent places or offer stale ones, and the move that is confirmed is the one that was asked.
+
+**Link and server:** refusals are told in words, lost or unclear answers are not taken as success, and the link is tried again when it fails at its start.
+
+**Faults and start:** a restart after a fault is said, a crash leaves its report in the flash, and a new image is confirmed only when the screen works.
+
+**Tools and documents:** the build and test scripts no longer hide a failure and the manual lists every setting.
+
+This version was not tried on a screen, a unit, a server or a machine.
+
 - **Free memory in Settings (not built or tried on a screen):** under the version, read again each time the page is opened, so a screen that is losing memory can be seen before it restarts.
 - **Cited files are checked:** a tool test fails when a document or a script names a file of this repository that does not exist.
 - **The sockets of the link are tested on a computer:** a host test compiles `main/server_link.cpp` itself over stand-ins of the HTTP client and of FreeRTOS (`tests/host_idf/`): the headers, what is tried again and with which waits, what ends a call, the pinned key of HTTPS and the login with its second step.

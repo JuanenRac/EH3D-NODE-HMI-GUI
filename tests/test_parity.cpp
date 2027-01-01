@@ -778,9 +778,6 @@ static void the_panel_and_the_requests_agree() {
 }
 
 static void what_came_of_the_moves() {
-    CHECK(jog_outcome(1, 1) == JogSent::Done && jog_outcome(3, 3) == JogSent::Done && jog_outcome(0, 0) == JogSent::Done);
-    CHECK(jog_outcome(0, 1) == JogSent::Refused && jog_outcome(0, 3) == JogSent::Refused);
-    CHECK(jog_outcome(1, 3) == JogSent::Partial && jog_outcome(2, 3) == JogSent::Partial);
 }
 
 static void the_switch_that_sends_the_moves_is_off_by_default() {

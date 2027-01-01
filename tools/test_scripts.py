@@ -99,5 +99,13 @@ class ContractCountRule(unittest.TestCase):
         self.assertEqual(set(re.findall(r"(\d+) of the security page", guide)), {str(policy)})
 
 
+class DeadRuleCode(unittest.TestCase):
+    def test_no_rule_that_the_screen_does_not_use_is_tested_as_if_it_did(self):
+        root = Path(__file__).resolve().parent.parent
+        core = "".join(p.read_text(encoding="utf-8") for p in sorted((root / "core").glob("*.hpp")))
+        for name in ("jog_outcome(", "spindle_ceiling("):
+            self.assertNotIn(name, core)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -111,13 +111,6 @@ inline bool jog_requests(const std::string& machine, const std::vector<JogOrder>
 /// What came of the requests of an order, told by the task of the link to the task of the panel.
 enum class JogSent { Idle, Waiting, Done, Refused, Partial };
 
-/// How the order ended: `answered` requests got a 200 out of `total`. Nothing went (`Refused`: the position of the panel is kept as it was), everything went (`Done`: the panel takes the new
-/// position) or only a part (`Partial`: where the head is is not known, the panel forgets the position).
-inline JogSent jog_outcome(std::size_t answered, std::size_t total) {
-    if (answered >= total) return JogSent::Done;
-    return answered == 0 ? JogSent::Refused : JogSent::Partial;
-}
-
 /// What one request told: it went (`Ok`), it certainly did not move the machine (`NotMoved`: nothing was sent, or the server refused it with a 4xx) or nobody knows (`Unknown`: it was
 /// sent and no answer came, or the answer was cut or is not one a jog gets, or the server failed with a 5xx; the machine may have moved).
 enum class JogReply { Ok, NotMoved, Unknown };

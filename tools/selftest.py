@@ -353,7 +353,7 @@ RULES = {
     "spindle_max_rpm": _num(0, 65535), "spindle_rpm": _num(0, 65535),
     "spindle_over": lambda v: "" if v in ("clip", "refuse") else "not clip or refuse",
     "drill_format": lambda v: "" if v in ("ask", "mils", "inch-2.4-tz", "inch-2.4-lz", "metric-3.3-tz", "metric-3.3-lz") else "not ask, mils, inch-2.4-tz, inch-2.4-lz, metric-3.3-tz or metric-3.3-lz",
-    "hw_stop_required": _flag, "hw_stop_normally_open": _flag, "link_idle_ms": _num(200, 60000), "stale_after_s": _num(2, 3600), "stop_retries": _num(0, 100), "stop_retry_ms": _num(200, 10000), "tool_bar": _flag,
+    "hw_stop_required": _flag, "hw_stop_gpio": lambda v: "" if v == "-1" or (v.isdigit() and (2 <= int(v) <= 5 or 28 <= int(v) <= 33 or 46 <= int(v) <= 53)) else "not -1 or a free pin of the module", "hw_stop_normally_open": _flag, "link_idle_ms": _num(200, 60000), "stale_after_s": _num(2, 3600), "stop_retries": _num(0, 100), "stop_retry_ms": _num(200, 10000), "tool_bar": _flag,
     "voice_alerts": _flag, "voice_orders": _flag, "voice_confirm": _flag,
     "volume_percent": _num(0, 100), "mic_gain_percent": _num(0, 100),
     "sound_finish": _notice, "sound_tool_change": _notice, "sound_check_ok": _notice, "sound_check_bad": _notice, "sound_stage": _notice,
@@ -643,6 +643,8 @@ def main(argv=None):
         port = settings.get("server_port")
         if port is None:
             raise Skip("server_port is not set: the screen uses its default")
+        if settings.get("server_tls") in ("on", "true", "yes", "1"):
+            return "server_port = %s, with HTTPS (the port of whatever serves it)" % port
         if int(port) != DEFAULT_PORT:
             raise Fail("server_port is %s, the EH3D server listens on %d" % (port, DEFAULT_PORT))
         return "server_port = %s" % port
@@ -654,7 +656,15 @@ def main(argv=None):
         check_server(rep, "127.0.0.1", toy.port, TOY_TOKEN, "toy", "toy server", writes_ok=True)
     finally:
         toy.close()
-    if args.server:
+    with_tls = False
+    try:
+        with open(args.cfg, encoding="utf-8") as f:
+            with_tls = parse_cfg(f.read())[0].get("server_tls") in ("on", "true", "yes", "1")
+    except OSError:
+        pass   # said above by the step of hmi.cfg
+    if args.server and with_tls:
+        rep.add(SKIP, "real server", "server_tls is on and this tool speaks plain HTTP only: nothing was sent, ask the server with the screen")
+    elif args.server:
         host, _, port = args.server.rpartition(":")
         if not host or not port.isdigit():
             rep.add(FAIL, "real server", "--server must be HOST:PORT")

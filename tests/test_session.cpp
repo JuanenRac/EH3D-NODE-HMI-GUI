@@ -436,6 +436,19 @@ static void the_head_of_the_machine() {
     CHECK(!parse_head_node(list, "m3", none) && !parse_head_node(list, "", none) && !parse_head_node("[]", "m1", none) && !parse_head_node("{\"nodes\":1}", "m1", none) && !none.known);
     CHECK(head_text(none, Lang::En).empty());
 
+    // a machine with two heads: the one in the worst state is shown, and that there is another is said
+    const std::string two =
+        "{\"nodes\":[{\"id\":\"a\",\"kind\":\"head\",\"name\":\"One\",\"machine\":\"m\",\"health\":\"ok\",\"ready\":true},"
+        "{\"id\":\"b\",\"kind\":\"head\",\"name\":\"Two\",\"machine\":\"m\",\"health\":\"silent\",\"ready\":false}]}";
+    HeadView worst = head_after_reading(true, 200, two, "m");
+    CHECK(worst.known && !worst.unreadable && worst.id == "b" && worst.others == 1);
+    CHECK(head_text(worst, Lang::En) == "Head Two: no answer (+1)");
+    // a list that could not be read is said; a server that has no such route, or no head for the machine, shows nothing
+    for (const HeadView& lost : {head_after_reading(false, 0, "", "m"), head_after_reading(true, 500, "{}", "m"), head_after_reading(true, 200, "nope", "m")})
+        CHECK(lost.known && lost.unreadable && !lost.ready && head_text(lost, Lang::En) == "Head: unknown");
+    for (const HeadView& absent : {head_after_reading(true, 403, "", "m"), head_after_reading(true, 404, "", "m"), head_after_reading(true, 501, "", "m"), head_after_reading(true, 200, two, "other"), head_after_reading(true, 200, two, "")})
+        CHECK(!absent.known && head_text(absent, Lang::En).empty());
+
     const std::string outputs =
         "{\"actuators\":[{\"id\":1,\"configured\":true,\"mode\":\"pwm\",\"percent\":40},{\"id\":2,\"configured\":false,\"mode\":\"onoff\",\"percent\":0},"
         "{\"id\":9,\"configured\":true,\"percent\":5}],\"dispenser\":{\"configured\":true,\"phase\":\"pulsing\",\"busy\":true,\"pulses\":7},\"evidence\":\"simulator\"}";

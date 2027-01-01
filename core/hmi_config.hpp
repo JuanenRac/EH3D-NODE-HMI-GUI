@@ -28,6 +28,9 @@ enum class SpindleOver { Clip, Refuse };
 /// How fast the panel that moves the machine by hand goes: slow, medium or fast.
 enum class JogSpeed { Slow, Medium, Fast };
 
+/// The pins a stop button may be named on: the ones the module does not use for its display, touch, sound, card, radio, USB, console or start-up straps. Not confirmed: check the list against the schematic of the module, on a board.
+inline bool stop_pin_allowed(int pin) { return (pin >= 2 && pin <= 5) || (pin >= 28 && pin <= 33) || (pin >= 46 && pin <= 53); }
+
 struct Settings {
     // the kind of machine: what the screen may order on it (a CNC machine has a spindle and the camera of the drill head, a laser and a pick and place machine do not)
     MachineKind machine = MachineKind::Cnc;
@@ -66,6 +69,7 @@ struct Settings {
     std::string drill_format;               // how a drilling file that declares no number format is read (`drill_format` of the job); empty: nobody chose, the server refuses such a file
     SpindleOver spindle_over = SpindleOver::Clip;  // clip: an order for more turns than the spindle gives is cut to its top speed and the screen says so; refuse: it is refused
     bool hw_stop_required = true;           // the screen controls the machine only while the hardware stop input is wired and released
+    int hw_stop_gpio = -1;                  // the GPIO of the hardware stop input; -1: the one the image was built with (which may be none). Only a free pin of the module is taken
     bool hw_stop_normally_open = false;     // the contact of the stop button: false (factory) normally closed, so a press or a broken wire reads as pressed; true normally open (a broken wire is not seen)
     std::uint32_t link_idle_ms = 3000;      // the link is lost when the machine stays quiet this long, 200..60000
     std::uint32_t stale_after_s = 15;       // the data shown (the fleet, the progress) are marked old when the server has not updated them for this long, 2..3600
@@ -255,6 +259,14 @@ inline bool to_key_list(const std::string& v, std::vector<std::string>& out) {
 
 }  // namespace detail
 
+/// Whether `id` can be the name of a machine of the server: 1 to 32 lower-case letters, digits and hyphens.
+inline bool machine_id_ok(const std::string& id) {
+    if (id.empty() || id.size() > 32) return false;
+    for (char c : id)
+        if (!((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-')) return false;
+    return true;
+}
+
 /// Reads a settings file. The result starts from the defaults; every line that cannot be used is listed in `problems` and changes nothing.
 /// Whether `pin` has the form of a pin: the SHA-256 of the public key (SubjectPublicKeyInfo) of a certificate in base64, 44 characters ending in one "=".
 inline bool pin_well_formed(const std::string& pin) {
@@ -294,7 +306,7 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
         if (line.empty() || line[0] == '#') continue;
         std::size_t eq = line.find('=');
         if (eq == std::string::npos) {
-            problems.push_back({line_no, line, "not a key = value line", CfgReason::NotPair});
+            problems.push_back({line_no, "", "not a key = value line", CfgReason::NotPair});  // the line is not kept: it may hold a token or a password
             continue;
         }
         std::string key = detail::trim(line.substr(0, eq));
@@ -341,7 +353,8 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
         } else if (key == "server_port") {
             if (num(1, 65535)) s.server_port = static_cast<std::uint16_t>(n);
         } else if (key == "server_machine") {
-            s.server_machine = val;
+            // the rule of the server for the name of a machine: anything else would be trimmed on its way into a path and could name another machine
+            if (val.empty() || machine_id_ok(val)) s.server_machine = val; else bad("up to 32 lower-case letters, digits and hyphens");
         } else if (key == "server_user") {
             if (val.size() <= 64) s.server_user = val; else bad("up to 64 characters", CfgReason::Range);
         } else if (key == "server_password") {
@@ -376,6 +389,11 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
             else bad("not clip or refuse");
         } else if (key == "hw_stop_required") {
             if (flag()) s.hw_stop_required = b;
+        } else if (key == "hw_stop_gpio") {
+            std::uint32_t pin = 0;
+            if (val == "-1") s.hw_stop_gpio = -1;
+            else if (detail::to_uint(val, 0, 54, pin) && stop_pin_allowed(static_cast<int>(pin))) s.hw_stop_gpio = static_cast<int>(pin);
+            else bad("not -1 or a free pin of the module (2 to 5, 28 to 33, 46 to 53)", CfgReason::Range);
         } else if (key == "hw_stop_normally_open") {
             if (flag()) s.hw_stop_normally_open = b;
         } else if (key == "link_idle_ms") {
@@ -449,7 +467,8 @@ inline Settings parse_settings(const std::string& text, std::vector<Problem>& pr
             if (flag()) s.jog_send = b;
         } else if (key == "rack_places") {
             std::vector<int> places;
-            if (parse_places(val, places) && !places.empty()) s.rack_places = val; else bad("places from 1 to 14, like 1-14 or 1,2,5-8", CfgReason::Range);
+            bool dropped = false;
+            if (parse_places(val, places, &dropped) && !places.empty() && !dropped) s.rack_places = val; else bad("places from 1 to 14, like 1-14 or 1,2,5-8", CfgReason::Range);
         } else if (key == "rack_check") {
             if (flag()) s.rack_check = b;
         } else if (key == "rack_chain") {

@@ -31,5 +31,5 @@ so a laser or a pick and place screen gets the plain jog pad and none of them.
 | The name in the bar of the pages | `EH3D_SCREEN_TITLE` in `main/CMakeLists.txt` of the Bungard screen | The screen of one machine says which one it is |
 | The settings file | `hmi.cfg.example` | The Bungard one is the generic one plus `profiles/bungard.cfg` |
 
-EH3D-NODE-BUNGARD-HMI can now be replaced by this screen with `profiles/bungard.cfg` and its title. That has not been tried on a panel, and the panel by hand still sends nothing to the
-machine (the link for it to the node is not written), so nothing of the Bungard repository is deleted before the screen of the generic repository has run on the hardware.
+EH3D-NODE-BUNGARD-HMI can now be replaced by this screen with `profiles/bungard.cfg` and its title. That has not been tried on a panel, and the moves of the panel by hand, sent to the server, have never
+moved a machine, so nothing of the Bungard repository is deleted before the screen of the generic repository has run on the hardware.

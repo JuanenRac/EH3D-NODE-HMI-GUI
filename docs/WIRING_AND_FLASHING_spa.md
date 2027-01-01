@@ -75,7 +75,7 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-
 
 La imagen completa se graba en la dirección `0x0`; borra lo que la pantalla hubiera guardado (no la partición de ajustes en `0xC20000`). El `-app.bin` está pensado para actualizaciones por red, que esta pantalla aún no hace.
 
-Los archivos `.sig` son las firmas que el firmware comprueba en sus propias actualizaciones; la grabación por cable no las comprueba, así que compruebe el SHA-256.
+Los archivos `.sig` son las firmas de la publicación. El firmware no tiene actualización propia y no comprueba ninguna, y la grabación por cable tampoco, así que compruebe el SHA-256.
 
 Ajustes: meta `hmi.cfg` en la partición de ajustes con el generador SPIFFS de ESP-IDF (requiere ESP-IDF instalado; este camino no se ha probado):
 

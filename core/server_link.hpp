@@ -565,13 +565,6 @@ inline bool parse_spindle(const std::string& body, SpindleView& out) {
     return true;
 }
 
-/// The most turns the screen may ask of the spindle: what the settings allow, and not more than the spindle of the machine gives (0 = the screen never starts it).
-inline int spindle_ceiling(int settings_max_rpm, const SpindleView& s) {
-    if (settings_max_rpm <= 0) return 0;
-    if (!s.known) return settings_max_rpm;
-    return settings_max_rpm < s.max_rpm ? settings_max_rpm : s.max_rpm;
-}
-
 /// The machine as the server holds it (`GET /machines/:id`): its configuration file is where the table (the course of the machine) is written.
 inline Request machine_request(const std::string& machine) { return {"GET", "/api/v1/machines/" + path_id(machine), ""}; }
 

@@ -50,9 +50,21 @@ enum class ResumeStep { Made, Fallback, Refused };
 
 class Workflow {
 public:
-    /// The operator chose a file of the card (its name and text). A file of another kind than a drilling or routing job is refused. A drilling file and a routing
+    /// What a file says about its tools. Reading a big file takes long, so the screen works it out with no lock held and hands it to `choose`.
+    static FileSummary tools_of(const std::string& name, const std::string& text, const std::string& drill_format) {
+        const FileKind k = kind_of_file(name);
+        if (k == FileKind::Drill) return summarize_drill(text, drill_format);
+        if (k == FileKind::Route) return summarize_route(text);
+        return FileSummary{};
+    }
+    /// The number format the drilling files that declare none are read with now.
+    const std::string& drill_format() const { return drill_format_; }
+
+    bool choose(const std::string& name, const std::string& text, std::string& why) { return choose(name, text, why, tools_of(name, text, drill_format_)); }
+
+    /// The operator chose a file of the card (its name, its text and what `tools_of` said of it). A file of another kind than a drilling or routing job is refused. A drilling file and a routing
     /// file chosen one after the other are two programs of one job: the drilling goes first, the routing after it. Choosing a file once a job was sent starts again.
-    bool choose(const std::string& name, const std::string& text, std::string& why) {
+    bool choose(const std::string& name, const std::string& text, std::string& why, const FileSummary& summary) {
         FileKind k = kind_of_file(name);
         if (k != FileKind::Drill && k != FileKind::Route && k != FileKind::Gcode) {
             why = reasons::kNotAJobFile;
@@ -81,7 +93,7 @@ public:
         s.gcode = gcode;
         s.name = name;
         s.text = text;
-        if (!gcode) s.sw.reset(route ? summarize_route(text) : summarize_drill(text, drill_format_));  // every tool starts on; a G-code program has no tools to switch
+        if (!gcode) s.sw.reset(summary);  // every tool starts on; a G-code program has no tools to switch
         last_ = route ? 1 : 0;
         cur_ = first_to_do();
         job_id_.clear();
@@ -243,11 +255,13 @@ public:
         Json j;
         RackPlan sent;
         const bool with_rack = rack_for_request(sent);
-        if ((r.status != 200 && r.status != 201) || !parse_json(r.body, j) || j.str("id").empty()) {
+        const bool read = parse_json(r.body, j);  // a refusal is read too: its code says whether the bar was the trouble
+        if ((r.status != 200 && r.status != 201) || !read || j.str("id").empty()) {
             why = error_line(r);
             stage_ = Stage::FileChosen;
-            // a server that turns the bar down (400 or 422) gets the job again without it: the tools are then taken in the order of the job
-            if (with_rack && (r.status == 400 || r.status == 422)) {
+            // a server that does not know the bar (400 or 422) gets the job again without it: the tools are then taken in the order of the job. A server that knows it and says the places
+            // are wrong (`bad_rack`) is right: nothing is sent again, and the operator reads why
+            if (with_rack && (r.status == 400 || r.status == 422) && j.str("error") != "bad_rack") {
                 rack_fallback_ = true;
                 rack_retry_ = true;
             }
@@ -385,12 +399,22 @@ public:
     /// True once a job ended and the screen has not yet asked the server how: the application sends `report_request` and gives the answer to `on_report`.
     bool want_report() const { return unreported_ && !job_id_.empty(); }
     Request report_request() const { return want_report() ? job_report_request(job_id_) : Request{}; }
-    /// The answer to `report_request`: a job that is `done` stays finished; one that was cancelled or failed becomes `Stopped`, with the holes (paths) it did. Any
-    /// answer ends the asking. True when the answer said how the job ended.
+    /// How many answers that do not say how the job ended are taken before the screen gives up asking (one for each reading of the fleet).
+    static constexpr int kReportTries = 10;
+
+    /// The answer to `report_request`: a job that is `done` stays finished; one that was cancelled or failed becomes `Stopped`, with the holes (paths) it did. A
+    /// readable 200 ends the asking, and so does a 404 (the server does not know the job any more). Anything else (a passing error, a login that ran out, a body that
+    /// cannot be read) is asked again, `kReportTries` times at most; when the screen gives up, `take_end_unknown` says so. True when the answer said how the job ended.
     bool on_report(const Response& r) {
-        unreported_ = false;
+        if (!unreported_) return false;
         JobReport j;
-        if (stage_ != Stage::Finished || r.status != 200 || !parse_job_report(r.body, j)) return false;
+        const bool read = r.status == 200 && parse_job_report(r.body, j);
+        if (!read && r.status != 404 && ++report_tries_ < kReportTries) return false;
+        unreported_ = false;
+        if (stage_ != Stage::Finished || !read) {
+            end_unknown_ = stage_ == Stage::Finished;
+            return false;
+        }
         if (j.state == "done") {
             reported_done_ = true;
             outcome_ = Outcome::Done;
@@ -409,6 +433,13 @@ public:
             return true;
         }
         return false;
+    }
+
+    /// True once after the screen gave up asking how the job ended: the application says that it does not know.
+    bool take_end_unknown() {
+        const bool was = end_unknown_;
+        end_unknown_ = false;
+        return was;
     }
 
     /// How the job in turn ended. `Done` only when the server said `done`; a job that left the machine and was not asked about yet is `None`, not finished.
@@ -607,6 +638,8 @@ private:
         pause_.clear();
         question_.clear();
         unreported_ = false;
+        report_tries_ = 0;
+        end_unknown_ = false;
         reported_done_ = false;
         no_work_ = false;
         resume_sent_ = false;
@@ -629,7 +662,8 @@ private:
     std::string question_;
     int percent_ = 0;
     int done_ = 0, total_ = 0;
-    bool unreported_ = false, reported_done_ = false;
+    bool unreported_ = false, reported_done_ = false, end_unknown_ = false;
+    int report_tries_ = 0;
     Outcome outcome_ = Outcome::None;
     std::vector<SpindleNote> notes_;
     PlanView plan_;

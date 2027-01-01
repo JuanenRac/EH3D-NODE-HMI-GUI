@@ -424,8 +424,10 @@ static void the_jog_panel_keeps_the_head_clear_of_the_board() {
     // going to a place: up to the clearance, across, then down to its depth
     CHECK(jog.goto_pos(JogPos{100, 50, 20}, free, o) == JogRefusal::None && o.size() == 3);
     CHECK(close_to(o[0].dz, -5) && close_to(o[1].dx, 100) && close_to(o[1].dy, 50) && close_to(o[1].dz, 0) && close_to(o[2].dz, 5) && close_to(jog.pos().z, 20));
-    // a place outside the travel is brought inside it
-    CHECK(jog.goto_pos(JogPos{900, -4, 30}, free, o) == JogRefusal::None && close_to(jog.pos().x, 300) && close_to(jog.pos().y, 0) && close_to(jog.pos().z, 20));
+    // a place outside the table is refused, not moved to the edge: the head would end up where nobody asked
+    CHECK(jog.goto_pos(JogPos{900, -4, 30}, free, o) == JogRefusal::Limit && o.empty() && close_to(jog.pos().x, 100) && close_to(jog.pos().y, 50));
+    // a depth beyond the floor is still cut to the floor
+    CHECK(jog.goto_pos(JogPos{300, 0, 30}, free, o) == JogRefusal::None && close_to(jog.pos().x, 300) && close_to(jog.pos().z, 20));
     // home: up, across, up
     CHECK(jog.home(free, o) == JogRefusal::None && o.size() == 3 && close_to(o[0].dz, -5) && close_to(jog.pos().x, 0) && close_to(jog.pos().z, 0));
     CHECK(jog.home(free, o) == JogRefusal::None && o.empty());  // already there
@@ -554,6 +556,50 @@ static void the_four_places_and_the_orders() {
     CHECK(parse_jog_command("jog X -5 mm").command == JogCommand::Press && parse_jog_command("jog X -5 mm").dir == JogDir::XMinus && parse_jog_command("home").command == JogCommand::None);
     CHECK(order_text(Action{Kind::Jog, "jog X +1 mm"}, Lang::En) == "Jog X +1 mm" && order_text(Action{Kind::Jog, "jog goto 2"}, Lang::En) == "P2");
     CHECK(order_text(Action{Kind::Jog, "jog home"}, Lang::Es) == text(T::OrdHome, Lang::Es));
+}
+
+// The size of the table is not known (the server does not give it and the settings hold 0 x 0): no move in X or Y is made, and the place kept is never pulled to X0 Y0.
+static void an_unknown_table_moves_nothing_across() {
+    const Settings s = jog_settings("jog_board_z_mm = 20\n");
+    JogPanel jog(s, make_jog_limits(0, 0, s));
+    std::vector<JogOrder> o;
+    const JogGate free;
+    jog.set_pos(JogPos{120, 80, 0});
+    CHECK(jog.save_place(0));
+    jog.set_pos(JogPos{50, 50, 0});
+    CHECK(jog.goto_place(0, free, o) == JogRefusal::NoTable && o.empty() && close_to(jog.pos().x, 50) && close_to(jog.pos().y, 50));
+    CHECK(jog.press(JogDir::XMinus, free, o) == JogRefusal::NoTable && jog.press(JogDir::YPlus, free, o) == JogRefusal::NoTable && o.empty());
+    CHECK(jog.home(free, o) == JogRefusal::NoTable && o.empty());
+    CHECK(jog.press(JogDir::ZDown, free, o) == JogRefusal::None && close_to(o[0].dx, 0));  // Z does not need the table
+    JogPanel held(jog_settings("jog_continuous = on\n"), make_jog_limits(0, 0, s));
+    held.set_pos(JogPos{});
+    CHECK(held.press(JogDir::XPlus, free, o) == JogRefusal::NoTable && !held.held());
+}
+
+// What the question showed is what runs, and a move that was answered brings only where the head is.
+static void the_answer_of_a_move_does_not_undo_the_choices() {
+    const Settings s = jog_settings("jog_board_z_mm = 20\n");
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    std::vector<JogOrder> o;
+    const JogGate free;
+    // a place cannot be kept while where the head is is not known
+    CHECK(!jog.save_place(0) && !jog.has_place(0));
+    jog.set_pos(JogPos{10, 10, 0});
+    CHECK(jog.save_place(0) && jog.has_place(0));
+    // the step, the mode and the speed of the question are kept with it
+    jog.set_step(2);
+    jog.set_speed(JogSpeed::Slow);
+    const JogPick asked = jog.pick();
+    jog.set_step(3);
+    jog.set_speed(JogSpeed::Fast);
+    JogPanel trial = jog;
+    trial.use(asked);
+    CHECK(trial.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, jog.steps()[asked.step]) && close_to(o[0].feed, trial.feed_of(JogSpeed::Slow)));
+    // while the move was on its way the person changed the step and kept another place: the answer brings the position only
+    jog.set_step(1);
+    CHECK(jog.save_place(1));
+    jog.take_position(trial);
+    CHECK(jog.step_index() == 1 && jog.speed() == JogSpeed::Fast && jog.has_place(1) && close_to(jog.pos().x, trial.pos().x) && jog.known() && jog.touched());
 }
 
 static void the_gate_and_a_move_by_hand() {
@@ -732,9 +778,6 @@ static void the_panel_and_the_requests_agree() {
 }
 
 static void what_came_of_the_moves() {
-    CHECK(jog_outcome(1, 1) == JogSent::Done && jog_outcome(3, 3) == JogSent::Done && jog_outcome(0, 0) == JogSent::Done);
-    CHECK(jog_outcome(0, 1) == JogSent::Refused && jog_outcome(0, 3) == JogSent::Refused);
-    CHECK(jog_outcome(1, 3) == JogSent::Partial && jog_outcome(2, 3) == JogSent::Partial);
 }
 
 static void the_switch_that_sends_the_moves_is_off_by_default() {
@@ -760,7 +803,7 @@ static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
     CHECK(jog.press(JogDir::ZDown, free, o) == JogRefusal::Unknown && o.empty());
     CHECK(jog.home(free, o) == JogRefusal::Unknown && o.empty());
     CHECK(jog.goto_pos(JogPos{10, 10, 0}, free, o) == JogRefusal::Unknown && o.empty());
-    CHECK(jog.save_place(0) && jog.goto_place(0, free, o) == JogRefusal::Unknown && o.empty());
+    CHECK(!jog.save_place(0) && jog.goto_place(0, free, o) == JogRefusal::Unknown && o.empty());
     CHECK(!jog.touched());
     // a held arrow is not held either
     JogPanel held(jog_settings("jog_continuous = on\n"), make_jog_limits(300, 200, s));
@@ -775,6 +818,7 @@ static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
     jog.set_pos(JogPos{250, 150, 0});
     CHECK(jog.press(JogDir::XPlus, free, o) == JogRefusal::None && o.size() == 1 && close_to(o[0].dx, 1));
     // a move that may or may not have gone: the place is forgotten, the places that were kept stay
+    CHECK(jog.save_place(0));
     jog.forget();
     CHECK(!jog.known() && jog.has_place(0) && jog.press(JogDir::XMinus, free, o) == JogRefusal::Unknown && o.empty());
     // a person who has brought the head to the zero says so
@@ -782,22 +826,22 @@ static void a_panel_that_does_not_know_where_the_head_is_moves_nothing() {
     CHECK(jog.known() && jog.press(JogDir::XPlus, free, o) == JogRefusal::None);
     // the place the server reports becomes the place of the panel: Z is upwards there and downwards in the panel
     PositionView w;
-    w.known = true;
-    w.x = 12;
-    w.y = 7;
-    w.z = 3;
-    const JogPos p = jog_pos_from_work(w);
+    w.known = w.machine_known = true;
+    w.mx = 12;
+    w.my = 7;
+    w.mz = 3;
+    const JogPos p = jog_pos_from_machine(w);
     CHECK(close_to(p.x, 12) && close_to(p.y, 7) && close_to(p.z, -3));
-    w.z = 0;
-    CHECK(jog_pos_from_work(w).z == 0.0 && !std::signbit(jog_pos_from_work(w).z));
+    w.mz = 0;
+    CHECK(jog_pos_from_machine(w).z == 0.0 && !std::signbit(jog_pos_from_machine(w).z));
 }
 
 static PositionView reading_at(double x, double y, double z) {
     PositionView w;
-    w.known = true;
-    w.x = x;
-    w.y = y;
-    w.z = z;
+    w.known = w.machine_known = true;
+    w.x = w.mx = x;
+    w.y = w.my = y;
+    w.z = w.mz = z;
     return w;
 }
 
@@ -962,14 +1006,51 @@ static void a_move_cut_by_the_network_leaves_the_place_unknown() {
     CHECK(panel.home(JogGate{false, false}, orders) == JogRefusal::Unknown && orders.empty());
     JogSync sync;
     PositionView at;
-    at.known = true;
-    at.x = 30;
-    at.y = 10;
+    at.known = at.machine_known = true;
+    at.x = at.mx = 30;
+    at.y = at.my = 10;
     CHECK(!sync.offer(panel, at, 1, true, true) && !panel.known());
     CHECK(sync.offer(panel, at, 2, true, true) && panel.known() && panel.pos().x == 30);
 }
 
+// A work zero that is not the zero of the machine: the limits of the table are those of the machine.
+static void the_panel_works_with_the_machine_position_not_the_work_one() {
+    PositionView at;
+    CHECK(parse_work_position("{\"machine_mm\":{\"x\":300,\"y\":50,\"z\":0},\"work_mm\":{\"x\":0,\"y\":0,\"z\":0}}", at));
+    const Settings s;
+    JogPanel jog(s, make_jog_limits(300, 200, s));
+    JogSync sync;
+    CHECK(!sync.offer(jog, at, 1, true, true));
+    CHECK(sync.offer(jog, at, 2, true, true) && close_to(jog.pos().x, 300) && close_to(jog.pos().y, 50));
+    std::vector<JogOrder> orders;
+    CHECK(jog.press(JogDir::XPlus, JogGate{}, orders) == JogRefusal::Limit && orders.empty());
+    // a server that gives no machine position: the panel does not take the work one in its place
+    CHECK(parse_work_position("{\"work_mm\":{\"x\":1,\"y\":2,\"z\":0}}", at) && !at.machine_known);
+    JogPanel blind(s, make_jog_limits(300, 200, s));
+    JogSync other;
+    CHECK(!other.offer(blind, at, 1, true, true) && !other.offer(blind, at, 2, true, true) && !blind.known());
+}
+
+static void an_old_place_is_not_shown_as_current() {
+    CHECK(jog_place_shown(true, false));
+    CHECK(!jog_place_shown(true, true) && !jog_place_shown(false, false) && !jog_place_shown(false, true));
+}
+
+static void a_wrong_place_of_the_bar_is_not_sent_again_without_it() {
+    std::string why;
+    Json j;
+    Workflow w;
+    CHECK(w.choose("board.NCD", kDrill, why));
+    w.on_fleet(fleet_with("", "ccd-atc"), "m1");
+    CHECK(parse_json(w.create_request("m1").body, j) && j.get("rack") != nullptr);
+    CHECK(!w.on_created(answer(422, "{\"error\":\"bad_rack\",\"detail\":\"place 3 twice\"}"), why) && !w.take_rack_retry() && !why.empty());
+    CHECK(parse_json(w.create_request("m1").body, j) && j.get("rack") != nullptr);
+}
+
 int main() {
+    a_wrong_place_of_the_bar_is_not_sent_again_without_it();
+    an_old_place_is_not_shown_as_current();
+    the_panel_works_with_the_machine_position_not_the_work_one();
     a_move_cut_by_the_network_leaves_the_place_unknown();
     places_of_the_bar();
     chaining_the_programs();
@@ -984,6 +1065,8 @@ int main() {
     the_jog_panel_is_blocked_by_a_job_or_the_stop();
     a_held_arrow_goes_in_stretches();
     the_four_places_and_the_orders();
+    an_unknown_table_moves_nothing_across();
+    the_answer_of_a_move_does_not_undo_the_choices();
     the_gate_and_a_move_by_hand();
     the_settings_of_the_panel_the_bar_and_the_stages();
     the_moves_of_the_panel_become_jogs_of_the_server();

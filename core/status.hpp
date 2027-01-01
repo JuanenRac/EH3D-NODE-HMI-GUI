@@ -38,12 +38,19 @@ inline const char* cfg_reason_text(CfgReason r, Lang l) {
     return "";
 }
 
-/// What the screen says about the lines of hmi.cfg that were not used: the first one (its number, its key and why) and how many more there are; empty when all were fine.
+/// What the screen says about the lines of hmi.cfg that were not used: the one that leaves it with no server, else the first one (its number, its key and why) and how many more there are; empty when all were fine.
 /// The token is never named in the text beyond its key, and its value is never shown.
 inline std::string cfg_report(const std::vector<Problem>& problems, Lang l) {
     if (problems.empty()) return "";
-    const Problem& p = problems.front();
-    std::string out = std::string(text(T::CfgLine, l)) + " " + std::to_string(p.line);
+    // a problem of the whole file (line 0) is one that leaves the screen with no server: it is said first, and with no line number
+    const Problem* shown = &problems.front();
+    for (const Problem& each : problems)
+        if (each.line == 0) {
+            shown = &each;
+            break;
+        }
+    const Problem& p = *shown;
+    std::string out = p.line == 0 ? std::string("hmi.cfg") : std::string(text(T::CfgLine, l)) + " " + std::to_string(p.line);
     if (p.reason != CfgReason::NotPair && !p.key.empty()) out += " (" + p.key + ")";
     out += ": ";
     out += cfg_reason_text(p.reason, l);
@@ -72,11 +79,23 @@ inline Answer classify_fleet(bool reached, const Response& r, bool parsed) {
     return Answer::NotEh3d;
 }
 
-/// True when the machine of the settings is among the machines the server lists (or the settings name none).
+/// True when the machine of the settings is among the machines the server lists (or the settings name none). The machines of the plugins (a laser, a pick and place machine, a printer)
+/// are not in the first list of the fleet: the server gives them in a list of their own.
 inline bool fleet_has_machine(const FleetView& v, const std::string& machine) {
     if (machine.empty()) return true;
     for (const MachineRow& m : v.machines)
         if (m.id == machine) return true;
+    for (const WorkMachine& w : v.work)
+        if (w.id == machine) return true;
+    return false;
+}
+
+/// Whether the machine of the settings has work in hand, also one another program launched: a job on it, or a state that says it is busy or waiting.
+inline bool machine_has_job(const FleetView& v, const std::string& machine) {
+    for (const MachineRow& m : v.machines)
+        if (m.id == machine && (!m.job_id.empty() || m.state == "busy" || m.state == "waiting")) return true;
+    for (const WorkMachine& w : v.work)
+        if (w.id == machine && !w.job.empty()) return true;
     return false;
 }
 

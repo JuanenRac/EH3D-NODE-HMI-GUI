@@ -27,6 +27,18 @@ py -3 tools/make_architecture.py --check
 if errorlevel 1 exit /b 1
 py -3 tools/make_structure.py --check --readmes
 if errorlevel 1 exit /b 1
+py -3 tools/third_party_notices.py --check
+if errorlevel 1 exit /b 1
+py -3 tools/changelog_pr_check.py --base origin/main
+if errorlevel 1 exit /b 1
+rem the copies of the server can only be compared with the server beside this repository
+if not exist ..\EH3D-SERVER echo NOT CHECKED: the copies of the server, EH3D-SERVER is not beside this repository
+if exist ..\EH3D-SERVER (
+    py -3 tools/gen_settings_contract.py --check --against-server
+    if errorlevel 1 exit /b 1
+    py -3 tools/gen_server_errors.py --check --against-server
+    if errorlevel 1 exit /b 1
+)
 cmake -S tests -B build\host
 if errorlevel 1 exit /b 1
 cmake --build build\host --config Debug

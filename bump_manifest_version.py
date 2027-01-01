@@ -8,7 +8,7 @@
 
 This file is intentionally copied to each <REPO> repository root so
 its build scripts work from a normal standalone checkout.  It reads only the
-repository's own ``urtc.project.json``; there is no project catalogue or
+repository's own ``eh3d.project.json``; there is no project catalogue or
 per-project conditional logic in this utility.
 """
 
@@ -21,7 +21,7 @@ from pathlib import Path
 
 
 ROOT = Path(__file__).resolve().parent
-MANIFEST_PATH = ROOT / "urtc.project.json"
+MANIFEST_PATH = ROOT / "eh3d.project.json"
 CHANGELOG_PATH = ROOT / "CHANGELOG.md"
 
 
@@ -190,7 +190,7 @@ def ensure_changelog_version(version: str) -> bool:
 
     entry = (
         f"## [{version}]\n\n"
-        "- Build version synchronized with `urtc.project.json` and the "
+        "- Build version synchronized with `eh3d.project.json` and the "
         "repository-native version source.\n\n"
     )
     previous = re.search(r"(?m)^##+\s+\[?\d+\.\d+\.\d+", text)

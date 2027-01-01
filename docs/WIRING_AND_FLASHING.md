@@ -73,7 +73,7 @@ py -m esptool --chip esp32p4 -p COM5 write_flash 0x0 eh3d-node-hmi-gui-0.2.1-p4-
 
 The complete image is written at address `0x0`; it erases what the screen had stored (not the settings partition at `0xC20000`). The `-app.bin` file is meant for updates over a network, which this screen does not do yet.
 
-The `.sig` files are the signatures that the firmware checks in its own updates; flashing by cable does not check them, so check the SHA-256.
+The `.sig` files are the signatures of the release. The firmware has no update of its own and checks none of them, nor does flashing by cable, so check the SHA-256.
 
 Settings: put `hmi.cfg` in the settings partition with the SPIFFS generator of ESP-IDF (needs ESP-IDF installed; this way has not been tried):
 

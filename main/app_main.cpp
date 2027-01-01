@@ -17,6 +17,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_spiffs.h"
+#include "esp_system.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -29,10 +30,12 @@
 #include "../core/hmi_config.hpp"
 #include "../core/job_card.hpp"
 #include "../core/job_memory.hpp"
+#include "../core/loop_round.hpp"
 #include "../core/jog_panel.hpp"
 #include "../core/jog_send.hpp"
 #include "../core/orientation.hpp"
 #include "../core/quality.hpp"
+#include "../core/restart.hpp"
 #include "../core/sdfiles.hpp"
 #include "../core/server_errors.hpp"
 #include "../core/settings_page.hpp"
@@ -57,23 +60,38 @@ static QueueHandle_t g_to_server = nullptr; // from the application task to the 
 static QueueHandle_t g_say = nullptr;       // the notices to say: hmi::Cue
 static SemaphoreHandle_t g_lock = nullptr;  // guards what the link task shares: the fleet, the note, the workflow
 static TaskHandle_t g_stop_task = nullptr;  // the task that sends a stop to the server, apart from the queue of the link
+static TaskHandle_t g_pause_task = nullptr;  // the task that sends a pause, apart from the queue of the link too
 static TaskHandle_t g_say_task = nullptr;   // the task of the notices
 static TaskHandle_t g_link_task = nullptr;  // the task of the link
 static hmi::StopLatch g_stop_latch;            // the stop asked, read by the stop task (it never travels in the queue of the touches)
 static std::atomic<bool> g_touch_dropped{false};  // a touch did not fit in the queue
+static TaskHandle_t g_card_task = nullptr;        // the task that reads a file of the card
+static char g_card_file[sizeof(ui::Request::file)] = {0};  // the file it is asked to open (guarded by g_lock)
+static std::atomic<bool> g_card_busy{false};      // a file is being read: no job is made or started until it is in
+static std::atomic<bool> g_card_loaded{false};    // a file was taken: the screen draws its tools
+static std::atomic<std::uint32_t> g_loop_beats{0};  // rounds of the loop of the screen and of the task of the link: a new image is confirmed only while both go round
+static std::atomic<std::uint32_t> g_link_beats{0};
 
 // what the link task is asked to do
 struct ServerJob {
-    enum class Do { Create, Start, Confirm, ResumeFrom, Pause, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
+    enum class Do { Create, Start, Confirm, ResumeFrom, Release, SettingWrite, Jog, Light, Inspect, Preset, Calibrate, Last } what = Do::Create;
     std::uint32_t stops = 0;  // the stops asked when the operator gave the order (core/stop_latch.hpp)
 };
 
-// The orders of the job: the ones that are not sent when a stop was asked while they waited. A pause only holds the machine and always goes; a jog has its own halt.
+// The orders of the job: the ones that are not sent when a stop was asked while they waited. A pause only holds the machine and has a task of its own; a jog has its own halt.
 static bool is_job_order(ServerJob::Do what) {
     return what == ServerJob::Do::Create || what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::ResumeFrom || what == ServerJob::Do::Release;
 }
 // The ones that set the machine moving: when one was already on its way as the stop was asked, the stop is asked again behind it.
 static bool moves_the_machine(ServerJob::Do what) { return what == ServerJob::Do::Start || what == ServerJob::Do::Confirm || what == ServerJob::Do::Release; }
+
+// The one way into the queue of the link: an order that does not fit is told to the operator, and the caller undoes what it had marked as on its way. Never with g_lock taken (the note takes it).
+static void note(hmi::ScreenNote n, const std::string& detail = "");
+static bool queue_job(const ServerJob& job) {
+    if (xQueueSend(g_to_server, &job, 0) == pdTRUE) return true;
+    note(hmi::ScreenNote::Busy);
+    return false;
+}
 
 static hmi::FleetView g_fleet;
 static bool g_fleet_new = false;
@@ -112,6 +130,7 @@ static std::atomic<bool> g_cancel_edit{false};  // a stop was touched: a change 
 static hmi::TableSize g_table;  // the table of the machine, as the server says it (asked with the spindle)
 static hmi::JogPanel* g_jog = nullptr;  // the panel that moves the machine by hand (only the application task touches it)
 static std::string g_jog_note;          // why the last press did not move the machine
+static bool g_data_old = false;         // the data of the server are older than `stale_after_s` (the application task only)
 // The moves of the panel that go to the server (setting `jog_send`): the application task leaves the moves and the panel that will hold them if they went, the task of the link sends them one
 // request at a time (never again after a failure) and leaves what came of it, and the application task takes it. The moves in `g_jog_moves` and the answer text are guarded by g_lock;
 // `g_jog_state` is the hand-over between the two tasks.
@@ -123,6 +142,7 @@ static hmi::JogSync g_jog_sync;                   // brings the place of the hea
 static std::atomic<bool> g_gate_stop{false};      // a stop of the screen or the voice: the application task latches the gate with it
 static bool g_halt_release_due = false;           // the operator acknowledged the stop: the halt of the jogs ends once no jog is on its way (the application task only)
 static hmi::JogPanel* g_jog_trial = nullptr;  // the panel as it will be when the moves have gone (only the application task touches it)
+static hmi::JogPick g_jog_asked;                  // the choices of the panel when the last move was asked (the application task only)
 static bool g_finger_down = false;      // an arrow of the panel is under a finger now
 static bool g_estop_now = true;         // the hardware stop is pressed or not yet acknowledged (set by the application loop)
 static std::vector<hmi::WorkMachine> g_work;  // the machines of the plugins, read now and then by the task of the link (only that task touches it)
@@ -241,7 +261,7 @@ static void set_stop_lost(const std::string& s) {
 }
 
 // A note in the language of the operator (the texts are in core/status.hpp, never literals here).
-static void note(hmi::ScreenNote n, const std::string& detail = "") { set_note(hmi::note_with(n, detail, g_settings.language)); }
+static void note(hmi::ScreenNote n, const std::string& detail) { set_note(hmi::note_with(n, detail, g_settings.language)); }
 static std::string said(hmi::CallError e) { return hmi::call_error_text(e, g_settings, g_settings.language); }
 
 // called by the screens in the LVGL task. A stop never waits in the queue of the touches (eight places, which a busy task leaves full): it is a flag that the task of the stop reads, and
@@ -413,6 +433,26 @@ static void request_stop() {
     if (g_stop_task != nullptr) xTaskNotifyGive(g_stop_task);
 }
 
+// A pause does not wait in the queue of the link either: there it sat behind a file being sent and every reading, each with its own timeout and tries. It has a task of its own (not the one of
+// the stop, so it never holds a stop back) and the same short timeout.
+static void pause_task(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        const hmi::Request req = g_flow.pause_request();
+        xSemaphoreGive(g_lock);
+        if (req.path.empty()) {
+            note(hmi::ScreenNote::NothingToSend);
+            continue;
+        }
+        hmi::Response r;
+        hmi::CallError error = hmi::CallError::None;
+        if (!srvlink::call(g_settings, req, r, error, 1500)) set_note(said(error));
+        else if (r.status == 200 || r.status == 202) note(hmi::ScreenNote::Ok);
+        else set_note(hmi::reason_note(hmi::error_line(r), g_settings.language));
+    }
+}
+
 // ------------------------------------------------------------------------------------------------------------------------------ the panel that moves the machine by hand
 static const hmi::JogDir kJogDirs[6] = {hmi::JogDir::XMinus, hmi::JogDir::XPlus, hmi::JogDir::YMinus, hmi::JogDir::YPlus, hmi::JogDir::ZDown, hmi::JogDir::ZUp};
 
@@ -428,7 +468,7 @@ static void refresh_jog() {
     v.feeds[2] = g_jog->feed_of(hmi::JogSpeed::Fast);
     for (int i = 0; i < 4; ++i) v.has_place[i] = g_jog->has_place(static_cast<std::size_t>(i));
     // the place of the head is shown only when it is known: a panel that has just started, or whose last move is not known, shows dashes until the server says where the head is
-    v.pos_known = g_jog->known();
+    v.pos_known = hmi::jog_place_shown(g_jog->known(), g_data_old);
     v.x = g_jog->pos().x;
     v.y = g_jog->pos().y;
     v.z = g_jog->pos().z;
@@ -443,6 +483,7 @@ static const char* jog_refusal_text(hmi::JogRefusal r) {
         case hmi::JogRefusal::Limit: return hmi::text(hmi::T::JogLimit, g_settings.language);
         case hmi::JogRefusal::RaiseZ: return hmi::text(hmi::T::JogRaise, g_settings.language);
         case hmi::JogRefusal::Unknown: return hmi::text(hmi::T::JogUnknown, g_settings.language);
+        case hmi::JogRefusal::NoTable: return hmi::text(hmi::T::JogNoTable, g_settings.language);
         case hmi::JogRefusal::None: break;
     }
     return "";
@@ -468,7 +509,7 @@ static bool queue_jog(const std::vector<hmi::JogOrder>& orders, const hmi::JogPa
     g_jog_state.store(static_cast<int>(hmi::JogSent::Waiting));
     ServerJob job;
     job.what = ServerJob::Do::Jog;
-    if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
+    if (!queue_job(job)) {
         g_jog_state.store(static_cast<int>(hmi::JogSent::Idle));
         return false;
     }
@@ -486,7 +527,7 @@ static void take_jog_answer() {
     xSemaphoreGive(g_lock);
     if (g_jog != nullptr) {
         if (state == static_cast<int>(hmi::JogSent::Done) && g_jog_trial != nullptr) {
-            *g_jog = *g_jog_trial;
+            g_jog->take_position(*g_jog_trial);  // the step, the speed and the places chosen while the move was on its way stay
             g_jog_note.clear();
         } else if (state == static_cast<int>(hmi::JogSent::Partial)) {
             g_jog->forget();  // some of the moves went and some did not, or one was not answered: where the head is is not known until the server says it
@@ -555,6 +596,8 @@ static void run_jog(const hmi::Action& go) {
     xSemaphoreGive(g_lock);
     g_jog->set_limits(hmi::make_jog_limits(table.width, table.depth, g_settings));
     hmi::JogPanel trial = *g_jog;
+    const hmi::JogPick chosen = trial.pick();
+    trial.use(g_jog_asked);  // the step, the speed and the mode the question was asked with, not the ones touched since
     const bool mode = trial.continuous();
     const hmi::JogGate jg{running, g_estop_now};
     std::vector<hmi::JogOrder> orders;
@@ -585,6 +628,7 @@ static void run_jog(const hmi::Action& go) {
         refresh_jog();
         return;
     }
+    trial.use(chosen);
     *g_jog = trial;
     g_jog_note.clear();
     refresh_jog();
@@ -596,17 +640,20 @@ static void run_action(const hmi::Action& go, std::uint32_t stops) {
         run_jog(go);
         return;
     }
+    if (go.op == hmi::Op::Pause) {
+        if (g_pause_task != nullptr) xTaskNotifyGive(g_pause_task);
+        return;
+    }
     ServerJob job;
     job.stops = stops;
     if (go.op == hmi::Op::StartJob) job.what = ServerJob::Do::Start;
-    else if (go.op == hmi::Op::Pause) job.what = ServerJob::Do::Pause;
     else if (go.op == hmi::Op::ResumeJob) job.what = ServerJob::Do::Release;
     else if (go.op == hmi::Op::ToolChanged) job.what = ServerJob::Do::Confirm;
     else {
         note(hmi::ScreenNote::MoveNoLink);
         return;
     }
-    if (xQueueSend(g_to_server, &job, 0) != pdTRUE) note(hmi::ScreenNote::Busy);
+    queue_job(job);
 }
 
 // The change of a setting of the server that the operator confirmed: the request is checked once more (only one of the seven settings of the screen, only through the route of server.cfg), sent
@@ -637,6 +684,7 @@ static void link_task(void*) {
     unsigned head_round = 0;  // the head of a pick and place machine is asked every third reading
     hmi::PositionWatch position;
     for (;;) {
+        ++g_link_beats;
         ServerJob job;
         const bool asked = xQueueReceive(g_to_server, &job, pdMS_TO_TICKS(200)) == pdTRUE;
         hmi::CallError error = hmi::CallError::None;
@@ -660,7 +708,6 @@ static void link_task(void*) {
                 case ServerJob::Do::Start: req = g_flow.start_request(); break;
                 case ServerJob::Do::Confirm: req = g_flow.confirm_request(g_pressed_question); break;
                 case ServerJob::Do::ResumeFrom: req = g_flow.resume_request(); break;
-                case ServerJob::Do::Pause: req = g_flow.pause_request(); break;
                 case ServerJob::Do::Release: req = g_flow.release_request(g_pressed_question); break;
                 // the quality check has its own function (quality_job) and the change of a setting has setting_write_job: they never get here
                 case ServerJob::Do::SettingWrite:
@@ -692,8 +739,7 @@ static void link_task(void*) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
                     again.stops = job.stops;
-                    xQueueSend(g_to_server, &again, 0);
-                    note(hmi::ScreenNote::OldServer);
+                    if (queue_job(again)) note(hmi::ScreenNote::OldServer);
                 } else {
                     if (step == hmi::ResumeStep::Made) note(hmi::ScreenNote::GoingOn); else set_note(hmi::resume_note(why, g_settings.language));
                 }
@@ -717,8 +763,7 @@ static void link_task(void*) {
                     ServerJob again;
                     again.what = ServerJob::Do::Create;
                     again.stops = job.stops;
-                    xQueueSend(g_to_server, &again, 0);
-                    set_note(hmi::text(hmi::T::RackNotChained, g_settings.language));
+                    if (queue_job(again)) set_note(hmi::text(hmi::T::RackNotChained, g_settings.language));
                 } else if (ok) {
                     note(hmi::ScreenNote::Ok);
                 } else {
@@ -759,6 +804,16 @@ static void link_task(void*) {
             }
             const bool reached = health == hmi::Health::Silent ? false : health == hmi::Health::NotEh3d ? true : srvlink::call(g_settings, hmi::fleet_request(), fr, error);
             const bool parsed = reached && health != hmi::Health::NotEh3d && fr.status == 200 && hmi::parse_fleet(fr.body, view);
+            // the machines of the plugins (a laser, a printer...) with their detail, before the link is judged: the machine of the screen may be only there. Asked WITHOUT the lock the stop
+            // needs (core/server_link.hpp says when, and what a failed reading keeps)
+            if (parsed) {
+                if (hmi::work_machines_due(work_round++, view.machines, g_settings.server_machine)) {
+                    hmi::Response wr;
+                    const bool got = srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0);
+                    hmi::hold_work_machines(g_work, got, wr.status, wr.body);
+                }
+                view.work = g_work;
+            }
             link_update(hmi::classify_fleet(reached, fr, parsed), !parsed || hmi::fleet_has_machine(view, g_settings.server_machine), fr);
             // the position of a CNC machine, read only: asked with the fleet, and forgotten when the fleet could not be read
             if (!parsed) position.forget();
@@ -772,14 +827,7 @@ static void link_task(void*) {
             g_position_seq = position.readings();
             xSemaphoreGive(g_lock);
             if (parsed) {
-                // the machines of the plugins (a laser, a printer...) with their detail; asked WITHOUT the lock the stop needs (core/server_link.hpp says when, and what a failed reading keeps)
-                if (hmi::work_machines_due(work_round++, view.machines, g_settings.server_machine)) {
-                    hmi::Response wr;
-                    const bool got = srvlink::call(g_settings, hmi::work_machines_request(), wr, error, 0, 0);
-                    hmi::hold_work_machines(g_work, got, wr.status, wr.body);
-                }
                 xSemaphoreTake(g_lock, portMAX_DELAY);
-                view.work = g_work;
                 g_fleet = view;
                 g_fleet_new = true;
                 g_server_ok = true;
@@ -792,16 +840,17 @@ static void link_task(void*) {
                     const bool got = srvlink::call(g_settings, ended, rr, error);
                     xSemaphoreTake(g_lock, portMAX_DELAY);
                     if (got) g_flow.on_report(rr);
+                    const bool end_unknown = g_flow.take_end_unknown();
                     // the drilling is done and the routing comes after it (or the other way round for the files chosen): its job is made and waits for the operator
                     const bool next = got && g_flow.advance();
                     const std::string next_name = g_flow.name();
                     xSemaphoreGive(g_lock);
+                    if (end_unknown) set_note(hmi::text(hmi::T::JobEndUnknown, g_settings.language));
                     if (next) {
                         ServerJob again;
                         again.what = ServerJob::Do::Create;
                         again.stops = poll_stops;
-                        xQueueSend(g_to_server, &again, 0);
-                        set_note(std::string(hmi::text(hmi::T::Next, g_settings.language)) + ": " + next_name);
+                        if (queue_job(again)) set_note(std::string(hmi::text(hmi::T::Next, g_settings.language)) + ": " + next_name);
                     }
                 }
                 // the spindle of the machine: asked at the first reading and then every tenth
@@ -826,9 +875,10 @@ static void link_task(void*) {
                 }
                 // the head of a pick and place machine, READ ONLY: the health of its node and, while the server gives them, its dispenser and actuators. A server without the nodes (403, 404, 501) shows nothing
                 if (g_settings.machine == hmi::MachineKind::PickAndPlace && !g_settings.server_machine.empty() && (head_round++ % 3) == 0) {
-                    hmi::HeadView head;
                     hmi::Response nr;
-                    if (srvlink::call(g_settings, hmi::pnp_nodes_request(), nr, error, 0, 0) && nr.status == 200 && hmi::parse_head_node(nr.body, g_settings.server_machine, head) && head.ready) {
+                    const bool answered = srvlink::call(g_settings, hmi::pnp_nodes_request(), nr, error, 0, 0);
+                    hmi::HeadView head = hmi::head_after_reading(answered, nr.status, nr.body, g_settings.server_machine);  // not read is not the same as no head
+                    if (head.ready) {
                         hmi::Response outr;
                         if (srvlink::call(g_settings, hmi::head_outputs_request(head.id), outr, error, 0, 0) && outr.status == 200) hmi::parse_head_outputs(outr.body, head.outputs);
                     }
@@ -935,13 +985,57 @@ static void refresh_job() {
     refresh_hud();
 }
 
+// A file of the card is read by a task of its own, with no lock taken: a slow or failing card held the screen, its stop button, the stop input and the task of the stop for as long as the
+// reading lasted. Only the taking of the text that was read needs the lock.
+static void card_task(void*) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        std::string file, text, tools, why, format;
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        file = g_card_file;
+        format = g_flow.drill_format();
+        xSemaphoreGive(g_lock);
+        const bool read = board::sd_read(file, text, 512 * 1024);
+        if (read && hmi::kind_of_file(file) != hmi::FileKind::Gcode) {
+            // the tool table of the same name, when the card has one
+            std::string base = file;
+            const std::size_t dot = base.rfind('.');
+            if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
+            board::sd_read(base + (hmi::kind_of_file(file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
+        }
+        // the file is gone through with no lock held either: the stop and the screen do not wait for it
+        const hmi::FileSummary summary = read ? hmi::Workflow::tools_of(file, text, format) : hmi::FileSummary{};
+        xSemaphoreTake(g_lock, portMAX_DELAY);
+        // a number format changed meanwhile: the file is read again with the new one
+        const bool ok = read && (format == g_flow.drill_format() ? g_flow.choose(file, text, why, summary) : g_flow.choose(file, text, why));
+        if (ok) g_flow.set_tools(tools);
+        xSemaphoreGive(g_lock);
+        if (ok) note(hmi::ScreenNote::File, file); else if (why.empty()) note(hmi::ScreenNote::Unreadable); else set_note(hmi::reason_note(why, g_settings.language));
+        if (ok) g_card_loaded.store(true);
+        g_card_busy.store(false);
+    }
+}
+
+// Whether the screen works, asked by the task that confirms a new image: both loops went round since the last look and a stored network is joined.
+static bool image_ready() {
+    static std::uint32_t loop_seen = 0, link_seen = 0;
+    const std::uint32_t loop_now = g_loop_beats.load(), link_now = g_link_beats.load();
+    const bool loop_alive = loop_now != loop_seen, link_alive = link_now != link_seen;
+    loop_seen = loop_now;
+    link_seen = link_now;
+    std::string name, address;
+    const hmi::net::Status net = screen_net::status(name, address);
+    const bool stored = net != hmi::net::Status::NoRadio && net != hmi::net::Status::NotSet;
+    return hmi::net::image_may_be_confirmed(loop_alive, link_alive, stored, net == hmi::net::Status::Joined);
+}
+
 // The stack each task has left, as the lowest it has ever been (bytes): logged now and then, and a warning when one is short, so an overflow shows on the bench before it corrupts memory.
 static void stack_report() {
     struct Entry {
         const char* name;
         TaskHandle_t handle;
     };
-    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}};
+    const Entry tasks[] = {{"main", xTaskGetCurrentTaskHandle()}, {"say", g_say_task}, {"link", g_link_task}, {"stop", g_stop_task}, {"pause", g_pause_task}, {"card", g_card_task}};
     for (const Entry& t : tasks) {
         if (t.handle == nullptr) continue;
         const unsigned left = static_cast<unsigned>(uxTaskGetStackHighWaterMark(t.handle));
@@ -961,6 +1055,18 @@ static void rebuild(bool mounted_portrait) {
     board::lvgl_unlock();
 }
 
+// Why this start happened, as the chip tells it: a fault, a watchdog or a drop of the supply is said on the screen.
+static hmi::Restart restart_of(esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_PANIC: return hmi::Restart::Fault;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT: return hmi::Restart::Hung;
+        case ESP_RST_BROWNOUT: return hmi::Restart::Power;
+        default: return hmi::Restart::Ordinary;
+    }
+}
+
 extern "C" void app_main() {
     {
         const esp_err_t e = nvs_flash_init();
@@ -978,6 +1084,7 @@ extern "C" void app_main() {
         return false;
     }();
     g_settings = hmi::parse_settings(read_file(CONFIG_HMI_CONFIG_PATH), g_problems);
+    srvlink::set_pin(g_settings.server_pin);
     for (const auto& p : g_problems) ESP_LOGW(TAG, "settings line %d (%s): %s", p.line, p.key.c_str(), p.what.c_str());
     {
         // who this firmware is: shown on the screen and sent to the server in every request
@@ -986,13 +1093,18 @@ extern "C" void app_main() {
         srvlink::set_client(hmi::client_id(app->project_name, app->version));
         ui::set_version(g_version);
     }
+    const hmi::Restart restart = restart_of(esp_reset_reason());
+    ui::set_restart(restart);
+    if (restart != hmi::Restart::Ordinary) ESP_LOGW(TAG, "the last start was not an ordinary one (reason %d)", static_cast<int>(esp_reset_reason()));
+    {
+    }
 
     if (!board::display_start()) {
         ESP_LOGE(TAG, "the display does not start");
         imgconfirm::display_failed();
         return;
     }
-    imgconfirm::start();   // an image on probation is confirmed after a while of running
+    imgconfirm::start(image_ready);   // an image on probation is confirmed once the screen works
     board::set_brightness(g_settings.brightness_percent);
     if (!board::audio_start()) ESP_LOGW(TAG, "no sound: the alerts are only shown");
     if (!board::sd_mount()) ESP_LOGW(TAG, "no microSD card: files cannot be opened or saved");
@@ -1017,14 +1129,17 @@ extern "C" void app_main() {
             memory_clear();  // what was kept is not for this machine, or it is damaged
         }
     }
+    if (restart != hmi::Restart::Ordinary) set_note(hmi::restart_text(restart, g_settings.language));
     xTaskCreate(link_task, "link", 10240, nullptr, 4, &g_link_task);
     xTaskCreate(stop_task, "stop", 10240, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
+    xTaskCreate(pause_task, "pause", 10240, nullptr, 5, &g_pause_task);
+    xTaskCreate(card_task, "card", 8192, nullptr, 3, &g_card_task);
     rebuild(false);
     if (hmi::controls_for(g_settings.machine).quality_check) {
         // the last check of the machine, so the screen shows what the desktop program found too
         ServerJob last;
         last.what = ServerJob::Do::Last;
-        xQueueSend(g_to_server, &last, 0);
+        queue_job(last);
     }
 
     g_flow.configure_rack(g_settings);
@@ -1042,19 +1157,17 @@ extern "C" void app_main() {
     std::uint32_t next_stack_report = board::now_ms() + 5000;
     bool machine_busy = false;  // a job of another program runs on the machine of the screen (the fleet says it): no move by hand is sent
     for (;;) {
+        ++g_loop_beats;
         // a stop of the screen or the voice latches the gate as the hardware stop does: until the operator acknowledges, no move, no jog and no start passes
         if (g_gate_stop.exchange(false)) {
             gate.software_stop();
             g_halt_release_due = false;
         }
         bool wired = false, closed = false;
-        const bool readable = board::read_hardware_stop(wired, closed);
+        const bool readable = board::read_hardware_stop(g_settings.hw_stop_gpio, wired, closed);
         const bool pressed = wired && hmi::stop_input_pressed(readable, closed, g_settings.hw_stop_normally_open);
-        gate.hardware_stop(wired, pressed);
-        gate.machine_busy(machine_busy);
-        if (gate.take_stop_edge()) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too
-        gate.link(state.armed);  // `armed` follows the job of the server; until a job runs the gate refuses every move
-        gate.tick(board::now_ms());
+        // `armed` follows the job of the server; until a job runs the gate refuses every move. The order of the round is in core/loop_round.hpp, where the host tests run it
+        if (hmi::gate_round(gate, {wired, pressed, machine_busy, state.armed, board::now_ms()})) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too
         {
             // the top speed of the spindle the machine carries (the server says it): an order for more turns is cut to it or refused
             xSemaphoreTake(g_lock, portMAX_DELAY);
@@ -1103,6 +1216,11 @@ extern "C" void app_main() {
                 g_jog->release();
             }
         }
+        if (g_card_loaded.exchange(false)) {
+            board::lvgl_lock();
+            refresh_job();
+            board::lvgl_unlock();
+        }
         if (g_touch_dropped.exchange(false)) note(hmi::ScreenNote::Busy);   // a touch did not fit in the queue: the operator is told, not left to guess
         ui::Request r;
         while (xQueueReceive(g_requests, &r, 0) == pdTRUE) {
@@ -1122,7 +1240,8 @@ extern "C" void app_main() {
                     r.what = ui::What::Action;
                 } else if (r.what == ui::What::JogPlace && r.index >= 0 && r.index < hmi::JogPanel::kPlaces) {
                     if (r.save) {
-                        g_jog->save_place(static_cast<std::size_t>(r.index));  // keeping a place moves nothing
+                        // keeping a place moves nothing; a place the panel does not know is not kept
+                        g_jog_note = g_jog->save_place(static_cast<std::size_t>(r.index)) ? std::string() : std::string(jog_refusal_text(hmi::JogRefusal::Unknown));
                         refresh_jog();
                     } else if (g_jog->has_place(static_cast<std::size_t>(r.index))) {
                         r.action = {hmi::Kind::Jog, hmi::jog_goto_id(r.index)};
@@ -1173,6 +1292,11 @@ extern "C" void app_main() {
                     ui::ask(nullptr, g_settings);
                     break;
                 case ui::What::Confirm: {
+                    if (g_editor.busy() && g_settings.settings_block_running && (state.armed || machine_busy)) {
+                        g_editor.cancel();  // a job started while the question was open
+                        set_note(hmi::settings_text(hmi::ST::RoRunning, g_settings.language));
+                        break;
+                    }
                     if (g_editor.busy()) {
                         // the answer to the question of a change of a setting of the server: the request goes to the task of the link only when the editor gives it and it passes its last check
                         hmi::Request to_send;
@@ -1183,10 +1307,7 @@ extern "C" void app_main() {
                             xSemaphoreGive(g_lock);
                             ServerJob job;
                             job.what = ServerJob::Do::SettingWrite;
-                            if (xQueueSend(g_to_server, &job, 0) != pdTRUE) {
-                                g_editor.cancel();
-                                note(hmi::ScreenNote::Busy);
-                            }
+                            if (!queue_job(job)) g_editor.cancel();
                         } else if (!g_editor.busy()) {
                             set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));  // the time of the question was over: nothing was sent
                         }
@@ -1207,6 +1328,10 @@ extern "C" void app_main() {
                     {
                         // a start with no job ready is answered here, before the gate asks anything
                         if (r.action.kind == hmi::Kind::Start) {
+                            if (g_card_busy.load()) {
+                                note(hmi::ScreenNote::Busy);
+                                break;
+                            }
                             xSemaphoreTake(g_lock, portMAX_DELAY);
                             const bool ready = !g_flow.start_request().path.empty();
                             xSemaphoreGive(g_lock);
@@ -1230,6 +1355,7 @@ extern "C" void app_main() {
                             g_pressed_question = g_shown_question;
                             xSemaphoreGive(g_lock);
                         }
+                        if (r.action.kind == hmi::Kind::Jog && g_jog != nullptr) g_jog_asked = g_jog->pick();
                         hmi::Decision d = gate.request(r.action, hmi::Origin::Touch, board::now_ms());
                         if (d.verdict == hmi::Verdict::NeedConfirm) {
                             // the confirmation shows the turns the spindle will really get; when they were cut the screen says so
@@ -1260,7 +1386,7 @@ extern "C" void app_main() {
                     } else if (st == nullptr) {
                         set_note(hmi::settings_text(hmi::ST::RoUnknown, g_settings.language));
                     } else {
-                        const hmi::ReadOnlyWhy why = hmi::edit_blocked_by(*st, shown_contract, g_settings, shown_role, state.armed);
+                        const hmi::ReadOnlyWhy why = hmi::edit_blocked_by(*st, shown_contract, g_settings, shown_role, state.armed || machine_busy);
                         if (why != hmi::ReadOnlyWhy::None) set_note(hmi::settings_text(hmi::read_only_text(why), g_settings.language));
                         else ui::open_setting_editor(hmi::editor_spec(*st, shown_contract, g_settings.language), g_settings);
                     }
@@ -1274,7 +1400,7 @@ extern "C" void app_main() {
                         break;
                     }
                     const hmi::SValue chosen = st->type == hmi::SType::Boolean ? hmi::SValue::of_bool(r.flag) : hmi::SValue::of_int(r.number);
-                    const hmi::EditStartResult began = hmi::start_edit(g_editor, shown_contract, g_settings, shown_role, state.armed, r.setting, chosen, board::now_ms());
+                    const hmi::EditStartResult began = hmi::start_edit(g_editor, shown_contract, g_settings, shown_role, state.armed || machine_busy, r.setting, chosen, board::now_ms());
                     if (began.result == hmi::EditStart::ReadOnly) set_note(hmi::settings_text(hmi::read_only_text(began.why), g_settings.language));
                     else if (began.result == hmi::EditStart::BadValue) set_note(hmi::problem_text(began.guard == hmi::WriteGuard::WrongType ? hmi::InputProblem::Whole : hmi::InputProblem::Number, *st, g_settings.language));
                     else if (began.result == hmi::EditStart::Busy) note(hmi::ScreenNote::Busy);
@@ -1302,8 +1428,13 @@ extern "C" void app_main() {
                         ServerJob job;
                         job.what = by_server ? ServerJob::Do::ResumeFrom : ServerJob::Do::Create;
                         job.stops = r.stops;
-                        xQueueSend(g_to_server, &job, 0);
-                        note(hmi::ScreenNote::GoingOn);
+                        if (queue_job(job)) {
+                            note(hmi::ScreenNote::GoingOn);
+                        } else if (by_server) {
+                            xSemaphoreTake(g_lock, portMAX_DELAY);
+                            g_flow.resume_failed();
+                            xSemaphoreGive(g_lock);
+                        }
                         refresh_job();
                     } else {
                         set_note(hmi::reason_note(why, g_settings.language));
@@ -1326,21 +1457,14 @@ extern "C" void app_main() {
                     ui::show_card(board::sd_list(), g_settings);
                     break;
                 case ui::What::OpenCard: {
-                    std::string text, why;
-                    xSemaphoreTake(g_lock, portMAX_DELAY);
-                    bool ok = board::sd_read(r.file, text, 512 * 1024) && g_flow.choose(r.file, text, why);
-                    if (ok) {
-                        // the tool table of the same name, when the card has one
-                        std::string base = r.file;
-                        const std::size_t dot = base.rfind('.');
-                        if (dot != std::string::npos) base.resize(dot);  // a name with no dot (a card that lists one) is kept whole
-                        std::string tools;
-                        if (hmi::kind_of_file(r.file) != hmi::FileKind::Gcode) board::sd_read(base + (hmi::kind_of_file(r.file) == hmi::FileKind::Route ? ".rtd" : ".dtd"), tools, 64 * 1024);
-                        g_flow.set_tools(tools);
+                    if (g_card_busy.exchange(true)) {
+                        note(hmi::ScreenNote::Busy);
+                        break;
                     }
+                    xSemaphoreTake(g_lock, portMAX_DELAY);
+                    std::snprintf(g_card_file, sizeof g_card_file, "%s", r.file);
                     xSemaphoreGive(g_lock);
-                    if (ok) note(hmi::ScreenNote::File, r.file); else if (why.empty()) note(hmi::ScreenNote::Unreadable); else set_note(hmi::reason_note(why, g_settings.language));
-                    if (ok) refresh_job();
+                    if (g_card_task != nullptr) xTaskNotifyGive(g_card_task);
                     break;
                 }
                 case ui::What::ToggleTool: {
@@ -1362,10 +1486,19 @@ extern "C" void app_main() {
                     else if (r.what == ui::What::InspectPreset) { g_arg_preset = r.preset; job.what = ServerJob::Do::Preset; }
                     else job.what = ServerJob::Do::Calibrate;
                     xSemaphoreGive(g_lock);
-                    xQueueSend(g_to_server, &job, 0);
+                    if (!queue_job(job) && job.what == ServerJob::Do::Inspect) {
+                        xSemaphoreTake(g_lock, portMAX_DELAY);
+                        g_quality_running = false;  // no check is on its way
+                        g_quality_new = true;
+                        xSemaphoreGive(g_lock);
+                    }
                     break;
                 }
                 case ui::What::SendJob: {
+                    if (g_card_busy.load()) {  // the job would be the one of the file before
+                        note(hmi::ScreenNote::Busy);
+                        break;
+                    }
                     xSemaphoreTake(g_lock, portMAX_DELAY);
                     // a drilling file with every tool off while a routing file waits: the routing is the job
                     const bool moved_on = g_flow.nothing_to_do() && g_flow.skip_empty();
@@ -1383,7 +1516,7 @@ extern "C" void app_main() {
                     ServerJob job;
                     job.what = ServerJob::Do::Create;
                     job.stops = r.stops;
-                    xQueueSend(g_to_server, &job, 0);
+                    queue_job(job);
                     break;
                 }
             }
@@ -1407,7 +1540,7 @@ extern "C" void app_main() {
             if (write_ready) {
                 g_editor.on_result(write_result, board::now_ms());
                 set_note(hmi::save_text(write_result, write_setting, g_settings.language, g_settings));  // saved, refused (not an administrator, writing off, a bad value) or not sent (no answer)
-                if (write_result.kind == hmi::SaveKind::Saved) g_reread.store(true);
+                if (write_result.kind == hmi::SaveKind::Saved || write_result.kind == hmi::SaveKind::Unknown) g_reread.store(true);
             }
             if (g_editor.tick(board::now_ms())) set_note(hmi::settings_text(hmi::ST::GaveUp, g_settings.language));
         }
@@ -1448,11 +1581,7 @@ extern "C" void app_main() {
         // the machine counts as armed while the job of this screen runs or waits for the operator
         state.armed = g_flow.stage() == hmi::Stage::Running || g_flow.stage() == hmi::Stage::Waiting;
         // a job of another program on the machine (the fleet shows a job on it, or it is busy or waiting) also blocks the moves by hand
-        machine_busy = false;
-        for (const hmi::MachineRow& m : fleet.machines)
-            if (m.id == g_settings.server_machine && (!m.job_id.empty() || m.state == "busy" || m.state == "waiting")) machine_busy = true;
-        for (const hmi::WorkMachine& w : fleet.work)
-            if (w.id == g_settings.server_machine && !w.job.empty()) machine_busy = true;
+        machine_busy = hmi::machine_has_job(fleet, g_settings.server_machine);
         // over for good: finished well, or stopped or failed (kept to go on from). A job that left the machine and that the server has not been asked about is neither
         const bool over = g_flow.settled();
         const bool ended_well = g_flow.ended_well();
@@ -1502,10 +1631,14 @@ extern "C" void app_main() {
         const bool contract_redraw = g_settings.settings_contract && (contract_changed || static_cast<int>(g_settings.language) != shown_lang);
         hmi::PageView contract_page;
         if (contract_redraw) {
-            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed, &hmi::screen_writable_keys());
+            contract_page = hmi::build_page(shown_contract, g_settings, g_settings.language, shown_role, state.armed || machine_busy, &hmi::screen_writable_keys());
             shown_lang = static_cast<int>(g_settings.language);
         }
         board::lvgl_lock();
+        if (state.stale != g_data_old) {
+            g_data_old = state.stale;
+            refresh_jog();
+        }
         if (!stage_window.empty()) ui::show_stage(stage_window, g_settings);
         ui::show(state, g_settings);
         if (fleet_new || state.stale != fleet_stale_shown) ui::show_fleet(fleet, g_settings, state.stale);

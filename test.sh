@@ -20,6 +20,15 @@ $PY -m unittest discover -s tools -p "test_*.py" || exit 1
 if [ -f tools/make_locales.py ]; then $PY tools/make_locales.py --check || exit 1; fi
 $PY tools/make_architecture.py --check || exit 1
 $PY tools/make_structure.py --check --readmes || exit 1
+$PY tools/third_party_notices.py --check || exit 1
+$PY tools/changelog_pr_check.py --base origin/main || exit 1
+# the copies of the server can only be compared with the server beside this repository
+if [ -d ../EH3D-SERVER ]; then
+    $PY tools/gen_settings_contract.py --check --against-server || exit 1
+    $PY tools/gen_server_errors.py --check --against-server || exit 1
+else
+    echo "NOT CHECKED: the copies of the server, EH3D-SERVER is not beside this repository"
+fi
 cmake -S tests -B build/host || exit 1
 cmake --build build/host || exit 1
 ctest --test-dir build/host -C Debug --output-on-failure

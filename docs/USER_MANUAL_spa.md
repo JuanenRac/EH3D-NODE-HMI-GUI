@@ -84,6 +84,7 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | Velocidad máxima (0: nunca), pedida, `clip` o `refuse`. |
 | `drill_format` | `ask` | Formato de archivos de taladrado que no declaran ninguno. |
 | `hw_stop_required` | `on` | Exigir la entrada de paro cableada. |
+| `hw_stop_gpio` | `-1` | GPIO del botón de parada (2..5, 28..33, 46..53); `-1`: el pin elegido al compilar la imagen. La lista de pines no está confirmada: hay que comprobarla en una placa contra el esquema del módulo. |
 | `hw_stop_normally_open` | `off` | Contacto del botón de paro normalmente abierto en vez de cerrado. |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | Enlace inactivo y antigüedad de los datos. |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | Reintentos de una parada que no llegó. |
@@ -92,6 +93,19 @@ Una línea `clave = valor` en `hmi.cfg`; un valor erróneo se informa y queda el
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | Sin movimiento durante un trabajo, límites, subir Z antes. |
 | `jog_board_z_mm` | `0` | Profundidad de la placa bajo el origen; 0: Z no se mueve a mano. |
 | `rack_places / rack_check` | `1-14 / on` | Posiciones del cambiador y su comprobación. |
+| `table_width_mm / table_depth_mm` | `0 / 0` | Tamaño de la mesa; 0: el del servidor. |
+| `server_timeout_s / server_retries` | `15 / 2` | Tiempo de un intento e intentos tras un fallo de red. |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | Ficha del trabajo, encadenado de la barra, ventana entre programas. |
+| `clock_utc_offset_min` | `0` | Minutos desde UTC de la hora de fin. |
+| `volume_percent` | `60` | Volumen de los avisos. |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | Avisos: fin del trabajo, cambio de herramienta, fin del taladrado. |
+| `sound_check_ok / sound_check_bad` | `off / off` | Avisos de la comprobación visual. |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | Pasos del movimiento manual, el inicial, flecha mantenida. |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | Velocidades del movimiento manual, mm/min. |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | Tramo de la flecha mantenida, altura para cruzar la placa, bajada bajo ella (mm). |
+| `settings_contract / settings_poll_s` | `on / 600` | Leer los ajustes del servidor. |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | Vista ligera de esos ajustes; sin cambios mientras hay trabajo. |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | Se leen, pero **todavía no tienen efecto**: la pantalla no se atenúa. |
 
 ## Seguridad y comportamiento de parada
 

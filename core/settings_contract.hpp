@@ -626,7 +626,8 @@ inline Request write_request(const Setting& s, const SValue& value, bool confirm
 }
 
 /// What became of a change that was sent.
-enum class SaveKind { Saved, NeedsWeakConfirm, Refused, Unreachable };
+/// `Unreachable`: nothing left the screen. `Unknown`: the change may or may not have been made (the answer was lost, or it does not say it is about this setting).
+enum class SaveKind { Saved, NeedsWeakConfirm, Refused, Unreachable, Unknown };
 
 struct SaveResult {
     SaveKind kind = SaveKind::Unreachable;
@@ -641,7 +642,8 @@ struct SaveResult {
 inline SaveResult interpret_save(const Setting& s, bool reached, CallError error, const Response& r) {
     SaveResult out;
     if (!reached) {
-        out.kind = SaveKind::Unreachable;
+        // only a call that never had a server to go to, or a client to make it, is known to have sent nothing
+        out.kind = error == CallError::NoServer || error == CallError::Client ? SaveKind::Unreachable : SaveKind::Unknown;
         out.error = error;
         return out;
     }
@@ -654,10 +656,16 @@ inline SaveResult interpret_save(const Setting& s, bool reached, CallError error
         return out;
     }
     if (r.status == 200) {
+        // the security page answers what it did in `changed`; the route of server.cfg answers flat. Either way it names the setting: an answer that does not is no proof of this change
+        const Json* changed = j.get("changed");
+        const std::string said_key = changed != nullptr && changed->type == Json::Type::Object ? changed->str("key") : j.str("key");
+        if (said_key != s.key) {
+            out.kind = SaveKind::Unknown;
+            out.code = "bad_answer";
+            return out;
+        }
         out.kind = SaveKind::Saved;
         out.restart_required = s.apply == Apply::Restart;
-        // the security page answers what it did in `changed`; the route of server.cfg answers flat
-        const Json* changed = j.get("changed");
         const Json* rr = changed != nullptr && changed->type == Json::Type::Object ? changed->get("restart_required") : j.get("restart_required");
         if (rr != nullptr && rr->type == Json::Type::Bool) out.restart_required = rr->b;
         return out;

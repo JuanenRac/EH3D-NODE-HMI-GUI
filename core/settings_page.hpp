@@ -267,6 +267,7 @@ inline std::string save_text(const SaveResult& r, const Setting& s, Lang l, cons
             const std::string known = server_error_text(code, l);
             return fill(settings_text(ST::Refused, l), {{"why", known.empty() ? (r.detail.empty() ? r.code : r.code + ": " + r.detail) : known}});
         }
+        case SaveKind::Unknown: return fill(settings_text(ST::Unsure, l), {{"why", r.error == CallError::None ? r.code : call_error_text(r.error, cfg, l)}});
         default: return fill(settings_text(ST::NotSent, l), {{"why", call_error_text(r.error, cfg, l)}});
     }
 }

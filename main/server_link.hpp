@@ -54,4 +54,7 @@ void set_verdict(hmi::Health verdict);
 /// Names this screen to the server: `name/version` goes in the headers User-Agent and X-EH3D-Client of every request. Call it once, before the tasks start.
 void set_client(const std::string& client);
 
+/// Keeps the pinned key of HTTPS (`server_pin`). Call it once, before the tasks start.
+void set_pin(const std::string& pin);
+
 }  // namespace srvlink

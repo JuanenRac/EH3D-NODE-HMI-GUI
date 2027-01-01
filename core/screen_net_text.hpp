@@ -17,7 +17,7 @@
 namespace hmi {
 namespace net {
 
-enum class N : unsigned { NoRadio, NotSet, Joining, Joined, Failed, SetUp, Name, Password, Save, Forget, Cancel, BadName, BadPassword, Count };
+enum class N : unsigned { NoRadio, NotSet, Joining, Joined, Failed, SetUp, Name, Password, Save, Forget, Cancel, BadName, BadPassword, NotStored, Count };
 
 inline const Row& net_row(N n) {
     static const std::array<Row, static_cast<std::size_t>(N::Count)> rows = {{
@@ -34,11 +34,15 @@ inline const Row& net_row(N n) {
         {"Cancel", "Cancelar", "Annulla", "Abbrechen", "Annuler", "Cancelar", "取消", "キャンセル"},
         {"Network name: 1 to 32 bytes.", "Nombre de la red: de 1 a 32 bytes.", "Nome della rete: da 1 a 32 byte.", "Netzwerkname: 1 bis 32 Byte.", "Nom du réseau : 1 à 32 octets.", "Nome da rede: de 1 a 32 bytes.", "网络名称：1 到 32 字节。", "ネットワーク名：1-32 バイト。"},
         {"Password: 8 to 63 characters, or none.", "Contraseña: de 8 a 63 caracteres, o ninguna.", "Password: da 8 a 63 caratteri, o nessuna.", "Passwort: 8 bis 63 Zeichen oder keines.", "Mot de passe : 8 à 63 caractères, ou aucun.", "Palavra-passe: de 8 a 63 caracteres, ou nenhuma.", "密码：8 到 63 个字符，或留空。", "パスワード：8-63 文字、または空欄。"},
+        {"The network could not be stored: it is used until the next restart.", "No se pudo guardar la red: se usa hasta el próximo reinicio.", "Impossibile salvare la rete: viene usata fino al prossimo riavvio.", "Das Netzwerk konnte nicht gespeichert werden: Es gilt bis zum nächsten Neustart.", "Le réseau n'a pas pu être enregistré : il sert jusqu'au prochain redémarrage.", "Não foi possível guardar a rede: é usada até ao próximo reinício.", "无法保存网络：仅在下次重启前使用。", "ネットワークを保存できませんでした。次の再起動まで使います。"},
     }};
     return rows[static_cast<std::size_t>(n)];
 }
 
 inline const char* net_text(N n, Lang l) { return pick(net_row(n), l); }
+
+/// The sentence for a network that was not kept as asked (not for `Credentials::Ok`).
+inline N problem_of(Credentials c) { return c == Credentials::BadName ? N::BadName : c == Credentials::NotStored ? N::NotStored : N::BadPassword; }
 
 /// The line of the card: what the network is doing, with its name and the address when there is one.
 inline std::string status_line(Status s, const std::string& name, const std::string& address, Lang l) {

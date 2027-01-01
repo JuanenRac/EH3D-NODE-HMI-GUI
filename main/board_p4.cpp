@@ -66,15 +66,16 @@ bool read_file(const std::string& path, std::string& out, std::size_t max_bytes)
     return ok;
 }
 
-bool read_hardware_stop(bool& wired, bool& closed) {
-    static bool configured = false;
-    wired = CONFIG_HMI_HW_STOP_GPIO >= 0;
+bool read_hardware_stop(int pin_setting, bool& wired, bool& closed) {
+    static int configured = -1;
+    const int number = pin_setting >= 0 ? pin_setting : CONFIG_HMI_HW_STOP_GPIO;
+    wired = number >= 0;
     closed = false;
     if (!wired) return true;
-    const gpio_num_t pin = static_cast<gpio_num_t>(CONFIG_HMI_HW_STOP_GPIO);
-    if (!configured) {
+    const gpio_num_t pin = static_cast<gpio_num_t>(number);
+    if (configured != number) {
         gpio_config_t cfg = {};
-        cfg.pin_bit_mask = 1ULL << (pin < 0 ? 0 : static_cast<int>(pin));  // `wired` is false for -1: this keeps the compiler quiet
+        cfg.pin_bit_mask = 1ULL << (number < 0 ? 0 : number);  // `wired` is false for -1: this keeps the compiler quiet
         cfg.mode = GPIO_MODE_INPUT;
 #if CONFIG_HMI_HW_STOP_ACTIVE_LOW
         cfg.pull_up_en = GPIO_PULLUP_ENABLE;
@@ -82,7 +83,7 @@ bool read_hardware_stop(bool& wired, bool& closed) {
         cfg.pull_down_en = GPIO_PULLDOWN_ENABLE;
 #endif
         if (gpio_config(&cfg) != ESP_OK) return false;  // asked again on the next read
-        configured = true;
+        configured = number;
     }
     const int level = gpio_get_level(pin);
 #if CONFIG_HMI_HW_STOP_ACTIVE_LOW

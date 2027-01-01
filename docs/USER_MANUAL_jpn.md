@@ -84,6 +84,7 @@ GET  /api/v1/settings/values
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | 最高回転数（0 は禁止）、要求値、`clip` か `refuse`。 |
 | `drill_format` | `ask` | 形式を宣言しない穴あけファイルの形式。 |
 | `hw_stop_required` | `on` | 停止入力の配線を必須にする。 |
+| `hw_stop_gpio` | `-1` | 停止ボタンの GPIO（2..5、28..33、46..53）。`-1`: イメージのビルド時に選んだピン。このピンの一覧は未確認です。実際の基板で、モジュールの回路図と照らして確認してください。 |
 | `hw_stop_normally_open` | `off` | 停止ボタンの接点が常時閉ではなく常時開。 |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | リンクの無通信とデータの古さ。 |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | 届かなかった停止の再試行。 |
@@ -92,6 +93,19 @@ GET  /api/v1/settings/values
 | `jog_block_running / jog_limits / jog_safe_z` | `on / on / on` | ジョブ中は移動禁止、限界、先に Z を上げる。 |
 | `jog_board_z_mm` | `0` | 原点より下の基板面の深さ。0 なら Z は手動で動きません。 |
 | `rack_places / rack_check` | `1-14 / on` | 工具交換の位置と確認。 |
+| `table_width_mm / table_depth_mm` | `0 / 0` | テーブルの寸法。0：サーバーの値。 |
+| `server_timeout_s / server_retries` | `15 / 2` | 1回の試行時間と、通信失敗後の再試行回数。 |
+| `tool_bar / rack_chain / stage_window` | `on / on / on` | 作業カード、ツールバーの連結、プログラム間の画面。 |
+| `clock_utc_offset_min` | `0` | 終了時刻のUTCからの分。 |
+| `volume_percent` | `60` | 通知の音量。 |
+| `sound_finish / sound_tool_change / sound_stage` | `off / off / off` | 通知：作業終了、工具交換、穴あけ終了。 |
+| `sound_check_ok / sound_check_bad` | `off / off` | 目視検査の通知。 |
+| `jog_steps / jog_step / jog_continuous` | `0.01, 0.1, 1, 10, 50 / 1 / off` | 手動移動の刻み、最初の値、矢印の長押し。 |
+| `jog_speed_slow / jog_speed_medium / jog_speed_fast / jog_speed` | `300 / 1200 / 3000 / medium` | 手動移動の速度（mm/分）。 |
+| `jog_chunk_mm / jog_clearance_mm / jog_below_board_mm` | `2 / 5 / 0` | 長押しの区間、基板を越える高さ、基板より下の深さ（mm）。 |
+| `settings_contract / settings_poll_s` | `on / 600` | サーバーの設定を読む。 |
+| `settings_values / settings_values_poll_s / settings_block_running` | `on / 30 / on` | その簡易表示。作業中は変更不可。 |
+| `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent`, `server_mdns` | — | 読み込みますが、**まだ効果はありません**。画面は暗くなりません。 |
 
 ## 安全と停止時の動作
 

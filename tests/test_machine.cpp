@@ -42,6 +42,7 @@ static void kinds_from_text() {
 
 static void only_a_cnc_machine_has_a_spindle() {
     CHECK(controls_for(MachineKind::Cnc).spindle);
+    CHECK(!controls_for(MachineKind::Cnc).spindle_order);  // no route of the server starts a spindle: the button asks nothing
     CHECK(!controls_for(MachineKind::Laser).spindle);
     CHECK(!controls_for(MachineKind::PickAndPlace).spindle);
     // the page and the notices of the visual check of the board belong to the CNC machine only

@@ -3,7 +3,7 @@
 // Copyright (C) 2026 JuanenRac (Electro Hobby 3D) <electrohobby3d@gmail.com>
 // GPL-3.0-or-later - see LICENSE
 // =============================================================================
-// EH3D-NODE-HMI-GUI - host tests of the settings of the server drawn from its contract: the copy the screen carries (183 settings in 18 groups), the live document and what the screen does
+// EH3D-NODE-HMI-GUI - host tests of the settings of the server drawn from its contract: the copy the screen carries (185 settings in 18 groups), the live document and what the screen does
 // when it is not one it understands, the control of each type, what is checked before anything is sent, who may change what on a touch screen next to a machine, the steps of a change
 // (twice for a risky setting, a third time for a value the server calls looser than recommended, never by voice), the answers of the server by code, the texts in the eight languages
 // of the tables and a seeded storm of failures against a simulated server. The clock is a number and the seed is fixed, so every run is the same.
@@ -168,7 +168,7 @@ static Loaded live_loaded(const Contract& c, const std::map<std::string, SValue>
 static void the_copy() {
     const Contract& c = embedded_contract();
     CHECK(c.schema == kContractSchema);
-    CHECK(c.settings.size() == 183 && kContractCopySettingCount == 183);
+    CHECK(c.settings.size() == 185 && kContractCopySettingCount == 185);
     CHECK(c.groups.size() == 18 && kContractCopyGroupCount == 18);
     std::set<std::string> keys, groups;
     for (const ContractGroup& g : c.groups) {
@@ -190,7 +190,7 @@ static void the_copy() {
             ++policy;
             CHECK(has_trusted_route(s) && s.role == "admin" && s.scope == "admin:policy");
             CHECK(s.type == SType::Boolean || s.type == SType::Integer);
-            CHECK(s.risk == Risk::Security || s.risk == Risk::Exposure || s.risk == Risk::Machine);  // all the keys of the security page are risky: each asks twice
+            CHECK(is_high_risk(s));  // all the keys of the security page are risky: each asks twice
             CHECK(s.confirm_when_looser);
         } else if (s.via == "api") {
             ++api;
@@ -206,7 +206,7 @@ static void the_copy() {
         if (s.type == SType::Boolean && s.has_default) CHECK(s.def.kind == SValue::Kind::Bool);
         if (s.type == SType::Integer && s.has_default) CHECK(s.def.kind == SValue::Kind::Int);
     }
-    CHECK(policy == 45 && api == 45 && file == 93);  // 45 through the settings route: 11 that take any value and 34 limits that the server lets a client only lower
+    CHECK(policy == 47 && api == 45 && file == 93);  // 45 through the settings route: 11 that take any value and 34 limits that the server lets a client only lower
     // the keys the screen reasons about are there with the type it expects
     const Setting* body = c.find("max_body_mb");
     CHECK(body != nullptr && body->type == SType::Integer && body->min == 1 && body->max == 256 && body->unit == "megabytes");
@@ -224,7 +224,7 @@ static void the_copy() {
     CHECK(grouped.size() == 18);
     std::size_t total = 0;
     for (const SettingsGroup& g : grouped) total += g.settings.size();
-    CHECK(total == 183);
+    CHECK(total == 185);
     CHECK(grouped[0].id == c.groups[0].id && grouped[0].id == "network");
 }
 
@@ -247,7 +247,7 @@ static void the_round_trip() {
     const Loaded l = load_contract(true, CallError::None, answer(200, contract_json(copy, kContractSchema, values)));
     CHECK(l.live && l.why.empty() && l.server_version == "0.2.0");
     CHECK(l.values.size() == 5 && l.values.at("max_body_mb").n == 8 && !l.values.at("network_open").b && l.values.at("auth_extra_apps").list.size() == 2 && l.values.at("mdns_name").s == "eh3d");
-    CHECK(l.contract.settings.size() == 183);
+    CHECK(l.contract.settings.size() == 185);
 }
 
 // ---- documents the screen does not draw ---------------------------------------------------------------------------------------------------------
@@ -283,7 +283,7 @@ static void loading_the_live_contract() {
     const Contract& copy = embedded_contract();
     // nobody answered, the answer was too long, a refusal, an answer that is no document: the copy of the screen, read only, and the reason
     Loaded l = load_contract(false, CallError::NoAnswer, Response());
-    CHECK(!l.live && l.why == "unreachable" && l.contract.settings.size() == 183 && l.values.empty());
+    CHECK(!l.live && l.why == "unreachable" && l.contract.settings.size() == 185 && l.values.empty());
     l = load_contract(false, CallError::NoServer, Response());
     CHECK(!l.live && l.why == "unreachable");
     l = load_contract(false, CallError::TooLong, Response());
@@ -301,7 +301,7 @@ static void loading_the_live_contract() {
     l = load_contract(true, CallError::None, answer(200, "<html>a router</html>"));
     CHECK(!l.live && l.why == "shape");
     l = load_contract(true, CallError::None, answer(200, contract_json(copy, "eh3d.settings.contract/2")));
-    CHECK(!l.live && l.why == "newer" && l.contract.settings.size() == 183);
+    CHECK(!l.live && l.why == "newer" && l.contract.settings.size() == 185);
     l = load_contract(true, CallError::None, answer(200, "{\"schema\":\"eh3d.settings.contract/1\",\"groups\":[],\"settings\":[{\"key\":\"a\"}]}"));
     CHECK(!l.live && l.why == "shape");
     // the reasons are told in the language of the operator
@@ -443,8 +443,11 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Saved && r.restart_required);  // the server says so
     r = interpret_save(later, true, CallError::None, answer(200, "{\"changed\":{\"key\":\"b\"}}"));
     CHECK(r.kind == SaveKind::Saved && r.restart_required);  // it does not say: the apply of the contract decides
-    r = interpret_save(now, true, CallError::None, answer(200, "{}"));
-    CHECK(r.kind == SaveKind::Saved && !r.restart_required);
+    // a 200 that does not name the setting that was sent proves nothing about it
+    for (const char* other : {"{}", "{\"changed\":5}", "{\"ok\":true}", "{\"changed\":{\"key\":\"b\"}}", "{\"key\":\"b\",\"changed\":true}"}) {
+        r = interpret_save(now, true, CallError::None, answer(200, other));
+        CHECK(r.kind == SaveKind::Unknown);
+    }
     r = interpret_save(later, true, CallError::None, answer(200, "not json"));
     CHECK(r.kind == SaveKind::Refused && r.code == "bad_answer");  // a router page that says 200 saved nothing
     r = interpret_save(later, true, CallError::None, answer(200, "<html>ok</html>"));
@@ -453,8 +456,6 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Refused);
     r = interpret_save(later, true, CallError::None, answer(200, "[1]"));
     CHECK(r.kind == SaveKind::Refused);
-    r = interpret_save(now, true, CallError::None, answer(200, "{\"changed\":5}"));
-    CHECK(r.kind == SaveKind::Saved);
     r = interpret_save(now, true, CallError::None, answer(409, "{\"error\":\"weak_confirm_required\",\"detail\":\"looser than recommended\"}"));
     CHECK(r.kind == SaveKind::NeedsWeakConfirm && r.code == "weak_confirm_required");
     r = interpret_save(now, true, CallError::None, answer(422, "{\"error\":\"bad_policy\",\"detail\":\"password_min_len: 3 is below 8\"}"));
@@ -463,8 +464,12 @@ static void the_answer_of_a_write() {
     CHECK(r.kind == SaveKind::Refused && r.code == "forbidden_scope");
     r = interpret_save(now, true, CallError::None, answer(503, "<html>gateway</html>"));
     CHECK(r.kind == SaveKind::Refused && r.code == "http_503" && r.detail.empty());
-    r = interpret_save(now, false, CallError::NoAnswer, Response());
-    CHECK(r.kind == SaveKind::Unreachable && r.error == CallError::NoAnswer);
+    for (CallError e : {CallError::NoAnswer, CallError::Broke, CallError::Send, CallError::TooLong}) {
+        r = interpret_save(now, false, e, Response());
+        CHECK(r.kind == SaveKind::Unknown && r.error == e);
+    }
+    r = interpret_save(now, false, CallError::NoServer, Response());
+    CHECK(r.kind == SaveKind::Unreachable && r.error == CallError::NoServer);
     // the sentences
     Settings cfg;
     cfg.language = Lang::Es;
@@ -477,8 +482,10 @@ static void the_answer_of_a_write() {
     CHECK(has(save_text(refused, now, Lang::En, cfg), "The server refused it: ") && save_text(refused, now, Lang::En, cfg).size() > 25);
     SaveResult odd = interpret_save(now, true, CallError::None, answer(422, "{\"error\":\"a_code_of_the_future\",\"detail\":\"x\"}"));
     CHECK(has(save_text(odd, now, Lang::En, cfg), "a_code_of_the_future: x"));  // a code the table does not have is shown as it is
-    SaveResult gone = interpret_save(now, false, CallError::NoAnswer, Response());
+    SaveResult gone = interpret_save(now, false, CallError::NoServer, Response());
     CHECK(has(save_text(gone, now, Lang::En, cfg), "Nothing was sent: "));
+    SaveResult unsure = interpret_save(now, false, CallError::TooLong, Response());
+    CHECK(has(save_text(unsure, now, Lang::En, cfg), "It is not known whether it was saved") && !has(save_text(unsure, now, Lang::En, cfg), "Nothing was sent"));
     CHECK(save_text(interpret_save(now, true, CallError::None, answer(409, "{\"error\":\"weak_confirm_required\"}")), now, Lang::En, cfg) == settings_text(ST::AskWeak, Lang::En));
 }
 
@@ -561,7 +568,7 @@ static void the_write_policy() {
         if (why_read_only(s2, true, "admin", none, false) == ReadOnlyWhy::None) ++by_default;
         if (why_read_only(s2, true, "admin", everything, false) == ReadOnlyWhy::None) ++all_open;
     }
-    CHECK(by_default == 0 && all_open == 90);  // the 45 keys of the security page and the 45 of the settings route
+    CHECK(by_default == 0 && all_open == 92);  // the 47 keys of the security page and the 45 of the settings route
 }
 
 static void a_key_of_server_cfg() {
@@ -667,7 +674,7 @@ static void the_page_of_the_copy() {
     Settings cfg;
     const PageView p = build_page(copy, cfg, Lang::En, "operator", false);
     CHECK(!p.live && p.source == "Copy kept in the screen: read only, without values" && p.why == "The server gives its settings to an administrator only.");
-    CHECK(p.groups.size() == 18 && p.row_count == 183 && p.editable_count == 0 && p.warnings.empty());
+    CHECK(p.groups.size() == 18 && p.row_count == 185 && p.editable_count == 0 && p.warnings.empty());
     for (const GroupView& g : p.groups) {
         CHECK(!g.label.empty());
         for (const RowView& r : g.rows) {
@@ -683,7 +690,7 @@ static void the_page_of_the_copy() {
     // every language shows its own labels (or the English ones when the fonts cannot draw them)
     for (std::size_t l = 0; l < kLangCount; ++l) {
         const PageView q = build_page(copy, cfg, static_cast<Lang>(l), "", false);
-        CHECK(q.row_count == 183);
+        CHECK(q.row_count == 185);
         for (const GroupView& g : q.groups) {
             CHECK(!g.label.empty());
             for (const RowView& r : g.rows) CHECK(!r.label.empty() && text_in_font(r.label.c_str()) && text_in_font(r.note.c_str()));
@@ -1059,7 +1066,7 @@ static void the_light_answer() {
     CHECK(list.has_value && list.value.kind == SValue::Kind::List && list.value.list.size() == 2 && list.truncated);
     CHECK(lv.entries.at("listen").value == SValue::of_text("127.0.0.1:18200"));
     const Loaded l = loaded_from_light(lv);
-    CHECK(l.light && !l.live && l.has_values() && l.contract.settings.size() == 183 && l.values.size() == 5);
+    CHECK(l.light && !l.live && l.has_values() && l.contract.settings.size() == 185 && l.values.size() == 5);
     CHECK(l.hidden.count("data_dir") == 1 && l.secret_keys.count("future_secret") == 1 && l.truncated.count("allowed_hosts") == 1 && l.overridden.count("slice_enabled") == 1);
     CHECK(l.values.count("data_dir") == 0 && l.values.count("future_secret") == 0);
     CHECK(l.hash == HashState::Differs && l.server_hash == kSampleHash && l.server_version == "0.2.0");
@@ -1079,7 +1086,7 @@ static void the_page_of_the_light_view() {
     cfg.settings_write_keys = "slice_enabled";
     const PageView p = build_page(l, cfg, Lang::En, "operator", false);
     CHECK(!p.live && p.source == "Values in force, read from the server (light view); texts from the copy kept in the screen (0.2.0)" && p.why.empty());
-    CHECK(p.row_count == 185 && p.editable_count == 0);  // 183 of the copy and two keys it does not know; the light view never opens a write
+    CHECK(p.row_count == 187 && p.editable_count == 0);  // 185 of the copy and two keys it does not know; the light view never opens a write
     CHECK(p.warnings.size() == 1 && p.warnings[0] == "2 settings of the server are not in the copy of the screen; they are shown read only.");  // the same contract hash: no word about it
     const RowView* hours = row_of(p, "session_hours");
     CHECK(hours != nullptr && hours->value == "12 h" && !hours->editable && !hours->not_default);
@@ -1216,7 +1223,7 @@ static void etag_and_not_modified() {
     // an unreachable server drops the held answer; the next request is whole again
     srv.down = true;
     ReadResult gone = read_settings(fetch, "operator", cfg, cache);
-    CHECK(gone.changed && !gone.loaded.light && gone.loaded.why == "unreachable" && gone.loaded.contract.settings.size() == 183 && !cache.has());
+    CHECK(gone.changed && !gone.loaded.light && gone.loaded.why == "unreachable" && gone.loaded.contract.settings.size() == 185 && !cache.has());
     srv.down = false;
     const int before = srv.light_with_tag;
     CHECK(read_settings(fetch, "operator", cfg, cache).loaded.light && srv.light_with_tag == before);
@@ -1288,7 +1295,7 @@ static void who_reads_what() {
     Fetch fn = [&none](const Request& r, Response& out, CallError& e, Conditional& c) { return none(r, out, e, c); };
     LightCache cn;
     const ReadResult rn = read_settings(fn, "", cfg, cn);
-    CHECK(!rn.loaded.light && rn.loaded.why == "unauthorized" && rn.loaded.contract.settings.size() == 183 && !cn.has());
+    CHECK(!rn.loaded.light && rn.loaded.why == "unauthorized" && rn.loaded.contract.settings.size() == 185 && !cn.has());
     // an older server without the route: the copy and the code it gave
     Fetch old = [](const Request&, Response& out, CallError& e, Conditional&) { e = CallError::None; out = Response(); out.status = 404; out.body = "{\"error\":\"not_found\"}"; return true; };
     LightCache cold;
@@ -1454,7 +1461,7 @@ static void bent_light_documents() {
         LightCache cache;
         Loaded l;
         const LightResult r = apply_light(true, CallError::None, answer(200, t), "", cache, l);
-        CHECK(l.contract.settings.size() == 183);  // there is always something to show: the answer or the copy
+        CHECK(l.contract.settings.size() == 185);  // there is always something to show: the answer or the copy
         if (r == LightResult::Fresh) { ++accepted; CHECK(l.light && l.values.count("future_secret") == 0); }
         else CHECK(!l.why.empty());
     }
@@ -1585,7 +1592,7 @@ static void the_seven_keys_are_the_ones_of_the_contract() {
         }
         if (s.secret) CHECK(screen_writable_keys().count(s.key) == 0);  // the copy has no secret today; one that appears is never sent
     }
-    CHECK(policy_keys == 45);
+    CHECK(policy_keys == 47);
 }
 
 static void the_check_of_a_value() {
@@ -1800,13 +1807,13 @@ static void a_change_from_touch_to_answer() {
         const char* says;  // in the English text of the line of the page
     };
     const Case cases[] = {
-        {1, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {1, SaveKind::Unknown, "", "It is not known whether it was saved"},
         {2, SaveKind::Refused, "forbidden", "Your role does not allow this."},
         {3, SaveKind::Refused, "settings_write_off", "Changing settings from a client is off on this server"},
         {4, SaveKind::Refused, "bad_setting", "That value does not fit this setting."},
         {5, SaveKind::Refused, "settings_file", "could not read or write its server.cfg"},
         {6, SaveKind::Refused, "bad_answer", "bad_answer"},
-        {7, SaveKind::Unreachable, "", "Nothing was sent: "},
+        {7, SaveKind::Unknown, "", "It is not known whether it was saved"},
         {8, SaveKind::Refused, "http_403", "Your role does not allow this."},
     };
     for (const Case& c : cases) {
@@ -1867,10 +1874,10 @@ static void the_end_of_a_write() {
     alien.body = "{\"key\":\"slice_enabled\",\"value\":true}";
     CHECK(finish_write(*keep, alien, true, CallError::None, answer(200, "{}")).kind == SaveKind::Refused);
     // the ordinary answers
-    const SaveResult ok = finish_write(*keep, good, true, CallError::None, answer(200, "{\"restart_required\":true}"));
+    const SaveResult ok = finish_write(*keep, good, true, CallError::None, answer(200, "{\"key\":\"keep_jobs\",\"restart_required\":true}"));
     CHECK(ok.kind == SaveKind::Saved && ok.restart_required);
     const SaveResult lost = finish_write(*keep, good, false, CallError::NoAnswer, Response());
-    CHECK(lost.kind == SaveKind::Unreachable && lost.error == CallError::NoAnswer);
+    CHECK(lost.kind == SaveKind::Unknown && lost.error == CallError::NoAnswer);
     const SaveResult denied = finish_write(*keep, good, true, CallError::None, answer(403, "{\"error\":\"forbidden\"}"));
     CHECK(denied.kind == SaveKind::Refused && denied.code == "forbidden");
     // the reasons, in the order the page says them

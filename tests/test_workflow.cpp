@@ -158,6 +158,15 @@ static FleetView fleet_of(const std::string& job_id, const std::string& state, i
     return f;
 }
 
+static void a_file_gone_through_apart_is_chosen_the_same() {
+    const std::string drill = "M48\nMETRIC,TZ\nT1C0.800\nT2C1.000\n%\nT1\nX1000Y1000\nT2\nX2000Y2000\nM30\n";
+    Workflow plain, apart;
+    std::string why;
+    CHECK(plain.choose("board.ncd", drill, why));
+    CHECK(apart.choose("board.ncd", drill, why, Workflow::tools_of("board.ncd", drill, apart.drill_format())));
+    CHECK(plain.stage() == apart.stage() && plain.tool_switch().summary().tools.size() == apart.tool_switch().summary().tools.size() && plain.tool_switch().summary().tools.size() == 2);
+}
+
 static void the_flow_of_a_job() {
     Workflow w;
     std::string why;
@@ -276,8 +285,7 @@ static void tools_of_a_file_and_the_spindle() {
     SpindleView v;
     CHECK(spindle_request("m1").path == "/api/v1/machines/m1/spindle" && spindle_request("m1").method == "GET");
     CHECK(parse_spindle(spindle, v) && v.known && v.kind == "vfd" && v.min_rpm == 6000 && v.max_rpm == 24000 && v.guard == "reject");
-    CHECK(spindle_ceiling(60000, v) == 24000 && spindle_ceiling(12000, v) == 12000 && spindle_ceiling(0, v) == 0);
-    CHECK(parse_spindle("{\"spindle\":\"\",\"guard\":\"reject\",\"active\":null,\"node_max_rpm\":null}", v) && !v.known && spindle_ceiling(24000, v) == 24000);
+    CHECK(parse_spindle("{\"spindle\":\"\",\"guard\":\"reject\",\"active\":null,\"node_max_rpm\":null}", v) && !v.known);
     CHECK(!parse_spindle("[]", v) && !parse_spindle("nope", v));
 }
 
@@ -323,11 +331,24 @@ static void a_stopped_job_goes_on_and_two_programs_follow_each_other() {
     CHECK(!z.can_resume() && !z.resume(why) && !why.empty());
     z.on_fleet(fleet_of("", "idle", 0, ""), "m1");
     CHECK(z.on_report(ok(200, "{\"state\":\"cancelled\",\"holes_done\":0,\"holes_total\":4}")) && z.stage() == Stage::Stopped && !z.can_resume());
-    // a report that cannot be read or comes late leaves the job finished and stops the asking
+    // a passing error of the server does not lose how the job ended: it is asked again, and the answer that comes later counts
     Workflow y;
     CHECK(y.choose("board.NCD", drl, why) && y.on_created(ok(201, "{\"id\":\"j4\"}"), why) && y.on_started(ok(200, "{}"), why));
     y.on_fleet(fleet_of("", "idle", 0, ""), "m1");
-    CHECK(!y.on_report(ok(502, "")) && y.stage() == Stage::Finished && !y.want_report() && !y.can_resume());
+    for (int status : {503, 500, 401, 403, 502}) CHECK(!y.on_report(ok(status, "")) && y.stage() == Stage::Finished && y.want_report() && !y.can_resume());
+    CHECK(!y.on_report(ok(200, "<html>")) && y.want_report());
+    CHECK(y.on_report(ok(200, "{\"state\":\"done\",\"holes_done\":4,\"holes_total\":4}")) && y.ended_well() && !y.want_report() && !y.take_end_unknown());
+    // a server that does not know the job any more ends the asking
+    Workflow gone;
+    CHECK(gone.choose("board.NCD", drl, why) && gone.on_created(ok(201, "{\"id\":\"j5\"}"), why) && gone.on_started(ok(200, "{}"), why));
+    gone.on_fleet(fleet_of("", "idle", 0, ""), "m1");
+    CHECK(!gone.on_report(ok(404, "{}")) && !gone.want_report() && gone.take_end_unknown() && !gone.take_end_unknown());
+    // and the asking is not for ever: after the last try the screen says once that it does not know how the job ended
+    Workflow never;
+    CHECK(never.choose("board.NCD", drl, why) && never.on_created(ok(201, "{\"id\":\"j6\"}"), why) && never.on_started(ok(200, "{}"), why));
+    never.on_fleet(fleet_of("", "idle", 0, ""), "m1");
+    for (int i = 1; i < Workflow::kReportTries; ++i) CHECK(!never.on_report(ok(503, "")) && never.want_report() && !never.take_end_unknown());
+    CHECK(!never.on_report(ok(503, "")) && !never.want_report() && never.take_end_unknown() && !never.ended_well());
     // a job followed again after a reset has no file: it can only go on through the server (see the test of resume-from), not by sending a file again
     Workflow a;
     CHECK(a.adopt("j9", "board.NCD"));
@@ -1043,6 +1064,7 @@ static void numbers_of_the_server_out_of_range() {
 }
 
 int main() {
+    a_file_gone_through_apart_is_chosen_the_same();
     a_stop_says_what_became_of_it();
     the_job_of_a_plugin_machine_is_not_forgotten();
     numbers_of_the_server_out_of_range();

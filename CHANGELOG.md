@@ -4,6 +4,45 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A Wi-Fi network that could not be stored is said (not tried on a screen):** the screen answered as if it were saved and forgot it at the next restart.
+- **The screen says when it restarted after a fault (not built or tried on a unit):** after a crash, a watchdog or a drop of the supply it says so at the start and under the version in the settings; before, it looked like any power-up.
+- **Two rules the screen never used are gone:** their tests passed without saying anything about what the screen does (the limit of the spindle is the one of the gate, the end of a jog the one of the run).
+- **The counts of the guide of the server settings are checked against the copy:** one of them was old, and a test now reads them all.
+- **A crash leaves its report in the flash (not built or tried on a unit):** the table of partitions has a new one at its end for the core dump; the table is written only by cable, so a unit gets it when it is flashed by cable.
+- **A head that cannot be read is said, and with two heads the worst one is shown (not tried on a screen or a server):** a failed reading left the same empty page as a machine with no head, and only the first head of the machine was looked at.
+- **The button of the spindle is greyed out (not tried on a screen):** it asked for a confirmation and then sent nothing, because the server has no order that starts a spindle.
+- **A test follows the order of the application loop (not tried on a screen):** what one round tells the gate is a function of its own, and the tests run it for a move confirmed after two seconds, a job of another program that starts with the question open and the stop button held down.
+- **The screen says in words a refusal of a laser job (not tried on a screen or a server):** the copy of the refusals has the new code of a laser head that is not where the job was analysed, and the fonts have its characters.
+- **A job that crosses a keep-out box is refused in words (not tried on a screen or a server):** the two refusals `keepout_crossed` and `keepout_unchecked` of the server are told in the eight languages, and the fonts have the character they need.
+- **The copies of the settings and refusals of the server are up to date (not tried on a screen or a server):** the copy the screen carries has the switch that requires `If-Match` to save a machine, the new refusals are told in the eight languages and the fonts have the characters they need.
+- **A file of the card is gone through with no lock held (not tried on a screen):** a big one held the stop and the screen while its tools were listed.
+- **The pin of the stop button can be named in `hmi.cfg` (not tried on a unit):** `hw_stop_gpio` takes a free pin of the module, so the published image can read the button without being built again or having `hw_stop_required` switched off. The pins taken are 2..5, 28..33 and 46..53; the list is not confirmed yet and has to be checked against the schematic of the module, on a board.
+- **The guides say what the firmware does:** it checks no signature of its own, the watcher of stuck builds is started by hand, and the moves by hand are sent to the server (never tried on a machine).
+- **The counts and the outcomes in the guide of the server settings are the ones of the screen:** it still counted one setting less and did not say what is shown when it is not known whether a change was saved.
+- **The version tool reads the manifest of this repository:** it asked for a file that is not here and stopped.
+- **The head of a pick and place machine has the right word in Chinese (not seen on a screen):** it was called by the word for a cutting head.
+- **The manual lists every setting, and says which do nothing yet:** `theme`, `idle_dim_s`, `link_idle_ms`, `voice_alerts`, `mic_gain_percent` and `server_mdns` are read and nothing uses them; the checklist no longer expects the screen to dim.
+- **The self-test accepts the HTTPS settings of the guide:** it failed every port but 18200; with `server_tls = on` it also no longer asks a real server in plain HTTP, which would have sent the token in the clear.
+- **The pinned key of HTTPS is set once, before the tasks start (not tried on a board):** every request wrote it while another task could be reading it.
+- **A new image is confirmed only when the screen works (not tried on a board):** 30 s of running were enough; now the screen and the link task must be going round and a stored network joined.
+- **A Wi-Fi join that fails at its start or never gets an address is tried again (not tried on a screen or a network):** it stayed like that until the next restart.
+- **A wrong bar of the tool changer is no longer sent again without it (not tried on a screen or a server):** when the server says `bad_rack` the reason is shown; the job without the bar goes only to a server that does not know the field (the code of the refusal is read).
+- **The panel that moves by hand shows dashes when the data are old (not tried on a screen):** it went on showing the last position as current with the link lost.
+- **Changes of a setting of the server (not tried on a screen or a server):** an answer lost or one that does not name the setting is told as "not known whether it was saved" and the values are read again (before, "nothing was sent", or "saved" for any 200); a job launched by another program now blocks the change, also when it starts while the question is open.
+- **Mistakes in `hmi.cfg` (not tried on a screen):** a line without `=` is no longer written to the log (it could hold the token); the problem that leaves the screen with no server is named first, without "line 0"; a `server_machine` the server would not take is refused instead of trimmed; a place of `rack_places` that does not exist is reported; the example offers only the eight languages.
+- **The scripts of the computer no longer hide a failure:** `build.bat` showed a pass with a broken build; `test.bat` and `test.sh` now run the checks CI runs (the third-party notices, the CHANGELOG, the copies of the server when it is beside the repository) and a host test left out for lack of mbedTLS is said.
+- **A laser or a pick and place machine is no longer shown as "another server" (not tried on a screen or a server):** the screen looked for the machine only in the first list of the fleet, not in the list of the plugins.
+- **Opening a file of the card no longer holds the screen or the stop (not tried on a screen or a card):** the file was read with the locks of the screen and of the stop taken; a task of its own reads it now, and no job is made or started until it is in.
+- **An order that does not fit in the queue of the link is told (not tried on a screen):** going on with a job, the next program after a drilling, a quality check and others were lost in silence; a check that did not fit stayed "running" for good.
+- **A pause no longer waits behind the readings (not tried on a screen or a machine):** it was queued for the task of the link, behind a file being sent and every reading with its timeouts; it now has a task of its own and a short timeout.
+- **The panel that moves by hand uses the machine position (not tried on a screen or a machine):** the limits of the table and of the board were worked out from the work position, so a work zero away from the zero of the machine shifted them. A server that gives no machine position leaves the panel without a place.
+- **The switch of the orders to Klipper and OctoPrint printers (not tried on a screen or a server):** the copy of the settings contract has `printer3d_lan_enabled` and the refusal `printer_lan_off` is told in the eight languages.
+- **A move by hand can be confirmed again (not tried on a screen or a machine):** with no job running, the question "move the machine?" disappeared on the next pass of the loop, so a move could only be made with `confirm_moves = off`.
+- **The confirmed move is the one that was asked:** the step, the speed and the mode are taken with the question; changing them while it is open, or while the move is on its way, no longer changes what is sent nor gets undone by the answer.
+- **The panel does not invent places (not tried on a screen or a machine):** with the size of the table unknown there are no moves in X or Y and the panel says why (before, a saved place was pulled to X0 Y0); a saved place outside the table is refused instead of moved to its edge; a place cannot be saved while the position of the head is not known.
+- **A passing error of the server no longer loses how a job ended:** it is asked again up to ten times; after that the screen says that it does not know.
+- **Rules of the stop checked on the source:** a new test fails when a request is made with the lock of the stop taken, or when an order of a job is queued without the count of stops.
+
 ## [0.2.5] - Stops that say what happened
 
 ### Before updating

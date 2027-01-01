@@ -49,7 +49,7 @@ struct RackProblem {
 };
 
 /// The places the settings define for the bar (`rack_places = 1-14` or `1,2,5-8`): the ones from 1 to 14, in order, once each. False when the text is not a list of places.
-inline bool parse_places(const std::string& text, std::vector<int>& out) {
+inline bool parse_places(const std::string& text, std::vector<int>& out, bool* dropped = nullptr) {
     std::vector<int> v;
     std::size_t i = 0;
     auto skip = [&]() { while (i < text.size() && (text[i] == ' ' || text[i] == '\t')) ++i; };
@@ -86,8 +86,10 @@ inline bool parse_places(const std::string& text, std::vector<int>& out) {
         }
     }
     std::vector<int> ok;
-    for (int p : v)
+    for (int p : v) {
         if (p >= 1 && p <= kMaxToolSlot) ok.push_back(p);
+        else if (dropped != nullptr) *dropped = true;  // a place that is not one of the bar was in the text
+    }
     std::sort(ok.begin(), ok.end());
     ok.erase(std::unique(ok.begin(), ok.end()), ok.end());
     out = ok;

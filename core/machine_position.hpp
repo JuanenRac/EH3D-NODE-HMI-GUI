@@ -22,27 +22,45 @@ inline Request work_position_request(const std::string& machine) { return {"GET"
 struct PositionView {
     bool known = false;
     double x = 0, y = 0, z = 0;
+    bool machine_known = false;          // the server said where the head is in the frame of the machine too
+    double mx = 0, my = 0, mz = 0;       // that place: what the panel that moves by hand works with (the work one has its own zero)
 };
 
 /// The largest distance from zero that is believed, in mm: a number past it is not a position of a machine.
 constexpr double kPositionLimitMm = 1000000.0;
 
-/// The `work_mm` of the answer; false (and `out` unknown) unless the three axes are numbers inside the limit. The machine position is never shown in its place: it is another frame.
-inline bool parse_work_position(const std::string& body, PositionView& out) {
-    out = PositionView{};
-    Json j;
-    if (!parse_json(body, j) || j.type != Json::Type::Object) return false;
-    const Json* work = j.get("work_mm");
-    if (!work || work->type != Json::Type::Object) return false;
-    double axis[3] = {0, 0, 0};
+/// The three axes of the object `key`; false unless all of them are numbers inside the limit.
+inline bool position_axes(const Json& j, const char* key, double (&axis)[3]) {
+    const Json* place = j.get(key);
+    if (!place || place->type != Json::Type::Object) return false;
     static const char* const names[3] = {"x", "y", "z"};
     for (int i = 0; i < 3; ++i) {
-        const Json* v = work->get(names[i]);
+        const Json* v = place->get(names[i]);
         // the comparisons are false for a number that is not one, and an infinite one is past the limit
         if (!v || v->type != Json::Type::Number || !(v->n >= -kPositionLimitMm && v->n <= kPositionLimitMm)) return false;
         axis[i] = v->n;
     }
-    out = PositionView{true, axis[0], axis[1], axis[2]};
+    return true;
+}
+
+/// The `work_mm` of the answer; false (and `out` unknown) unless the three axes are numbers inside the limit. The machine position is never shown in its place: it is another frame, kept apart
+/// in `mx`, `my`, `mz` when the server gives it.
+inline bool parse_work_position(const std::string& body, PositionView& out) {
+    out = PositionView{};
+    Json j;
+    if (!parse_json(body, j) || j.type != Json::Type::Object) return false;
+    double axis[3] = {0, 0, 0};
+    if (!position_axes(j, "work_mm", axis)) return false;
+    out.known = true;
+    out.x = axis[0];
+    out.y = axis[1];
+    out.z = axis[2];
+    if (position_axes(j, "machine_mm", axis)) {
+        out.machine_known = true;
+        out.mx = axis[0];
+        out.my = axis[1];
+        out.mz = axis[2];
+    }
     return true;
 }
 

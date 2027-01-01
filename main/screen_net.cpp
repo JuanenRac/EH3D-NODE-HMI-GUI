@@ -58,8 +58,8 @@ void load() {
 
 // Joins the stored network and tries again, with a growing wait, while it cannot be reached. It is a task of its own so that a radio that does not answer never stops the screen.
 void net_task(void*) {
-    unsigned failures = 0;
-    std::uint32_t waited_ms = 0;
+    unsigned failures = 0;  // of the radio that does not answer
+    hmi::net::JoinWatch watch;
     for (;;) {
         std::string name, password;
         bool changed = false;
@@ -73,7 +73,7 @@ void net_task(void*) {
         const hmi::net::Link link = hmi::net::choose_link({false, radio::available()}, false, !name.empty());
         if (changed) {
             failures = 0;
-            waited_ms = 0;
+            watch.reset();
         }
         if (link != hmi::net::Link::Wifi) {
             if (changed) radio::leave();
@@ -85,14 +85,15 @@ void net_task(void*) {
             continue;
         } else if (changed) {
             radio::join(name, password);
-        } else if (radio::state() == radio::State::Joined) {
-            failures = 0;
-            waited_ms = 0;
-        } else if (radio::state() == radio::State::Failed) {
-            waited_ms += 500;
-            if (waited_ms >= hmi::net::retry_wait_ms(failures + 1)) {
-                ++failures;
-                waited_ms = 0;
+        } else {
+            const radio::State now = radio::state();
+            const hmi::net::Phase phase = now == radio::State::Joined    ? hmi::net::Phase::Joined
+                                          : now == radio::State::Joining ? hmi::net::Phase::Joining
+                                          : now == radio::State::Failed  ? hmi::net::Phase::Failed
+                                                                         : hmi::net::Phase::Off;
+            if (now == radio::State::Joined) failures = 0;
+            if (watch.again(phase, 500)) {
+                if (now == radio::State::Joining) radio::leave();  // a join half way is given up before the next one
                 radio::join(name, password);
             }
         }
@@ -114,7 +115,7 @@ int wifi_command(int argc, char** argv) {
         case hmi::net::Verb::Set: {
             const hmi::net::Credentials r = save(c.name, c.password);
             if (r == hmi::net::Credentials::Ok) std::printf("saved\n");
-            else std::printf("%s\n", hmi::net::net_text(r == hmi::net::Credentials::BadName ? hmi::net::N::BadName : hmi::net::N::BadPassword, hmi::Lang::En));
+            else std::printf("%s\n", hmi::net::net_text(hmi::net::problem_of(r), hmi::Lang::En));
             return r == hmi::net::Credentials::Ok ? 0 : 1;
         }
         case hmi::net::Verb::Forget:
@@ -163,15 +164,16 @@ hmi::net::Credentials save(const std::string& name, const std::string& password)
     const hmi::net::Credentials r = hmi::net::check_credentials(name, password);
     if (r != hmi::net::Credentials::Ok) return r;
     nvs_handle_t h;
+    bool stored = false;
     if (nvs_open(kSpace, NVS_READWRITE, &h) == ESP_OK) {
-        if (nvs_set_str(h, "name", name.c_str()) == ESP_OK && nvs_set_str(h, "pass", password.c_str()) == ESP_OK) nvs_commit(h);
+        stored = nvs_set_str(h, "name", name.c_str()) == ESP_OK && nvs_set_str(h, "pass", password.c_str()) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_name = name;
     g_password = password;
     g_changed = true;
-    return r;
+    return stored ? r : hmi::net::Credentials::NotStored;
 }
 
 void forget() {

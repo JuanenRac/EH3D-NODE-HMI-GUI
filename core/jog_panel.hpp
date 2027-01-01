@@ -30,7 +30,7 @@ struct JogPos {
 enum class JogDir { XMinus, XPlus, YMinus, YPlus, ZUp, ZDown };
 
 /// Why a press did not move the machine.
-enum class JogRefusal { None, Job, Estop, Limit, RaiseZ, Unknown };
+enum class JogRefusal { None, Job, Estop, Limit, RaiseZ, Unknown, NoTable };
 
 /// What forbids a move at this moment, told by the application.
 struct JogGate {
@@ -47,6 +47,7 @@ struct JogOrder {
 struct JogLimits {
     bool enforce = true;      // false (the switch `jog_limits`): the head is not held inside the table
     bool keep_clear = true;   // false (the switch `jog_safe_z`): Z does not have to go up before the head crosses the board
+    bool table_known = true;  // false: the size of the table is not known (0 x 0), so no move in X or Y is made while the limits are on
     double x_max = 0, y_max = 0;
     double z_floor = 0;       // the deepest Z, mm below home
     double safe_z = 0;        // across the board the head must be at this depth or higher
@@ -59,12 +60,20 @@ inline JogLimits make_jog_limits(double table_w, double table_d, const Settings&
     JogLimits l;
     l.enforce = s.jog_limits;
     l.keep_clear = s.jog_safe_z;
+    l.table_known = table_w > 0 && table_d > 0;
     l.x_max = table_w > 0 ? table_w : 0;
     l.y_max = table_d > 0 ? table_d : 0;
     l.z_floor = std::max(0.0, s.jog_board_z_mm + std::max(0.0, s.jog_below_board_mm));
     l.safe_z = jog_clamp(s.jog_board_z_mm - std::max(0.0, s.jog_clearance_mm), 0.0, l.z_floor);
     return l;
 }
+
+/// The choices of the panel that decide what an arrow does: they are taken when the question of a move is asked, and the confirmed move uses them.
+struct JogPick {
+    std::size_t step = 0;
+    JogSpeed speed = JogSpeed::Medium;
+    bool continuous = false;
+};
 
 class JogPanel {
 public:
@@ -116,6 +125,13 @@ public:
     double feed() const { return feed_of(speed_); }
     double feed_of(JogSpeed s) const { return feeds_[s == JogSpeed::Slow ? 0 : (s == JogSpeed::Medium ? 1 : 2)]; }
 
+    JogPick pick() const { return JogPick{step_, speed_, continuous_}; }
+    void use(const JogPick& p) {
+        set_step(p.step);
+        set_speed(p.speed);
+        set_continuous(p.continuous);
+    }
+
     // ---- where the head is
     const JogPos& pos() const { return pos_; }
     /// True when the place of the head is known: a panel that has just started does not know it, and neither does one after a move whose result is not known. No move is made, and no
@@ -125,6 +141,12 @@ public:
     void set_pos(const JogPos& p) {
         pos_ = p;
         known_ = true;
+    }
+    /// A move that was answered: only where the head is comes from `after`; the step, the mode, the speed and the places kept since the move left stay.
+    void take_position(const JogPanel& after) {
+        pos_ = after.pos_;
+        known_ = after.known_;
+        touched_ = after.touched_;
     }
     /// The place of the head is not known (a start, or a move that may or may not have gone): nothing moves until the server has said it. The kept places stay.
     void forget() {
@@ -153,6 +175,7 @@ public:
         if (g != JogRefusal::None) return g;
         if (continuous_) {
             // an arrow that cannot move the head is not held
+            if (across(dir) && no_table()) return JogRefusal::NoTable;
             if (across(dir) && limits_.enforce && limits_.keep_clear && pos_.z > limits_.safe_z + kEps) return JogRefusal::RaiseZ;
             held_ = true;
             dir_ = dir;
@@ -198,7 +221,8 @@ public:
     /// Esc: the arrow is let go. A real machine has been sent its orders and cannot be called back.
     void stop() { held_ = false; }
 
-    /// Goes to `target` (inside the travel): Z goes up to the safe height first if the head is lower and has to move across, then across, then Z to its depth.
+    /// Goes to `target`: Z goes up to the safe height first if the head is lower and has to move across, then across, then Z to its depth. A target outside the table
+    /// is refused (never moved to the edge), and so is any move across a table of unknown size; a depth beyond the floor is cut to it.
     JogRefusal goto_pos(JogPos target, const JogGate& gate, std::vector<JogOrder>& out) {
         out.clear();
         const JogRefusal g = check(gate);
@@ -206,6 +230,9 @@ public:
         held_ = false;
         const JogPos to = limits_.enforce ? clamp(target) : target;
         double z = pos_.z;
+        const bool asks_across = std::fabs(target.x - pos_.x) > kEps || std::fabs(target.y - pos_.y) > kEps;
+        if (asks_across && no_table()) return JogRefusal::NoTable;
+        if (asks_across && (std::fabs(to.x - target.x) > kEps || std::fabs(to.y - target.y) > kEps)) return JogRefusal::Limit;
         const bool across_move = std::fabs(to.x - pos_.x) > kEps || std::fabs(to.y - pos_.y) > kEps;
         if (across_move && limits_.enforce && limits_.keep_clear && z > limits_.safe_z + kEps) {
             out.push_back(order(0, 0, limits_.safe_z - z));
@@ -223,9 +250,9 @@ public:
     JogRefusal home(const JogGate& gate, std::vector<JogOrder>& out) { return goto_pos(JogPos{}, gate, out); }
 
     // ---- the four places
-    /// Keeps the place of the head in place `i` (0..3).
+    /// Keeps the place of the head in place `i` (0..3). False, and nothing kept, while where the head is is not known.
     bool save_place(std::size_t i) {
-        if (i >= kPlaces) return false;
+        if (i >= kPlaces || !known_) return false;
         places_[i] = pos_;
         has_place_[i] = true;
         return true;
@@ -243,6 +270,7 @@ public:
 
 private:
     static bool across(JogDir d) { return d != JogDir::ZUp && d != JogDir::ZDown; }
+    bool no_table() const { return limits_.enforce && !limits_.table_known; }
     static void unit(JogDir d, double& x, double& y, double& z) {
         x = y = z = 0;
         switch (d) {
@@ -290,6 +318,7 @@ private:
     JogRefusal go(JogDir dir, double dist, JogOrder& o) {
         double ux, uy, uz;
         unit(dir, ux, uy, uz);
+        if (across(dir) && no_table()) return JogRefusal::NoTable;
         if (across(dir) && limits_.enforce && limits_.keep_clear && pos_.z > limits_.safe_z + kEps) return JogRefusal::RaiseZ;
         double dx = ux * dist, dy = uy * dist, dz = uz * dist;
         if (limits_.enforce) {
@@ -323,6 +352,9 @@ private:
     JogPos places_[kPlaces];
     bool has_place_[kPlaces] = {false, false, false, false};
 };
+
+/// Whether the panel may show the place of the head as current: it has to be known, and the data of the server not old (the same rule as the bar of the position).
+inline bool jog_place_shown(bool known, bool data_old) { return known && !data_old; }
 
 /// The `what` of the action the gate asks about for a press: `jog X -`, `jog X +`... with the distance (`jog X +1 mm`), as `order_text` of status.hpp writes it.
 inline std::string jog_order_id(JogDir d, double step_mm, bool continuous) {

@@ -10,7 +10,9 @@
 #include <string>
 #include <vector>
 
+#include "../core/loop_round.hpp"
 #include "../core/ops.hpp"
+#include "../core/restart.hpp"
 #include "../core/server_link.hpp"
 #include "../core/status.hpp"
 #include "../core/stop_latch.hpp"
@@ -29,6 +31,16 @@ static int g_failed = 0;
     } while (0)
 
 using namespace hmi;
+
+static void restarts_are_said() {
+    // an ordinary start says nothing; every other one says a sentence of its own in the eight languages
+    for (std::size_t l = 0; l < kLangCount; ++l) {
+        const Lang lang = static_cast<Lang>(l);
+        CHECK(restart_text(Restart::Ordinary, lang).empty());
+        const std::string fault = restart_text(Restart::Fault, lang), hung = restart_text(Restart::Hung, lang), power = restart_text(Restart::Power, lang);
+        CHECK(!fault.empty() && !hung.empty() && !power.empty() && fault != hung && hung != power && fault != power);
+    }
+}
 
 static void settings_file() {
     std::vector<Problem> p;
@@ -189,6 +201,15 @@ static void stop_contact() {
     CHECK(!parse_settings("", p).hw_stop_normally_open && p.empty());
     CHECK(parse_settings("hw_stop_normally_open = on", p).hw_stop_normally_open && p.empty());
     CHECK(!parse_settings("hw_stop_normally_open = maybe", p).hw_stop_normally_open && p.size() == 1);
+    // the pin of the button is named in the file, so the published image can read a stop without being built again; a pin the module uses is not taken
+    CHECK(Settings{}.hw_stop_gpio == -1);
+    p.clear();
+    CHECK(parse_settings("hw_stop_gpio = 28", p).hw_stop_gpio == 28 && p.empty());
+    CHECK(parse_settings("hw_stop_gpio = -1", p).hw_stop_gpio == -1 && p.empty());
+    for (const char* bad : {"hw_stop_gpio = 23", "hw_stop_gpio = 18", "hw_stop_gpio = 37", "hw_stop_gpio = 99", "hw_stop_gpio = x"}) {
+        p.clear();
+        CHECK(parse_settings(bad, p).hw_stop_gpio == -1 && p.size() == 1);
+    }
     // the cut wire in the middle of the work: the gate latches and refuses until the loop is closed again and the operator acknowledges
     Settings s = ready_settings();
     Gate g(s);
@@ -200,6 +221,58 @@ static void stop_contact() {
     CHECK(!g.acknowledge_release());
     g.hardware_stop(true, stop_input_pressed(true, true, s.hw_stop_normally_open));
     CHECK(g.acknowledge_release());
+}
+
+// The rounds of the application loop, 50 ms apart, as the firmware runs them: what a question lives through between the touch that asks and the touch that confirms.
+static void rounds_of_the_loop() {
+    Settings s = ready_settings();
+    const Action jog{Kind::Jog, "jog X +1 mm"};
+    GateRound in;
+    in.wired = true;
+    Action out;
+    int stops = 0;
+    const auto run = [&](Gate& g, int rounds) {
+        for (int i = 0; i < rounds; ++i) {
+            if (gate_round(g, in)) ++stops;
+            in.now_ms += 50;
+        }
+    };
+    {
+        // a move by hand confirmed after two seconds: no job runs, and the rounds in between leave the question alone
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request(jog, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        run(g, 40);
+        CHECK(g.confirm(Origin::Touch, in.now_ms, out) && out.kind == Kind::Jog);
+    }
+    {
+        // a job of another program starts while the question is open: the move does not go
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request(jog, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        in.machine_busy = true;
+        run(g, 1);
+        CHECK(!g.confirm(Origin::Touch, in.now_ms, out));
+        in.machine_busy = false;
+    }
+    {
+        // the stop button pressed with a start waiting: the machine is asked to stop once, however long the button is held, and the start is gone
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request({Kind::Start, "start job"}, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        stops = 0;
+        in.pressed = true;
+        run(g, 20);
+        CHECK(stops == 1);
+        CHECK(!g.confirm(Origin::Touch, in.now_ms, out));
+        in.pressed = false;
+        run(g, 2);
+        CHECK(stops == 1);
+        CHECK(g.request({Kind::Start, "start job"}, Origin::Touch, in.now_ms).why == Why::HardwareStop);
+    }
 }
 
 static void gate_switches() {
@@ -371,6 +444,17 @@ static void the_start_the_pause_and_the_edge_of_the_stop() {
     CHECK(g.pending());
     Action out;
     CHECK(g.confirm(Origin::Touch, 200, out) && out.kind == Kind::Start && out.what == "start job");
+    // the question of a move by hand (the jog panel) survives the same loop: it needs no armed link either, so the next pass must not take it away
+    g.link(false);
+    CHECK(g.request({Kind::Jog, "jog X +1 mm"}, Origin::Touch, 300).verdict == Verdict::NeedConfirm);
+    g.link(false);
+    CHECK(g.pending());
+    CHECK(g.confirm(Origin::Touch, 400, out) && out.kind == Kind::Jog && out.what == "jog X +1 mm");
+    // a job that starts while the question waits still blocks the move
+    CHECK(g.request({Kind::Jog, "jog X +1 mm"}, Origin::Touch, 500).verdict == Verdict::NeedConfirm);
+    g.link(true);
+    CHECK(!g.confirm(Origin::Touch, 600, out));
+    g.link(false);
     // without the confirmation of the bench the start goes at once
     Settings bench = ready_settings();
     bench.confirm_moves = false;
@@ -648,6 +732,8 @@ int main() {
     settings_file();
     gate_rules();
     stop_contact();
+    rounds_of_the_loop();
+    restarts_are_said();
     gate_switches();
     the_start_the_pause_and_the_edge_of_the_stop();
     spindle_over_the_limit();

@@ -31,7 +31,8 @@ inline Link choose_link(const Hardware& hw, bool cable_in, bool network_stored) 
     return Link::None;
 }
 
-enum class Credentials { Ok, BadName, BadPassword };
+/// What came of keeping a network. `NotStored`: the words are good and the screen joins it now, but they could not be written, so the next restart does not know them.
+enum class Credentials { Ok, BadName, BadPassword, NotStored };
 
 /// A name of 1 to 32 bytes with no control character. A password of 8 to 63 printable ASCII characters or 64 hex digits (the key itself), or nothing for an open network.
 inline Credentials check_credentials(const std::string& name, const std::string& password) {
@@ -76,6 +77,43 @@ inline std::uint32_t retry_wait_ms(unsigned failures) {
     if (failures <= 1) return 1000;
     if (failures >= 6) return 30000;
     return 1000u << (failures - 1);
+}
+
+/// How long a join may stay half way (also associated and never given an address) before it is started again.
+constexpr std::uint32_t kJoinLimitMs = 30000;
+
+/// Where the radio is, as the watch of the join sees it.
+enum class Phase { Off, Joining, Joined, Failed };
+
+/// What the task of the network has to do with a stored network, each `step_ms`: nothing while it is joined; join again after the growing wait when the join failed, also when it failed
+/// before the radio left `Off`; and after `kJoinLimitMs` when it stays half way.
+class JoinWatch {
+public:
+    bool again(Phase p, std::uint32_t step_ms) {
+        if (p == Phase::Joined) {
+            reset();
+            return false;
+        }
+        waited_ms_ += step_ms;
+        if (waited_ms_ < (p == Phase::Joining ? kJoinLimitMs : retry_wait_ms(failures_ + 1))) return false;
+        ++failures_;
+        waited_ms_ = 0;
+        return true;
+    }
+    void reset() {
+        failures_ = 0;
+        waited_ms_ = 0;
+    }
+
+private:
+    unsigned failures_ = 0;
+    std::uint32_t waited_ms_ = 0;
+};
+
+/// Whether a new firmware image may be confirmed: the loop of the screen and the task of the link went round since the last look, and, when a network is stored, it is joined.
+/// An image that never gets there stays on probation, and the next start goes back to the one before.
+inline bool image_may_be_confirmed(bool loop_alive, bool link_alive, bool network_stored, bool network_joined) {
+    return loop_alive && link_alive && (!network_stored || network_joined);
 }
 
 /// What the screen says about the network.

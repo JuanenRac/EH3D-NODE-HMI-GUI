@@ -44,6 +44,8 @@ static void the_cable_wins_and_wifi_needs_a_stored_network() {
 
 static void names_and_passwords_have_their_limits() {
   CHECK(check_credentials("taller", "12345678") == Credentials::Ok);
+  // a good network that could not be written is said as such, not as saved nor as a bad password
+  CHECK(problem_of(Credentials::NotStored) == N::NotStored && problem_of(Credentials::BadName) == N::BadName && problem_of(Credentials::BadPassword) == N::BadPassword);
   CHECK(check_credentials("open network", "") == Credentials::Ok);
   CHECK(check_credentials(std::string(32, 'a'), std::string(63, 'p')) == Credentials::Ok);
   CHECK(check_credentials("a", std::string(64, 'F')) == Credentials::Ok);
@@ -115,7 +117,33 @@ static void the_line_of_the_card_never_shows_more_than_the_name_and_the_address(
   CHECK(status_line(Status::Failed, "shop", "", Lang::Es) == "Wi-Fi  Sin conexión: shop");
 }
 
+static void a_join_that_fails_or_stays_half_way_is_tried_again() {
+  // a join that failed before the radio left Off, and one that failed: again after the wait
+  for (const Phase p : {Phase::Off, Phase::Failed}) {
+    JoinWatch w;
+    CHECK(!w.again(p, 500));
+    CHECK(w.again(p, 500));
+    CHECK(!w.again(p, 500));  // the next wait is longer
+  }
+  // associated and never given an address
+  JoinWatch half;
+  for (std::uint32_t t = 500; t < kJoinLimitMs; t += 500) CHECK(!half.again(Phase::Joining, 500));
+  CHECK(half.again(Phase::Joining, 500));
+  JoinWatch good;
+  CHECK(!good.again(Phase::Joined, 600000));
+}
+
+static void a_new_image_is_confirmed_only_when_the_screen_works() {
+  CHECK(image_may_be_confirmed(true, true, false, false));
+  CHECK(image_may_be_confirmed(true, true, true, true));
+  CHECK(!image_may_be_confirmed(true, true, true, false));  // a stored network that never connects
+  CHECK(!image_may_be_confirmed(false, true, false, false));
+  CHECK(!image_may_be_confirmed(true, false, false, false));
+}
+
 int main() {
+    a_new_image_is_confirmed_only_when_the_screen_works();
+    a_join_that_fails_or_stays_half_way_is_tried_again();
   the_cable_wins_and_wifi_needs_a_stored_network();
   names_and_passwords_have_their_limits();
   the_console_command_is_read_strictly();

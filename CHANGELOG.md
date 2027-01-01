@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A crash leaves its report in the flash (not built or tried on a unit):** the table of partitions has a new one at its end for the core dump; the table is written only by cable, so a unit gets it when it is flashed by cable.
 - **A head that cannot be read is said, and with two heads the worst one is shown (not tried on a screen or a server):** a failed reading left the same empty page as a machine with no head, and only the first head of the machine was looked at.
 - **The button of the spindle is greyed out (not tried on a screen):** it asked for a confirmation and then sent nothing, because the server has no order that starts a spindle.
 - **A test follows the order of the application loop (not tried on a screen):** what one round tells the gate is a function of its own, and the tests run it for a move confirmed after two seconds, a job of another program that starts with the question open and the stop button held down.

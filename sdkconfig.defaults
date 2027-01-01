@@ -32,3 +32,9 @@ CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 # The boot loader of the ESP32-P4 has 0x6000 bytes (from 0x2000 to the partition table at 0x8000) and with the default log level it filled all but 3 %: only warnings and errors are logged, which leaves room
 # for the next change of the boot loader without moving the partition table (docs/BUILD.md, "The room of the boot loader").
 CONFIG_BOOTLOADER_LOG_LEVEL_WARN=y
+
+# A crash leaves its report in the partition of core dumps (partitions.csv, after the others so none of them moves); idf.py coredump-info reads it. The table of partitions
+# is written only by cable.
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+CONFIG_ESP_COREDUMP_CHECKSUM_CRC32=y

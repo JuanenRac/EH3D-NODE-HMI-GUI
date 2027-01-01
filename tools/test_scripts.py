@@ -71,5 +71,17 @@ class VersionToolRule(unittest.TestCase):
         self.assertTrue((ROOT / "eh3d.project.json").is_file())
 
 
+class CrashReportRule(unittest.TestCase):
+    def test_a_crash_has_a_place_in_the_flash_and_the_other_partitions_do_not_move(self):
+        root = Path(__file__).resolve().parent.parent
+        rows = [[c.strip() for c in line.split(",")] for line in (root / "partitions.csv").read_text(encoding="utf-8").splitlines() if line.strip() and not line.startswith("#")]
+        self.assertEqual([r[0] for r in rows], ["nvs", "otadata", "phy_init", "ota_0", "ota_1", "config", "coredump"])
+        self.assertEqual(rows[-1][1:3], ["data", "coredump"])
+        sizes = [int(r[4], 16) for r in rows]
+        self.assertLessEqual(int(rows[3][3], 16) + sum(sizes[3:]), 16 * 1024 * 1024)
+        defaults = (root / "sdkconfig.defaults").read_text(encoding="utf-8").splitlines()
+        self.assertIn("CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y", defaults)
+
+
 if __name__ == "__main__":
     unittest.main()

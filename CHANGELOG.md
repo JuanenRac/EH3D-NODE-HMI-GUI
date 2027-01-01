@@ -49,6 +49,10 @@ All notable changes to this project are documented here.
 - **A passing error of the server no longer loses how a job ended:** it is asked again up to ten times; after that the screen says that it does not know.
 - **Rules of the stop checked on the source:** a new test fails when a request is made with the lock of the stop taken, or when an order of a job is queued without the count of stops.
 
+### Changed
+
+- The workflows use the current releases of the checkout, Python setup, artifact upload, artifact download and build attestation actions, the same ones other repositories of the suite use, so that no step runs on the retired Node 20 runtime.
+
 ## [0.2.5] - Stops that say what happened
 
 ### Before updating

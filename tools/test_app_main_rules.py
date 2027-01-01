@@ -150,6 +150,15 @@ class RoundRule(unittest.TestCase):
             self.assertNotIn(call, text, "a step of the round is done outside core/loop_round.hpp, where no test sees its order")
 
 
+class SpindleButtonRule(unittest.TestCase):
+    def test_a_button_that_cannot_send_is_greyed_out(self):
+        ui = (SOURCE.parent / "ui.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        made = re.findall(r"icon_button\([^;]*&g_spindle_action[^;]*\);", ui)
+        self.assertEqual(len(made), 2)
+        self.assertNotRegex(ui, r"remember_move\(icon_button\([^;]*&g_spindle_action")
+        self.assertEqual(ui.count("if (hmi::controls_for(s.machine).spindle_order) remember_move(spin); else unavailable(spin);"), 2)
+
+
 class StopPinRule(unittest.TestCase):
     def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
         self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())

@@ -492,6 +492,12 @@ const hmi::Action kJog[6] = {{hmi::Kind::Motion, "jog X -"}, {hmi::Kind::Motion,
 const hmi::Action kHome{hmi::Kind::Motion, "home"};
 hmi::Action g_spindle_action{hmi::Kind::Spindle, "spindle on", 0, hmi::Op::SpindleOn};  // the turns come from the setting `spindle_rpm`; the gate cuts them to what the spindle gives
 
+// a button of something the screen cannot send yet: it is seen, it says nothing when touched and the gate is never asked
+void unavailable(lv_obj_t* b) {
+    lv_obj_add_state(b, LV_STATE_DISABLED);
+    lv_obj_set_style_opa(b, LV_OPA_40, 0);
+}
+
 void remember_move(lv_obj_t* b) {
     if (g_move_count < 24) g_move_buttons[g_move_count++] = b;
 }
@@ -701,7 +707,8 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
             lv_obj_set_flex_flow(zcol, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_style_pad_gap(zcol, 4, 0);
             jog_arrow(zcol, "Z " LV_SYMBOL_UP, 5);
-            remember_move(icon_button(zcol, LV_SYMBOL_REFRESH, on_action, &g_spindle_action, kSlate, 84, 64));
+            lv_obj_t* spin = icon_button(zcol, LV_SYMBOL_REFRESH, on_action, &g_spindle_action, kSlate, 84, 64);
+            if (hmi::controls_for(s.machine).spindle_order) remember_move(spin); else unavailable(spin);
             jog_arrow(zcol, "Z " LV_SYMBOL_DOWN, 4);
             // the steps (the list is in hmi.cfg), the mode and the three speeds
             lv_obj_t* steps = lv_obj_create(jog);
@@ -736,7 +743,10 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         for (int i = 0; i < 6; ++i) remember_move(icon_button(jog, arrows[i], on_action, const_cast<hmi::Action*>(&kJog[i]), kSlate, 120, 80));
         remember_move(icon_button(jog, LV_SYMBOL_HOME, on_action, const_cast<hmi::Action*>(&kHome), kSlate, 120, 80));
         // only a machine with a spindle gets the button that starts it: the screen never fires a laser or starts a pick and place head
-        if (hmi::controls_for(s.machine).spindle) remember_move(icon_button(jog, LV_SYMBOL_REFRESH, on_action, &g_spindle_action, kSlate, 120, 80));
+        if (hmi::controls_for(s.machine).spindle) {
+            lv_obj_t* spin = icon_button(jog, LV_SYMBOL_REFRESH, on_action, &g_spindle_action, kSlate, 120, 80);
+            if (hmi::controls_for(s.machine).spindle_order) remember_move(spin); else unavailable(spin);
+        }
     }
 
     // job: the files of the microSD card, and the button that sends the chosen one to the server as a job

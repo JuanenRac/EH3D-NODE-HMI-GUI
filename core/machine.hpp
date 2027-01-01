@@ -19,6 +19,8 @@ enum class MachineKind { Cnc, Laser, PickAndPlace };
 struct Controls {
     /// The screen may ask the machine to turn a spindle.
     bool spindle = false;
+    /// The screen has a way to send a spindle order to the machine. It has none yet (the server has no route for it): the button of the spindle is drawn greyed out.
+    bool spindle_order = false;
     /// The screen has the page of the visual check of the board (the camera of the drill head) and says its notices. Only a drilling machine has that camera.
     bool quality_check = false;
 };

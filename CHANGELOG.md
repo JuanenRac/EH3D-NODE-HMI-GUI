@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The button of the spindle is greyed out (not tried on a screen):** it asked for a confirmation and then sent nothing, because the server has no order that starts a spindle.
 - **A test follows the order of the application loop (not tried on a screen):** what one round tells the gate is a function of its own, and the tests run it for a move confirmed after two seconds, a job of another program that starts with the question open and the stop button held down.
 - **The screen says in words a refusal of a laser job (not tried on a screen or a server):** the copy of the refusals has the new code of a laser head that is not where the job was analysed, and the fonts have its characters.
 - **A job that crosses a keep-out box is refused in words (not tried on a screen or a server):** the two refusals `keepout_crossed` and `keepout_unchecked` of the server are told in the eight languages, and the fonts have the character they need.

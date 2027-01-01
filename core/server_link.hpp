@@ -705,6 +705,7 @@ struct WorkMachine {
     std::string job;      // the id of the job it is working on, empty when none
     std::string detail;   // the plain entries of `detail` as `key value` (up to 4, the ones that raise an alarm first)
     bool attention = false;  // `latched`, `estop_latched` or `alarm` is on: the row is drawn in red
+    bool simulated = false;  // the server says this machine is only a model: nothing real moves
 };
 
 /// The machines of every plugin; they need the scope `machines:view`, and an older server has no such route.
@@ -753,11 +754,15 @@ inline bool parse_work_machines(const std::string& body, std::vector<WorkMachine
         w.job = m.str("job");
         const Json* d = m.get("detail");
         if (d && d->type == Json::Type::Object) {
+            for (const char* key : {"simulator_only", "simulated"}) {
+                const Json* v = d->get(key);
+                if (v && v->type == Json::Type::Bool && v->b) w.simulated = true;
+            }
             // two passes: the entries that raise an alarm come first, then the rest, up to four in all
             int count = 0;
             for (int pass = 0; pass < 2; ++pass) {
                 for (const auto& kv : d->o) {
-                    if (kv.first == "evidence" || kv.first == "simulator_only") continue;
+                    if (kv.first == "evidence" || kv.first == "simulator_only" || kv.first == "simulated") continue;  // said by the mark of the top bar, not as a detail
                     const bool alarm = detail::alarm_key(kv.first);
                     if (pass == 0 && alarm && detail::alarm_on(kv.second)) w.attention = true;
                     if (alarm != (pass == 0)) continue;

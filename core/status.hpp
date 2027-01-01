@@ -90,6 +90,13 @@ inline bool fleet_has_machine(const FleetView& v, const std::string& machine) {
     return false;
 }
 
+/// Whether the machine of the settings is only a model. The server says it of the machines of its plugins; one it does not say it of is not marked.
+inline bool machine_is_simulated(const FleetView& v, const std::string& machine) {
+    for (const WorkMachine& w : v.work)
+        if (w.id == machine) return w.simulated;
+    return false;
+}
+
 /// Whether the machine of the settings has work in hand, also one another program launched: a job on it, or a state that says it is busy or waiting.
 inline bool machine_has_job(const FleetView& v, const std::string& machine) {
     for (const MachineRow& m : v.machines)

@@ -66,6 +66,8 @@ lv_obj_t* g_pos = nullptr;
 lv_obj_t* g_dialog = nullptr;
 lv_obj_t* g_dialog_text = nullptr;
 lv_obj_t* g_fleet_list = nullptr;
+lv_obj_t* g_sim_mark = nullptr;  // the one mark of a machine that is only a model, in the top bar
+bool g_simulated = false;        // kept so a rebuild of the screens shows it again
 lv_obj_t* g_card_list = nullptr;
 lv_obj_t* g_srv_note = nullptr;
 lv_obj_t* g_srv_list = nullptr;
@@ -605,6 +607,14 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         lv_label_set_text(clear, LV_SYMBOL_EYE_OPEN " HTTP");
         lv_obj_set_style_text_color(clear, kAmber, 0);
     }
+    g_sim_mark = lv_label_create(top);
+    lv_label_set_text(g_sim_mark, "S");
+    lv_obj_set_style_bg_color(g_sim_mark, kAmber, 0);
+    lv_obj_set_style_bg_opa(g_sim_mark, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(g_sim_mark, kBg, 0);
+    lv_obj_set_style_radius(g_sim_mark, 6, 0);
+    lv_obj_set_style_pad_hor(g_sim_mark, 6, 0);
+    if (!g_simulated) lv_obj_add_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
     g_banner = lv_label_create(top);
     lv_obj_set_style_text_color(g_banner, kBad, 0);
 
@@ -1208,6 +1218,11 @@ void show_quality(const hmi::QualityView& q, const hmi::LightView& light, bool r
 }
 
 void show_fleet(const hmi::FleetView& fleet, const hmi::Settings& s, bool stale) {
+    g_simulated = hmi::machine_is_simulated(fleet, s.server_machine);
+    if (g_sim_mark != nullptr) {
+        if (g_simulated) lv_obj_remove_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_clean(g_fleet_list);
     const std::string old = stale ? "   " + hmi::stale_mark(s.language) : "";
     for (const auto& m : fleet.machines) {

@@ -114,6 +114,7 @@ Une ligne `clé = valeur` dans `hmi.cfg` ; une valeur fausse est signalée et le
 - Ce que l'écran dit d'un arrêt est ce que le serveur a répondu : envoyé, rien à arrêter, refusé ou non transmis. Une requête acceptée ne prouve pas que la machine s'est arrêtée. Une ligne rouge reste tant qu'aucun arrêt n'est arrivé à coup sûr.
 - Un arrêt annule aussi les ordres qui attendaient dans l'écran : un démarrage, une reprise ou un « outil changé » donnés avant et pas encore envoyés (la liaison était occupée) ne sont pas envoyés, et l'écran le dit. Si l'un d'eux était déjà en route, l'arrêt est renvoyé derrière lui.
 - Une liaison sans TLS (`server_tls = off`, d'origine) porte une marque fixe en haut, un œil et `HTTP` : le jeton et le mot de passe circulent en clair sur le réseau local.
+- Une machine que le serveur dit n'être qu'un modèle (rien de réel ne bouge) met une seule marque en haut, un `S`, tant qu'elle est la machine de l'écran.
 - Mouvements et broche demandent confirmation ; un ordre vocal toujours, et les ordres vocaux sont coupés.
 - Sans entrée d'arrêt câblée (avec `hw_stop_required`) rien ne commande la machine.
 - Une flèche maintenue n'est jamais envoyée ; un mouvement interrompu fait oublier la position à l'écran.

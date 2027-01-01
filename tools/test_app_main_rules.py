@@ -57,6 +57,14 @@ class LockRule(unittest.TestCase):
         self.assertEqual(bad, [], "a request is made while g_lock is taken: the stop waits for the server")
 
 
+class SimulatedMarkRule(unittest.TestCase):
+    def test_the_mark_of_a_model_follows_the_machine_of_the_screen(self):
+        ui = (SOURCE.parent / "ui.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        fleet = function_body(ui, "void show_fleet(")
+        self.assertIn("hmi::machine_is_simulated(fleet, s.server_machine)", fleet)
+        self.assertIn("lv_obj_remove_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN)", fleet)
+
+
 class StopWiringRule(unittest.TestCase):
     def setUp(self):
         self.text = code()

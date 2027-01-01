@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The screen says in words a refusal of a laser job (not tried on a screen or a server):** the copy of the refusals has the new code of a laser head that is not where the job was analysed, and the fonts have its characters.
 - **A job that crosses a keep-out box is refused in words (not tried on a screen or a server):** the two refusals `keepout_crossed` and `keepout_unchecked` of the server are told in the eight languages, and the fonts have the character they need.
 - **The copies of the settings and refusals of the server are up to date (not tried on a screen or a server):** the copy the screen carries has the switch that requires `If-Match` to save a machine, the new refusals are told in the eight languages and the fonts have the characters they need.
 - **A file of the card is gone through with no lock held (not tried on a screen):** a big one held the stop and the screen while its tools were listed.

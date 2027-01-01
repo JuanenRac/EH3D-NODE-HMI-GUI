@@ -5,11 +5,15 @@
 # =============================================================================
 """Tests of tools/selftest.py: the settings check and the toy server the screen talks to."""
 import contextlib
+import http.client
 import io
 import os
+import re
 import socket
+import ssl
 import tempfile
 import unittest
+from unittest import mock
 
 import selftest as st
 
@@ -29,15 +33,80 @@ def run(argv):
     return code, out.getvalue(), report
 
 
+def certificates():
+    """The test certificates of the firmware and their pins (tests/test_tls_pin.cpp)."""
+    with open(os.path.join(os.path.dirname(HERE), "tests", "test_tls_pin.cpp"), encoding="utf-8") as f:
+        source = f.read()
+    certs = {}
+    for name, body in re.findall(r"static const char kCert_(\w+)\[\] =(.*?);", source, re.S):
+        pem = "".join(re.findall(r'"([^"]*)"', body)).replace("\\n", "\n")
+        certs[name] = ssl.PEM_cert_to_DER_cert(pem.strip())
+    return certs, dict(re.findall(r'kPin_(\w+) = "([^"]+)"', source))
+
+
+@contextlib.contextmanager
+def tls_server(der):
+    """A server that shows this certificate. Yields what was written to it: nothing leaves this process."""
+    sent = []
+
+    class Sock:
+        def getpeercert(self, binary_form=False):
+            return der
+
+        def sendall(self, data):
+            sent.append(bytes(data))
+
+        def makefile(self, *a, **k):
+            return io.BytesIO(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\n{}")
+
+        def settimeout(self, value):
+            pass
+
+        def close(self):
+            pass
+
+    def connect(conn):
+        conn.sock = Sock()
+
+    with mock.patch.object(http.client.HTTPSConnection, "connect", connect):
+        yield sent
+
+
 class Https(unittest.TestCase):
-    def test_the_https_settings_of_the_guide_pass_and_nothing_goes_in_the_clear(self):
-        path = cfg_file("server_tls = on\nserver_port = 443\nserver_pin = " + "A" * 43 + "=\n")
+    def test_the_pin_is_the_one_the_firmware_computes(self):
+        certs, pins = certificates()
+        for name in ("ca", "leaf", "self"):
+            self.assertEqual(st.pin_of(certs[name]), pins[name], name)
+
+    def https(self, extra, der):
+        path = cfg_file("server_tls = on\nserver_port = 443\n" + extra)
         try:
-            code, _, report = run(["--cfg", path, "--server", "127.0.0.1:443", "--token", "secret-token-123"])
+            with tls_server(der) as sent:
+                code, out, report = run(["--cfg", path, "--server", "127.0.0.1:443", "--token", "secret-token-123", "--machine", "toy"])
         finally:
             os.unlink(path)
+        self.assertNotIn("secret-token-123", out + report)
+        return code, report, b"".join(sent)
+
+    def test_the_server_with_the_pinned_key_is_asked(self):
+        certs, pins = certificates()
+        _, report, sent = self.https("server_pin = %s\n" % pins["self"], certs["self"])
+        self.assertIn(b"GET /api/v1/fleet", sent)
+        self.assertIn(b"Bearer secret-token-123", sent)
+
+    def test_a_server_with_another_key_is_sent_nothing(self):
+        certs, pins = certificates()
+        code, report, sent = self.https("server_pin = %s\n" % pins["self"], certs["leaf"])
+        self.assertEqual(sent, b"")
         self.assertEqual(code, 0, report)
-        self.assertIn("speaks plain HTTP only", report)
+        self.assertIn("OMITIDO  real server: fleet | the key of the server's certificate is not server_pin", report)
+
+    def test_without_a_pin_nothing_is_sent(self):
+        certs, _ = certificates()
+        code, report, sent = self.https("", certs["self"])
+        self.assertEqual(sent, b"")
+        self.assertEqual(code, 0, report)
+        self.assertIn("no server_pin", report)
 
 
 def cfg_file(text):

@@ -84,7 +84,7 @@ GET  /api/v1/settings/values
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | 最高回転数（0 は禁止）、要求値、`clip` か `refuse`。 |
 | `drill_format` | `ask` | 形式を宣言しない穴あけファイルの形式。 |
 | `hw_stop_required` | `on` | 停止入力の配線を必須にする。 |
-| `hw_stop_gpio` | `-1` | 停止ボタンの GPIO（2..5、28..33、46..53）。`-1`: イメージのビルド時に選んだピン。 |
+| `hw_stop_gpio` | `-1` | 停止ボタンの GPIO（2..5、28..33、46..53）。`-1`: イメージのビルド時に選んだピン。このピンの一覧は未確認です。実際の基板で、モジュールの回路図と照らして確認してください。 |
 | `hw_stop_normally_open` | `off` | 停止ボタンの接点が常時閉ではなく常時開。 |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | リンクの無通信とデータの古さ。 |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | 届かなかった停止の再試行。 |

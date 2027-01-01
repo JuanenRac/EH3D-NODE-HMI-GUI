@@ -66,7 +66,7 @@ spindle_rpm = 12000
 spindle_over = clip
 # the number format of a drilling file that declares none: ask (the server refuses such a file), mils, inch-2.4-tz, inch-2.4-lz, metric-3.3-tz or metric-3.3-lz
 drill_format = ask
-# the GPIO of the hardware stop input: -1 (factory) the one the image was built with (none in the published images), or a free pin of the module: 2..5, 28..33, 46..53
+# the GPIO of the hardware stop input: -1 (factory) the one the image was built with (none in the published images), or a free pin of the module: 2..5, 28..33, 46..53 (list not confirmed: check it against the schematic of the module, on a board)
 hw_stop_gpio = -1
 # control the machine only while the hardware stop input is wired and released
 hw_stop_required = on

@@ -28,7 +28,7 @@ enum class SpindleOver { Clip, Refuse };
 /// How fast the panel that moves the machine by hand goes: slow, medium or fast.
 enum class JogSpeed { Slow, Medium, Fast };
 
-/// The pins a stop button may be named on: the ones the module does not use for its display, touch, sound, card, radio, USB, console or start-up straps. Not measured on a unit.
+/// The pins a stop button may be named on: the ones the module does not use for its display, touch, sound, card, radio, USB, console or start-up straps. Not confirmed: check the list against the schematic of the module, on a board.
 inline bool stop_pin_allowed(int pin) { return (pin >= 2 && pin <= 5) || (pin >= 28 && pin <= 33) || (pin >= 46 && pin <= 53); }
 
 struct Settings {

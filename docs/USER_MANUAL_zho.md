@@ -84,7 +84,7 @@ GET  /api/v1/settings/values
 | `spindle_max_rpm / spindle_rpm / spindle_over` | `24000 / 12000 / clip` | 最高转速（0 为禁止）、请求转速、`clip` 或 `refuse`。 |
 | `drill_format` | `ask` | 未声明格式的钻孔文件所用格式。 |
 | `hw_stop_required` | `on` | 要求接好急停输入。 |
-| `hw_stop_gpio` | `-1` | 停止按钮的 GPIO（2..5、28..33、46..53）；`-1`：编译映像时选定的引脚。 |
+| `hw_stop_gpio` | `-1` | 停止按钮的 GPIO（2..5、28..33、46..53）；`-1`：编译映像时选定的引脚。该引脚列表尚未确认：请在实物板上对照模块原理图核对。 |
 | `hw_stop_normally_open` | `off` | 停止按钮触点为常开而非常闭。 |
 | `link_idle_ms / stale_after_s` | `3000 / 15` | 链路空闲与数据时效。 |
 | `stop_retries / stop_retry_ms` | `10 / 1000` | 停机指令未送达时的重试。 |

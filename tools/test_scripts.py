@@ -83,5 +83,21 @@ class CrashReportRule(unittest.TestCase):
         self.assertIn("CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y", defaults)
 
 
+class ContractCountRule(unittest.TestCase):
+    def test_the_counts_of_the_guide_are_the_ones_of_the_copy(self):
+        root = Path(__file__).resolve().parent.parent
+        table = (root / "core" / "settings_contract_gen.hpp").read_text(encoding="utf-8")
+        total = int(re.search(r"kContractCopySettingCount = (\d+);", table).group(1))
+        groups = int(re.search(r"kContractCopyGroupCount = (\d+);", table).group(1))
+        policy, route, file = (table.count(mark) for mark in ('"policy", "PUT"', '"api", "PUT"', '"file", nullptr'))
+        self.assertEqual(policy + route + file, total)
+        guide = " ".join((root / "docs" / "SETTINGS_CONTRACT.md").read_text(encoding="utf-8").split())
+        for sentence in (f"Of the {total} settings, {file} are set in `server.cfg` only", f"{policy} are the keys of the security page", f"and {route} are keys of `server.cfg` that the server writes",
+                         f"the copy has {total} settings in {groups} groups, {policy} through the policy, {route} through the settings route", f"and {file} in the file only",
+                         f"the {policy} of the security page"):
+            self.assertIn(sentence, guide)
+        self.assertEqual(set(re.findall(r"(\d+) of the security page", guide)), {str(policy)})
+
+
 if __name__ == "__main__":
     unittest.main()

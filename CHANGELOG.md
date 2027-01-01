@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The counts of the guide of the server settings are checked against the copy:** one of them was old, and a test now reads them all.
 - **A crash leaves its report in the flash (not built or tried on a unit):** the table of partitions has a new one at its end for the core dump; the table is written only by cable, so a unit gets it when it is flashed by cable.
 - **A head that cannot be read is said, and with two heads the worst one is shown (not tried on a screen or a server):** a failed reading left the same empty page as a machine with no head, and only the first head of the machine was looked at.
 - **The button of the spindle is greyed out (not tried on a screen):** it asked for a confirmation and then sent nothing, because the server has no order that starts a spindle.

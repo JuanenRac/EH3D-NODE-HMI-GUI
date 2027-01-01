@@ -101,7 +101,7 @@ A line that cannot be used is reported and changes nothing, so a typing mistake 
 * `tests/test_settings.cpp` is the guard that does not need the server: the copy has 185 settings in 18 groups, 47 through the policy, 45 through the settings route (7 of them sent by the screen) and 93 in the file only, every one with a label, a help and a
   warning in the eight languages and a control the screen knows; the copy written as the server writes it and read again by the code that reads the live answer is the same;
   the rules of who may change what, the steps of a change, the answers by code, the texts and a seeded storm of failures against a simulated server.
-* The second half of `tests/test_settings.cpp` guards the change itself: the seven keys are exactly the ones the contract writes through the settings route, every other key (the 46 of the security page, a secret, a key
+* The second half of `tests/test_settings.cpp` guards the change itself: the seven keys are exactly the ones the contract writes through the settings route, every other key (the 47 of the security page, a secret, a key
   of the file, an unknown one) is refused whatever `hmi.cfg` lists, values outside the range, of another type or in a request that is not `{key, value}` never go out, the numeric pad, the answers of a simulated
   server (accepted, forbidden, writing off, bad value, file error, no answer, a page that is not the server's) and a seeded storm proving that nothing outside the list reaches the server.
 * A key the server adds is shown the next time the contract is read. CI fails while the copy of the contract or the list of error codes is behind EH3D-SERVER

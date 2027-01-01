@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **The sockets of the link are tested on a computer:** a host test compiles `main/server_link.cpp` itself over stand-ins of the HTTP client and of FreeRTOS (`tests/host_idf/`): the headers, what is tried again and with which waits, what ends a call, the pinned key of HTTPS and the login with its second step.
 - **The CI compares the two screens:** the check that the Bungard screen is this one plus its profile needs both repositories side by side, so the CI skipped it; it now clones the other one and runs it on every pull request.
 - **The self-test asks an HTTPS server after checking its key:** with `server_tls = on`, `tools/selftest.py --server` compared nothing and skipped the real server. It now reads the certificate first and sends the token only when its key is `server_pin`; with no pin, or another key (also the case of a pin of the authority, which it does not follow), nothing is sent and the step says why.
 - **A machine that is only a model is marked (not built or tried on a screen or a server):** the server says per machine whether anything real moves and the screen threw it away; one `S` in the top bar now says it while it is the machine of the screen, and the list of the fleet no longer shows `simulated true` as one more detail.

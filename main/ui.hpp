@@ -17,6 +17,7 @@
 #include "../core/orientation.hpp"
 #include "../core/rack.hpp"
 #include "../core/quality.hpp"
+#include "../core/restart.hpp"
 #include "../core/sdfiles.hpp"
 #include "../core/server_link.hpp"
 #include "../core/settings_page.hpp"
@@ -77,6 +78,8 @@ void ask(const hmi::Action* action, const hmi::Settings& settings, std::uint32_t
 void ask_tick(std::uint32_t remaining_ms, const hmi::Settings& settings);
 /// The version of the firmware, shown in the title bar and in the settings (set it before `build`).
 void set_version(const std::string& version);
+/// Why the screen started, shown under the version in the settings when it was not an ordinary start. Call before build().
+void set_restart(hmi::Restart restart);
 /// The line of the settings file that could not be used, or that hmi.cfg is missing (empty: all is well); it stays on the screen under the top bar.
 void show_config_issue(const std::string& text);
 /// Shows why the gate refused.

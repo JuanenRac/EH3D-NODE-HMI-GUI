@@ -57,6 +57,7 @@ lv_obj_t* g_stop_lost = nullptr;
 lv_obj_t* g_dialog_count = nullptr;
 std::string g_cfg_issue_text;  // kept so a rebuild of the screens shows it again
 std::string g_stop_lost_text;  // the same for the red line of a stop that did not reach the controller of the machine
+hmi::Restart g_restart = hmi::Restart::Ordinary;
 std::string g_version;
 lv_obj_t* g_ack = nullptr;
 lv_obj_t* g_note = nullptr;
@@ -823,7 +824,8 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
     if (!g_version.empty()) {
         lv_obj_t* fw = lv_label_create(set);
         lv_obj_set_width(fw, LV_PCT(100));
-        lv_label_set_text(fw, hmi::firmware_label(g_version, s.language).c_str());
+        const std::string started = hmi::restart_text(g_restart, s.language);  // empty after an ordinary start
+        lv_label_set_text(fw, (hmi::firmware_label(g_version, s.language) + (started.empty() ? "" : "\n") + started).c_str());
         lv_obj_set_style_text_color(fw, kDim, 0);
     }
 
@@ -1146,6 +1148,8 @@ void ask_tick(std::uint32_t remaining_ms, const hmi::Settings& s) {
 }
 
 void set_version(const std::string& version) { g_version = version; }
+
+void set_restart(hmi::Restart restart) { g_restart = restart; }
 
 void show_config_issue(const std::string& text) {
     g_cfg_issue_text = text;

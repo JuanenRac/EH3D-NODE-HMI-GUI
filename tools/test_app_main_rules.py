@@ -164,6 +164,16 @@ class HeadReadRule(unittest.TestCase):
         self.assertIn("hmi::head_after_reading(answered, nr.status, nr.body, g_settings.server_machine)", function_body(code(), "static void link_task("))
 
 
+class RestartRule(unittest.TestCase):
+    def test_a_start_after_a_fault_is_said_on_the_screen(self):
+        text = code()
+        for reason in ("ESP_RST_PANIC", "ESP_RST_INT_WDT", "ESP_RST_TASK_WDT", "ESP_RST_WDT", "ESP_RST_BROWNOUT"):
+            self.assertIn("case " + reason + ":", function_body(text, "static hmi::Restart restart_of("))
+        main = function_body(text, 'extern "C" void app_main()')
+        self.assertIn("ui::set_restart(restart);", main)
+        self.assertIn("set_note(hmi::restart_text(restart, g_settings.language));", main)
+
+
 class StopPinRule(unittest.TestCase):
     def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
         self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())

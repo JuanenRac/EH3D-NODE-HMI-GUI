@@ -17,6 +17,7 @@
 #include "esp_app_desc.h"
 #include "esp_log.h"
 #include "esp_spiffs.h"
+#include "esp_system.h"
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "freertos/FreeRTOS.h"
@@ -34,6 +35,7 @@
 #include "../core/jog_send.hpp"
 #include "../core/orientation.hpp"
 #include "../core/quality.hpp"
+#include "../core/restart.hpp"
 #include "../core/sdfiles.hpp"
 #include "../core/server_errors.hpp"
 #include "../core/settings_page.hpp"
@@ -1053,6 +1055,18 @@ static void rebuild(bool mounted_portrait) {
     board::lvgl_unlock();
 }
 
+// Why this start happened, as the chip tells it: a fault, a watchdog or a drop of the supply is said on the screen.
+static hmi::Restart restart_of(esp_reset_reason_t reason) {
+    switch (reason) {
+        case ESP_RST_PANIC: return hmi::Restart::Fault;
+        case ESP_RST_INT_WDT:
+        case ESP_RST_TASK_WDT:
+        case ESP_RST_WDT: return hmi::Restart::Hung;
+        case ESP_RST_BROWNOUT: return hmi::Restart::Power;
+        default: return hmi::Restart::Ordinary;
+    }
+}
+
 extern "C" void app_main() {
     {
         const esp_err_t e = nvs_flash_init();
@@ -1078,6 +1092,11 @@ extern "C" void app_main() {
         g_version = app->version;
         srvlink::set_client(hmi::client_id(app->project_name, app->version));
         ui::set_version(g_version);
+    }
+    const hmi::Restart restart = restart_of(esp_reset_reason());
+    ui::set_restart(restart);
+    if (restart != hmi::Restart::Ordinary) ESP_LOGW(TAG, "the last start was not an ordinary one (reason %d)", static_cast<int>(esp_reset_reason()));
+    {
     }
 
     if (!board::display_start()) {
@@ -1110,6 +1129,7 @@ extern "C" void app_main() {
             memory_clear();  // what was kept is not for this machine, or it is damaged
         }
     }
+    if (restart != hmi::Restart::Ordinary) set_note(hmi::restart_text(restart, g_settings.language));
     xTaskCreate(link_task, "link", 10240, nullptr, 4, &g_link_task);
     xTaskCreate(stop_task, "stop", 10240, nullptr, 6, &g_stop_task);  // above the link and the screen: a stop is not queued behind anything
     xTaskCreate(pause_task, "pause", 10240, nullptr, 5, &g_pause_task);

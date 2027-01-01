@@ -12,6 +12,7 @@
 
 #include "../core/loop_round.hpp"
 #include "../core/ops.hpp"
+#include "../core/restart.hpp"
 #include "../core/server_link.hpp"
 #include "../core/status.hpp"
 #include "../core/stop_latch.hpp"
@@ -30,6 +31,16 @@ static int g_failed = 0;
     } while (0)
 
 using namespace hmi;
+
+static void restarts_are_said() {
+    // an ordinary start says nothing; every other one says a sentence of its own in the eight languages
+    for (std::size_t l = 0; l < kLangCount; ++l) {
+        const Lang lang = static_cast<Lang>(l);
+        CHECK(restart_text(Restart::Ordinary, lang).empty());
+        const std::string fault = restart_text(Restart::Fault, lang), hung = restart_text(Restart::Hung, lang), power = restart_text(Restart::Power, lang);
+        CHECK(!fault.empty() && !hung.empty() && !power.empty() && fault != hung && hung != power && fault != power);
+    }
+}
 
 static void settings_file() {
     std::vector<Problem> p;
@@ -722,6 +733,7 @@ int main() {
     gate_rules();
     stop_contact();
     rounds_of_the_loop();
+    restarts_are_said();
     gate_switches();
     the_start_the_pause_and_the_edge_of_the_stop();
     spindle_over_the_limit();

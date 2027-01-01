@@ -70,7 +70,7 @@ void on_save(lv_event_t* e) {
         close_window(e);
         refresh(nullptr);
     } else {
-        lv_label_set_text(g_problem, hmi::net::net_text(r == hmi::net::Credentials::BadName ? N::BadName : N::BadPassword, g_lang));
+        lv_label_set_text(g_problem, hmi::net::net_text(hmi::net::problem_of(r), g_lang));
     }
 }
 

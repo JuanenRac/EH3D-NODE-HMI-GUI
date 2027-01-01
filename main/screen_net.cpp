@@ -115,7 +115,7 @@ int wifi_command(int argc, char** argv) {
         case hmi::net::Verb::Set: {
             const hmi::net::Credentials r = save(c.name, c.password);
             if (r == hmi::net::Credentials::Ok) std::printf("saved\n");
-            else std::printf("%s\n", hmi::net::net_text(r == hmi::net::Credentials::BadName ? hmi::net::N::BadName : hmi::net::N::BadPassword, hmi::Lang::En));
+            else std::printf("%s\n", hmi::net::net_text(hmi::net::problem_of(r), hmi::Lang::En));
             return r == hmi::net::Credentials::Ok ? 0 : 1;
         }
         case hmi::net::Verb::Forget:
@@ -164,15 +164,16 @@ hmi::net::Credentials save(const std::string& name, const std::string& password)
     const hmi::net::Credentials r = hmi::net::check_credentials(name, password);
     if (r != hmi::net::Credentials::Ok) return r;
     nvs_handle_t h;
+    bool stored = false;
     if (nvs_open(kSpace, NVS_READWRITE, &h) == ESP_OK) {
-        if (nvs_set_str(h, "name", name.c_str()) == ESP_OK && nvs_set_str(h, "pass", password.c_str()) == ESP_OK) nvs_commit(h);
+        stored = nvs_set_str(h, "name", name.c_str()) == ESP_OK && nvs_set_str(h, "pass", password.c_str()) == ESP_OK && nvs_commit(h) == ESP_OK;
         nvs_close(h);
     }
     std::lock_guard<std::mutex> lock(g_mutex);
     g_name = name;
     g_password = password;
     g_changed = true;
-    return r;
+    return stored ? r : hmi::net::Credentials::NotStored;
 }
 
 void forget() {

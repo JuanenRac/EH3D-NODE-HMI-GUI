@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A Wi-Fi network that could not be stored is said (not tried on a screen):** the screen answered as if it were saved and forgot it at the next restart.
 - **The screen says when it restarted after a fault (not built or tried on a unit):** after a crash, a watchdog or a drop of the supply it says so at the start and under the version in the settings; before, it looked like any power-up.
 - **Two rules the screen never used are gone:** their tests passed without saying anything about what the screen does (the limit of the spindle is the one of the gate, the end of a jog the one of the run).
 - **The counts of the guide of the server settings are checked against the copy:** one of them was old, and a test now reads them all.

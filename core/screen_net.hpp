@@ -31,7 +31,8 @@ inline Link choose_link(const Hardware& hw, bool cable_in, bool network_stored) 
     return Link::None;
 }
 
-enum class Credentials { Ok, BadName, BadPassword };
+/// What came of keeping a network. `NotStored`: the words are good and the screen joins it now, but they could not be written, so the next restart does not know them.
+enum class Credentials { Ok, BadName, BadPassword, NotStored };
 
 /// A name of 1 to 32 bytes with no control character. A password of 8 to 63 printable ASCII characters or 64 hex digits (the key itself), or nothing for an open network.
 inline Credentials check_credentials(const std::string& name, const std::string& password) {

@@ -44,6 +44,8 @@ static void the_cable_wins_and_wifi_needs_a_stored_network() {
 
 static void names_and_passwords_have_their_limits() {
   CHECK(check_credentials("taller", "12345678") == Credentials::Ok);
+  // a good network that could not be written is said as such, not as saved nor as a bad password
+  CHECK(problem_of(Credentials::NotStored) == N::NotStored && problem_of(Credentials::BadName) == N::BadName && problem_of(Credentials::BadPassword) == N::BadPassword);
   CHECK(check_credentials("open network", "") == Credentials::Ok);
   CHECK(check_credentials(std::string(32, 'a'), std::string(63, 'p')) == Credentials::Ok);
   CHECK(check_credentials("a", std::string(64, 'F')) == Credentials::Ok);

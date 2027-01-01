@@ -174,6 +174,14 @@ class RestartRule(unittest.TestCase):
         self.assertIn("set_note(hmi::restart_text(restart, g_settings.language));", main)
 
 
+class NetworkStoreRule(unittest.TestCase):
+    def test_a_network_that_was_not_written_is_not_told_as_saved(self):
+        net = (SOURCE.parent / "screen_net.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        save = function_body(net, "hmi::net::Credentials save(")
+        self.assertIn("nvs_commit(h) == ESP_OK", save)
+        self.assertIn("return stored ? r : hmi::net::Credentials::NotStored;", save)
+
+
 class StopPinRule(unittest.TestCase):
     def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
         self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())

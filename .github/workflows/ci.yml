@@ -56,6 +56,30 @@ jobs:
           python -I tools/gen_settings_contract.py --check --against-server
           python -I tools/gen_server_errors.py --check --against-server
 
+  # the Bungard screen is a separate repository: it is cloned next to this one (its branch of the same name, else main), so the comparison runs instead of being skipped
+  parity:
+    name: The Bungard screen is still this screen plus its profile
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
+      - name: The Bungard screen next to this repository
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          url=https://github.com/JuanenRac/EH3D-NODE-BUNGARD-HMI
+          if git ls-remote --exit-code --heads "$url" "refs/heads/$BRANCH" > /dev/null; then ref="$BRANCH"; else ref=main; fi
+          git clone --depth 1 --branch "$ref" "$url" ../EH3D-NODE-BUNGARD-HMI
+      - name: The two screens differ only where the baseline says
+        run: |
+          test -d ../EH3D-NODE-BUNGARD-HMI
+          python -I tools/check_profile_parity.py
+
   host-tests:
     name: Host tests (core)
     runs-on: ubuntu-latest

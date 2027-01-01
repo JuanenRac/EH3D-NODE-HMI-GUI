@@ -114,6 +114,8 @@ One `key = value` per line in `hmi.cfg`; a wrong value is reported and the safe 
 - What the screen says of a stop is what the server answered: sent, nothing to stop, refused, or not delivered. An accepted request is not proof that the machine stopped. A red line stays while no stop is known to have arrived.
 - A stop also ends the orders that were waiting in the screen: a start, a resume or a "tool changed" given before it and not yet sent (the link was busy) is not sent, and the screen says so. When one of them was already on its way, the stop is sent again behind it.
 - A link without TLS (`server_tls = off`, the default) carries one fixed mark at the top, an eye and `HTTP`: the token and the password travel in the clear on the local network.
+- Settings shows, under the version, the memory the screen has free; it is read again each time the page is opened.
+- A machine that the server says is only a model (nothing real moves) puts one mark in the top bar, an `S`, while it is the machine of the screen.
 - Moves and spindle orders need confirmation; a spoken order always does, and spoken orders are off.
 - Without a wired stop input (and `hw_stop_required`) nothing controls the machine.
 - A held arrow is never sent; a move that fails part-way makes the screen forget the head position.

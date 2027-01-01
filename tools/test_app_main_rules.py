@@ -57,6 +57,21 @@ class LockRule(unittest.TestCase):
         self.assertEqual(bad, [], "a request is made while g_lock is taken: the stop waits for the server")
 
 
+class SimulatedMarkRule(unittest.TestCase):
+    def test_the_mark_of_a_model_follows_the_machine_of_the_screen(self):
+        ui = (SOURCE.parent / "ui.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        fleet = function_body(ui, "void show_fleet(")
+        self.assertIn("hmi::machine_is_simulated(fleet, s.server_machine)", fleet)
+        self.assertIn("lv_obj_remove_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN)", fleet)
+
+
+class FreeMemoryRule(unittest.TestCase):
+    def test_settings_shows_the_free_memory_read_when_the_page_opens(self):
+        ui = (SOURCE.parent / "ui.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+        self.assertIn("hmi::free_memory_text(esp_get_free_heap_size(), g_about_lang)", function_body(ui, "void show_about("))
+        self.assertIn("if (idx == 4) show_about();", function_body(ui, "void show_page("))
+
+
 class StopWiringRule(unittest.TestCase):
     def setUp(self):
         self.text = code()

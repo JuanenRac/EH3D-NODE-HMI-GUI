@@ -11,7 +11,8 @@ The screen has no HTTP API of its own: it reads the EH3D server on port 18200. T
   1. it reads hmi.cfg.example (or --cfg FILE) with the same rules as the firmware (core/hmi_config.hpp) and reports every line the screen would reject;
   2. it starts a toy server on this computer with the routes the screen asks for (fleet, machine, spindle, job, light) and checks that each answer has what the
      screen's parsers need (core/server_link.hpp), that a wrong token is refused and that the default port is 18200;
-  3. with --server HOST:PORT it asks a REAL server the same read-only questions (GET only; nothing is started, paused or cancelled).
+  3. with --server HOST:PORT it asks a REAL server the same read-only questions (GET only; nothing is started, paused or cancelled). With server_tls = on
+     it speaks HTTPS and sends the token only to a server whose certificate has the key of server_pin.
 
     python tools/selftest.py
     python tools/selftest.py --cfg hmi.cfg --server 10.20.30.40:18200 --token TOKEN --machine bungard
@@ -20,6 +21,8 @@ The report selftest_hmi-gui_<time>.txt is written to the current folder: one lin
 The manual steps for the operator are in docs/HARDWARE_CHECKLIST.md.
 """
 import argparse
+import base64
+import hashlib
 import http.client
 import http.server
 import json
@@ -477,8 +480,43 @@ class ToyServer:
         self.httpd.server_close()
 
 
-def ask_json(host, port, path, token, timeout=3.0, method="GET"):
-    conn = http.client.HTTPConnection(host, port, timeout=timeout)
+def pin_of(der):
+    """The pin of a certificate in DER, as server_pin gives it: the base64 SHA-256 of its SubjectPublicKeyInfo."""
+    def field(at):   # (tag, start of the content, end)
+        length, start = der[at + 1], at + 2
+        if length & 0x80:
+            n = length & 0x7F
+            length, start = int.from_bytes(der[start:start + n], "big"), start + n
+        return der[at], start, start + length
+
+    at = field(field(0)[1])[1]          # inside tbsCertificate, inside Certificate
+    tag, _, end = field(at)
+    if tag == 0xA0:
+        at = end                        # the version
+    for _ in range(5):                  # serial, signature, issuer, validity, subject
+        at = field(at)[2]
+    return base64.b64encode(hashlib.sha256(der[at:field(at)[2]]).digest()).decode()
+
+
+class PinnedConnection(http.client.HTTPSConnection):
+    """HTTPS that goes on only when the key of the server is the pinned one: it is looked at before a byte of the request (and so of the token) leaves."""
+
+    def __init__(self, host, port, pin, timeout):
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE   # the pin is the check, as in the screen
+        super().__init__(host, port, timeout=timeout, context=context)
+        self.pin = pin
+
+    def connect(self):
+        super().connect()
+        if pin_of(self.sock.getpeercert(binary_form=True)) != self.pin:
+            self.close()
+            raise Skip("the key of the server's certificate is not server_pin (it may be the pin of its authority, which this tool does not follow): nothing was sent")
+
+
+def ask_json(host, port, path, token, timeout=3.0, method="GET", pin=""):
+    conn = PinnedConnection(host, port, pin, timeout) if pin else http.client.HTTPConnection(host, port, timeout=timeout)
     try:
         hdr = {"Authorization": "Bearer " + token} if token else {}
         conn.request(method, path, body=b"{}" if method == "POST" else None, headers=hdr)
@@ -533,12 +571,12 @@ def table_of(cfg_text):
     return (cx - ox, cy - oy) if cx - ox > 0 and cy - oy > 0 else None
 
 
-def check_server(rep, host, port, token, machine, label, writes_ok=False):
-    """The questions the screen asks, answered by a toy or by a real server. GET only unless writes_ok (the toy)."""
+def check_server(rep, host, port, token, machine, label, writes_ok=False, pin=""):
+    """The questions the screen asks, answered by a toy or by a real server. GET only unless writes_ok (the toy). With a pin: HTTPS."""
     box = {}
 
     def fleet():
-        d = as_doc(*ask_json(host, port, "/api/v1/fleet", token), "/api/v1/fleet")
+        d = as_doc(*ask_json(host, port, "/api/v1/fleet", token, pin=pin), "/api/v1/fleet")
         ms = d.get("machines")
         if not isinstance(ms, list):
             raise Fail("fleet has no machines list")
@@ -561,7 +599,7 @@ def check_server(rep, host, port, token, machine, label, writes_ok=False):
         mid = pick()
         if not mid:
             raise Skip("no machine to ask about")
-        d = as_doc(*ask_json(host, port, "/api/v1/machines/%s" % mid, token), "machines/" + mid)
+        d = as_doc(*ask_json(host, port, "/api/v1/machines/%s" % mid, token, pin=pin), "machines/" + mid)
         size = table_of(d.get("cfg", ""))
         if size is None:
             raise Fail("the machine's configuration has no readable table (the screen would not warn about a board that does not fit)")
@@ -573,7 +611,7 @@ def check_server(rep, host, port, token, machine, label, writes_ok=False):
         mid = pick()
         if not mid:
             raise Skip("no machine to ask about")
-        d = as_doc(*ask_json(host, port, "/api/v1/machines/%s/spindle" % mid, token), "spindle")
+        d = as_doc(*ask_json(host, port, "/api/v1/machines/%s/spindle" % mid, token, pin=pin), "spindle")
         act = d.get("active")
         if not isinstance(act, dict) or not act.get("max_rpm"):
             raise Fail("the spindle answer has no active.max_rpm")
@@ -588,13 +626,13 @@ def check_server(rep, host, port, token, machine, label, writes_ok=False):
         jid = next((m["job"]["id"] for m in ms if isinstance(m.get("job"), dict) and m["job"].get("id")), "")
         if not jid:
             raise Skip("no running job to read")
-        d = as_doc(*ask_json(host, port, "/api/v1/jobs/%s" % jid, token), "job")
+        d = as_doc(*ask_json(host, port, "/api/v1/jobs/%s" % jid, token, pin=pin), "job")
         if not d.get("state"):
             raise Fail("the job report has no state")
         return "state=%s holes %s/%s" % (d["state"], d.get("holes_done", 0), d.get("holes_total", 0))
 
     rep.step("%s: job report" % label, job)
-    rep.step("%s: wrong token is refused" % label, lambda: _refused(host, port, token))
+    rep.step("%s: wrong token is refused" % label, lambda: _refused(host, port, token, pin))
     if writes_ok:
         def controls():
             for verb, want in (("pause", "paused"), ("resume", "running")):
@@ -606,10 +644,10 @@ def check_server(rep, host, port, token, machine, label, writes_ok=False):
         rep.step("%s: pause and resume" % label, controls)
 
 
-def _refused(host, port, token):
+def _refused(host, port, token, pin=""):
     if not token:
         raise Skip("no token given: the server may be open")
-    code, _ = ask_json(host, port, "/api/v1/fleet", "wrong-" + (token or "token") + "-x")
+    code, _ = ask_json(host, port, "/api/v1/fleet", "wrong-" + (token or "token") + "-x", pin=pin)
     if code != 401:
         raise Fail("a wrong token got HTTP %d instead of 401" % code)
     return "HTTP 401"
@@ -656,20 +694,21 @@ def main(argv=None):
         check_server(rep, "127.0.0.1", toy.port, TOY_TOKEN, "toy", "toy server", writes_ok=True)
     finally:
         toy.close()
-    with_tls = False
+    with_tls, pin = False, ""
     try:
         with open(args.cfg, encoding="utf-8") as f:
-            with_tls = parse_cfg(f.read())[0].get("server_tls") in ("on", "true", "yes", "1")
+            settings = parse_cfg(f.read())[0]
+        with_tls, pin = settings.get("server_tls") in ("on", "true", "yes", "1"), settings.get("server_pin", "")
     except OSError:
         pass   # said above by the step of hmi.cfg
-    if args.server and with_tls:
-        rep.add(SKIP, "real server", "server_tls is on and this tool speaks plain HTTP only: nothing was sent, ask the server with the screen")
+    if args.server and with_tls and not pin:
+        rep.add(SKIP, "real server", "server_tls is on and there is no server_pin to know the server by: nothing was sent, ask the server with the screen")
     elif args.server:
         host, _, port = args.server.rpartition(":")
         if not host or not port.isdigit():
             rep.add(FAIL, "real server", "--server must be HOST:PORT")
         else:
-            check_server(rep, host, int(port), args.token, args.machine, "real server")
+            check_server(rep, host, int(port), args.token, args.machine, "real server", pin=pin if with_tls else "")
     else:
         rep.add(SKIP, "real server", "not requested (add --server HOST:PORT --token TOKEN)")
     path = rep.write(args.out_dir)

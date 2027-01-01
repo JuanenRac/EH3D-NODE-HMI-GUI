@@ -7,6 +7,7 @@
 // says it, and a machine may have been at work. The firmware turns the reason of the chip into one of these (main/app_main.cpp).
 #pragma once
 
+#include <cstddef>
 #include <string>
 
 #include "lang.hpp"
@@ -32,6 +33,12 @@ inline std::string restart_text(Restart r, Lang l) {
         case Restart::Ordinary: break;
     }
     return "";
+}
+
+/// The memory the screen has free, for Settings, in KiB: a screen that keeps losing it restarts one day.
+inline std::string free_memory_text(std::size_t bytes, Lang l) {
+    static const Row label = {"Free memory", "Memoria libre", "Memoria libera", "Freier Speicher", "Mémoire libre", "Memória livre", "可用内存", "空きメモリ"};
+    return std::string(pick(label, l)) + ": " + std::to_string(bytes / 1024) + " KiB";
 }
 
 }  // namespace hmi

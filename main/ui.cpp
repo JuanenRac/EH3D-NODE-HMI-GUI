@@ -14,6 +14,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "esp_system.h"
 #include "lvgl.h"
 
 #include "../core/machine_position.hpp"
@@ -58,6 +59,9 @@ lv_obj_t* g_dialog_count = nullptr;
 std::string g_cfg_issue_text;  // kept so a rebuild of the screens shows it again
 std::string g_stop_lost_text;  // the same for the red line of a stop that did not reach the controller of the machine
 hmi::Restart g_restart = hmi::Restart::Ordinary;
+lv_obj_t* g_about = nullptr;  // the version, how the screen started and its free memory, in Settings
+std::string g_about_head;
+hmi::Lang g_about_lang = hmi::Lang::En;
 std::string g_version;
 lv_obj_t* g_ack = nullptr;
 lv_obj_t* g_note = nullptr;
@@ -66,6 +70,8 @@ lv_obj_t* g_pos = nullptr;
 lv_obj_t* g_dialog = nullptr;
 lv_obj_t* g_dialog_text = nullptr;
 lv_obj_t* g_fleet_list = nullptr;
+lv_obj_t* g_sim_mark = nullptr;  // the one mark of a machine that is only a model, in the top bar
+bool g_simulated = false;        // kept so a rebuild of the screens shows it again
 lv_obj_t* g_card_list = nullptr;
 lv_obj_t* g_srv_note = nullptr;
 lv_obj_t* g_srv_list = nullptr;
@@ -222,7 +228,12 @@ void on_confirm(lv_event_t*) { Request r; r.what = What::Confirm; send(r); }
 void on_cancel(lv_event_t*) { Request r; r.what = What::Cancel; send(r); }
 void on_action(lv_event_t* e) { send_action(*static_cast<const hmi::Action*>(lv_event_get_user_data(e))); }
 
+void show_about() {
+    if (g_about != nullptr) lv_label_set_text(g_about, (g_about_head + "\n" + hmi::free_memory_text(esp_get_free_heap_size(), g_about_lang)).c_str());
+}
+
 void show_page(int idx) {
+    if (idx == 4) show_about();  // Settings
     for (int i = 0; i < g_pages_n; ++i) {
         if (i == idx) lv_obj_remove_flag(g_pages[i], LV_OBJ_FLAG_HIDDEN); else lv_obj_add_flag(g_pages[i], LV_OBJ_FLAG_HIDDEN);
         lv_obj_set_style_border_color(g_tabs[i], i == idx ? kAmber : kDim, 0);
@@ -605,6 +616,14 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         lv_label_set_text(clear, LV_SYMBOL_EYE_OPEN " HTTP");
         lv_obj_set_style_text_color(clear, kAmber, 0);
     }
+    g_sim_mark = lv_label_create(top);
+    lv_label_set_text(g_sim_mark, "S");
+    lv_obj_set_style_bg_color(g_sim_mark, kAmber, 0);
+    lv_obj_set_style_bg_opa(g_sim_mark, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(g_sim_mark, kBg, 0);
+    lv_obj_set_style_radius(g_sim_mark, 6, 0);
+    lv_obj_set_style_pad_hor(g_sim_mark, 6, 0);
+    if (!g_simulated) lv_obj_add_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
     g_banner = lv_label_create(top);
     lv_obj_set_style_text_color(g_banner, kBad, 0);
 
@@ -821,11 +840,15 @@ void build(const hmi::Settings& s, const hmi::Layout& layout, void (*post)(const
         button(set, hmi::text(o_names[i], s.language), on_orientation, reinterpret_cast<void*>(static_cast<intptr_t>(i)), kSlate, 220, 80);
     }
     // the version of the firmware, so the operator can say which one runs
+    g_about = nullptr;
     if (!g_version.empty()) {
         lv_obj_t* fw = lv_label_create(set);
         lv_obj_set_width(fw, LV_PCT(100));
         const std::string started = hmi::restart_text(g_restart, s.language);  // empty after an ordinary start
-        lv_label_set_text(fw, (hmi::firmware_label(g_version, s.language) + (started.empty() ? "" : "\n") + started).c_str());
+        g_about = fw;
+        g_about_head = hmi::firmware_label(g_version, s.language) + (started.empty() ? "" : "\n") + started;
+        g_about_lang = s.language;
+        show_about();
         lv_obj_set_style_text_color(fw, kDim, 0);
     }
 
@@ -1208,6 +1231,11 @@ void show_quality(const hmi::QualityView& q, const hmi::LightView& light, bool r
 }
 
 void show_fleet(const hmi::FleetView& fleet, const hmi::Settings& s, bool stale) {
+    g_simulated = hmi::machine_is_simulated(fleet, s.server_machine);
+    if (g_sim_mark != nullptr) {
+        if (g_simulated) lv_obj_remove_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(g_sim_mark, LV_OBJ_FLAG_HIDDEN);
+    }
     lv_obj_clean(g_fleet_list);
     const std::string old = stale ? "   " + hmi::stale_mark(s.language) : "";
     for (const auto& m : fleet.machines) {

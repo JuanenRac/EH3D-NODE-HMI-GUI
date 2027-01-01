@@ -16,6 +16,7 @@
 #include "../core/keyboard.hpp"
 #include "../core/server_errors.hpp"
 #include "../core/session.hpp"
+#include "../core/status.hpp"
 
 static int g_checks = 0;
 static int g_failed = 0;
@@ -302,6 +303,7 @@ static void the_machines_of_the_plugins() {
     CHECK(w[0].detail.find("latched") < w[0].detail.find("rpm"));  // what raises an alarm comes first
     CHECK(w[1].id == "laser1" && !w[1].attention && w[1].job == "j7" && has(w[1].detail, "beam_on true") && has(w[1].detail, "estop_latched false"));
     CHECK(w[1].detail.find("evidence") == std::string::npos && w[1].detail.find("simulator_only") == std::string::npos);
+    CHECK(w[1].simulated && !w[0].simulated && !w[2].simulated);  // only a machine the server says is a model
     CHECK(w[2].attention && has(w[2].detail, "alarm thermal runaway") && has(w[2].detail, "bed_c 60.5"));
     CHECK(w[3].id == "p2" && w[3].name == "p2" && !w[3].attention);  // an empty text is no alarm; a missing name is the id
     CHECK(w[4].id == "p3" && !w[4].attention);                        // 0 and "none" are no alarm
@@ -313,9 +315,15 @@ static void the_machines_of_the_plugins() {
     for (int i = 0; i < 40; ++i) many += std::string(i ? "," : "") + "{\"id\":\"m" + std::to_string(i) + "\",\"detail\":{\"a\":1,\"b\":2,\"c\":3,\"d\":4,\"e\":5,\"f\":6}}";
     many += "]}";
     CHECK(parse_work_machines(many, w) && w.size() == 32 && w[0].detail == "a 1   b 2   c 3   d 4");
+    // a plugin with a real link says so: not a model, and neither name of the flag is shown as a detail
+    CHECK(parse_work_machines("{\"machines\":[{\"id\":\"real\",\"detail\":{\"evidence\":\"simulator\",\"simulated\":false,\"simulator_only\":false}},"
+                              "{\"id\":\"model\",\"detail\":{\"simulated\":true,\"x\":1}}]}", w));
+    CHECK(w.size() == 2 && !w[0].simulated && w[0].detail.empty() && w[1].simulated && w[1].detail == "x 1");
     // the fleet carries them to the screen
     FleetView fv;
     CHECK(fv.work.empty());
+    fv.work = w;
+    CHECK(machine_is_simulated(fv, "model") && !machine_is_simulated(fv, "real") && !machine_is_simulated(fv, "other") && !machine_is_simulated(fv, ""));
 }
 
 static void the_pin_keeps_the_flags_it_does_not_waive() {

@@ -4,6 +4,12 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **Free memory in Settings (not built or tried on a screen):** under the version, read again each time the page is opened, so a screen that is losing memory can be seen before it restarts.
+- **Cited files are checked:** a tool test fails when a document or a script names a file of this repository that does not exist.
+- **The sockets of the link are tested on a computer:** a host test compiles `main/server_link.cpp` itself over stand-ins of the HTTP client and of FreeRTOS (`tests/host_idf/`): the headers, what is tried again and with which waits, what ends a call, the pinned key of HTTPS and the login with its second step.
+- **The CI compares the two screens:** the check that the Bungard screen is this one plus its profile needs both repositories side by side, so the CI skipped it; it now clones the other one and runs it on every pull request.
+- **The self-test asks an HTTPS server after checking its key:** with `server_tls = on`, `tools/selftest.py --server` compared nothing and skipped the real server. It now reads the certificate first and sends the token only when its key is `server_pin`; with no pin, or another key (also the case of a pin of the authority, which it does not follow), nothing is sent and the step says why.
+- **A machine that is only a model is marked (not built or tried on a screen or a server):** the server says per machine whether anything real moves and the screen threw it away; one `S` in the top bar now says it while it is the machine of the screen, and the list of the fleet no longer shows `simulated true` as one more detail.
 - **A Wi-Fi network that could not be stored is said (not tried on a screen):** the screen answered as if it were saved and forgot it at the next restart.
 - **The screen says when it restarted after a fault (not built or tried on a unit):** after a crash, a watchdog or a drop of the supply it says so at the start and under the version in the settings; before, it looked like any power-up.
 - **Two rules the screen never used are gone:** their tests passed without saying anything about what the screen does (the limit of the spindle is the one of the gate, the end of a jog the one of the run).

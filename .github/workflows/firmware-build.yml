@@ -70,7 +70,7 @@ jobs:
           [[ "$REF" =~ ^[A-Za-z0-9._/-]{1,100}$ ]] || { echo "::error::the ref has characters that a branch, tag or commit does not have"; exit 1; }
 
       - name: Check out this repository
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the commit this run was started from; the ref input can only confirm it (start the run from that branch or tag)
           ref: ${{ github.sha }}
@@ -138,7 +138,7 @@ jobs:
       IDF_CCACHE_ENABLE: "0"
     steps:
       - name: Check out the exact commit that was planned
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # the commit this run was started from, which is the one the plan job checked out and pinned
           ref: ${{ github.sha }}
@@ -254,7 +254,7 @@ jobs:
           cp docs/THIRD_PARTY_NOTICES "notices/THIRD_PARTY_NOTICES-$BOARD"
 
       - name: Upload the notices of this board
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: notices-${{ matrix.board }}
           path: notices/*
@@ -262,7 +262,7 @@ jobs:
           retention-days: 7
 
       - name: Upload the images of this board
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: parts-${{ matrix.board }}
           path: out/*.bin
@@ -284,7 +284,7 @@ jobs:
       IDF_IMAGE: espressif/idf:v5.5.5@sha256:a9231d0697ab8f7517cc072e93b7c83e04907bfbfba80b6440d7dbbf90665cf2
     steps:
       - name: Download the images of every board
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: parts-*
           merge-multiple: true
@@ -315,14 +315,14 @@ jobs:
           cat SHA256SUMS
 
       - name: Attest the provenance of the files
-        uses: actions/attest-build-provenance@43d14bc2b83dec42d39ecae14e916627a18bb661 # v3
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             files/*.bin
             files/SHA256SUMS
 
       - name: Upload the build
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: firmware-eh3d-node-hmi-gui-${{ needs.plan.outputs.version }}
           path: files/*
@@ -341,7 +341,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Download the build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: firmware-eh3d-node-hmi-gui-${{ needs.plan.outputs.version }}
           path: build
@@ -381,7 +381,7 @@ jobs:
       OWNER: ${{ github.repository_owner }}
     steps:
       - name: Download the build
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: firmware-eh3d-node-hmi-gui-${{ needs.plan.outputs.version }}
           path: files

@@ -123,5 +123,12 @@ class RealPairTests(unittest.TestCase):
         self.assertEqual((new, stale, cfg), ([], [], []))
 
 
+class Workflow(unittest.TestCase):
+    def test_the_ci_clones_the_other_screen_and_compares(self):
+        ci = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+        self.assertIn('git clone --depth 1 --branch "$ref" "$url" ../EH3D-NODE-BUNGARD-HMI', ci)
+        self.assertIn("python -I tools/check_profile_parity.py", ci)
+
+
 if __name__ == "__main__":
     unittest.main()

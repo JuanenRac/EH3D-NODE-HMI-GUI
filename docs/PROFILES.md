@@ -11,7 +11,7 @@ Every key is read by `core/hmi_config.hpp`, which is the same file in both repos
 Every value is a line of the file, never a constant of the code, and each safety switch starts in its conservative position.
 
 `py -3 -I tools/check_profile_parity.py` checks it when the two repositories are side by side: the generic `hmi.cfg.example` plus the profile must be the `hmi.cfg.example` of the
-Bungard screen, and every key of the profile must be one that the generic screen reads.
+Bungard screen, and every key of the profile must be one that the generic screen reads. The CI of this repository clones the other one next to it and runs the check.
 
 ## What is shared today
 

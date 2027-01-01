@@ -142,6 +142,14 @@ class OldPlaceRule(unittest.TestCase):
         self.assertRegex(text, r"g_data_old = state\.stale;\s*refresh_jog\(\)")
 
 
+class RoundRule(unittest.TestCase):
+    def test_the_loop_runs_the_round_the_host_tests_run(self):
+        text = code()
+        self.assertRegex(text, r"if \(hmi::gate_round\(gate, \{wired, pressed, machine_busy, state\.armed, board::now_ms\(\)\}\)\) request_stop\(\);")
+        for call in ("gate.hardware_stop(", "gate.link(", "gate.tick(", "gate.take_stop_edge("):
+            self.assertNotIn(call, text, "a step of the round is done outside core/loop_round.hpp, where no test sees its order")
+
+
 class StopPinRule(unittest.TestCase):
     def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
         self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())

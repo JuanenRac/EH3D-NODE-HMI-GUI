@@ -29,6 +29,7 @@
 #include "../core/hmi_config.hpp"
 #include "../core/job_card.hpp"
 #include "../core/job_memory.hpp"
+#include "../core/loop_round.hpp"
 #include "../core/jog_panel.hpp"
 #include "../core/jog_send.hpp"
 #include "../core/orientation.hpp"
@@ -1144,11 +1145,8 @@ extern "C" void app_main() {
         bool wired = false, closed = false;
         const bool readable = board::read_hardware_stop(g_settings.hw_stop_gpio, wired, closed);
         const bool pressed = wired && hmi::stop_input_pressed(readable, closed, g_settings.hw_stop_normally_open);
-        gate.hardware_stop(wired, pressed);
-        gate.machine_busy(machine_busy);
-        if (gate.take_stop_edge()) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too
-        gate.link(state.armed);  // `armed` follows the job of the server; until a job runs the gate refuses every move
-        gate.tick(board::now_ms());
+        // `armed` follows the job of the server; until a job runs the gate refuses every move. The order of the round is in core/loop_round.hpp, where the host tests run it
+        if (hmi::gate_round(gate, {wired, pressed, machine_busy, state.armed, board::now_ms()})) request_stop();  // the stop input pressed: the job of the machine is stopped on the server too
         {
             // the top speed of the spindle the machine carries (the server says it): an order for more turns is cut to it or refused
             xSemaphoreTake(g_lock, portMAX_DELAY);

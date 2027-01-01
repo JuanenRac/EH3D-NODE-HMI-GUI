@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/loop_round.hpp"
 #include "../core/ops.hpp"
 #include "../core/server_link.hpp"
 #include "../core/status.hpp"
@@ -209,6 +210,58 @@ static void stop_contact() {
     CHECK(!g.acknowledge_release());
     g.hardware_stop(true, stop_input_pressed(true, true, s.hw_stop_normally_open));
     CHECK(g.acknowledge_release());
+}
+
+// The rounds of the application loop, 50 ms apart, as the firmware runs them: what a question lives through between the touch that asks and the touch that confirms.
+static void rounds_of_the_loop() {
+    Settings s = ready_settings();
+    const Action jog{Kind::Jog, "jog X +1 mm"};
+    GateRound in;
+    in.wired = true;
+    Action out;
+    int stops = 0;
+    const auto run = [&](Gate& g, int rounds) {
+        for (int i = 0; i < rounds; ++i) {
+            if (gate_round(g, in)) ++stops;
+            in.now_ms += 50;
+        }
+    };
+    {
+        // a move by hand confirmed after two seconds: no job runs, and the rounds in between leave the question alone
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request(jog, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        run(g, 40);
+        CHECK(g.confirm(Origin::Touch, in.now_ms, out) && out.kind == Kind::Jog);
+    }
+    {
+        // a job of another program starts while the question is open: the move does not go
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request(jog, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        in.machine_busy = true;
+        run(g, 1);
+        CHECK(!g.confirm(Origin::Touch, in.now_ms, out));
+        in.machine_busy = false;
+    }
+    {
+        // the stop button pressed with a start waiting: the machine is asked to stop once, however long the button is held, and the start is gone
+        Gate g(s);
+        run(g, 1);
+        CHECK(g.acknowledge_release());
+        CHECK(g.request({Kind::Start, "start job"}, Origin::Touch, in.now_ms).verdict == Verdict::NeedConfirm);
+        stops = 0;
+        in.pressed = true;
+        run(g, 20);
+        CHECK(stops == 1);
+        CHECK(!g.confirm(Origin::Touch, in.now_ms, out));
+        in.pressed = false;
+        run(g, 2);
+        CHECK(stops == 1);
+        CHECK(g.request({Kind::Start, "start job"}, Origin::Touch, in.now_ms).why == Why::HardwareStop);
+    }
 }
 
 static void gate_switches() {
@@ -668,6 +721,7 @@ int main() {
     settings_file();
     gate_rules();
     stop_contact();
+    rounds_of_the_loop();
     gate_switches();
     the_start_the_pause_and_the_edge_of_the_stop();
     spindle_over_the_limit();

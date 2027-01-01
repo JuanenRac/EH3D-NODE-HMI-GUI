@@ -35,18 +35,31 @@ struct HeadOutputs {
 };
 
 struct HeadView {
-    bool known = false;  // the machine has a head node
+    bool known = false;  // the machine has a head node, or it could not be read whether it has one
+    bool unreadable = false;  // the server did not give the list of nodes (no answer, an error): nothing is known of the head, which is not the same as no head
+    int others = 0;      // the other head nodes of the machine that are switched on; the one shown is the one in the worst state
     std::string id, name, health;
     bool ready = false;
     HeadOutputs outputs;
 };
 
-/// The head node of `machine` in the answer of `pnp_nodes_request` (the first one that is switched on); false when the text is not that list or the machine has none.
+/// How bad the state of a head is, to choose which one to show when a machine has several: a fault, a refusal or a head that does not answer before a safe state, a warning or one
+/// that is not ready, an unknown word, and last a head that is well. A word the screen does not know is never taken as well.
+inline int head_severity(const HeadView& v) {
+    if (v.health == "fail" || v.health == "refused" || v.health == "unreachable" || v.health == "silent") return 4;
+    if (v.health == "safe") return 3;
+    if (v.health == "warn" || !v.ready) return 2;
+    return v.health == "ok" ? 0 : 1;
+}
+
+/// The head node of `machine` in the answer of `pnp_nodes_request` (of the ones that are switched on, the one in the worst state); false when the text is not that list or the machine has none.
 inline bool parse_head_node(const std::string& body, const std::string& machine, HeadView& out) {
     Json j;
     if (machine.empty() || !parse_json(body, j) || j.type != Json::Type::Object) return false;
     const Json* list = j.get("nodes");
     if (!list || list->type != Json::Type::Array) return false;
+    HeadView worst;
+    int heads = 0;
     for (const Json& n : list->a) {
         if (n.type != Json::Type::Object || n.str("kind") != "head" || n.str("machine") != machine || n.str("id").empty()) continue;
         const Json* enabled = n.get("enabled");
@@ -65,10 +78,29 @@ inline bool parse_head_node(const std::string& body, const std::string& machine,
         v.health = n.str("health");
         const Json* ready = n.get("ready");
         v.ready = ready && ready->type == Json::Type::Bool && ready->b;
-        out = std::move(v);
-        return true;
+        if (heads == 0 || head_severity(v) > head_severity(worst)) worst = std::move(v);
+        ++heads;
     }
-    return false;
+    if (heads == 0) return false;
+    worst.others = heads - 1;
+    out = std::move(worst);
+    return true;
+}
+
+/// What the screen holds of the head after asking for the nodes: nothing when the server has no such route or does not let this login see it (403, 404, 501) and when its list has
+/// no head of `machine`; a head that "could not be read" when there was no answer, another error or a text that is not the list.
+inline HeadView head_after_reading(bool answered, int status, const std::string& body, const std::string& machine) {
+    HeadView v;
+    if (machine.empty() || (answered && (status == 403 || status == 404 || status == 501))) return v;
+    Json j;
+    const Json* list = answered && status == 200 && parse_json(body, j) && j.type == Json::Type::Object ? j.get("nodes") : nullptr;
+    if (list && list->type == Json::Type::Array) {
+        parse_head_node(body, machine, v);
+        return v;
+    }
+    v.known = true;
+    v.unreadable = true;
+    return v;
 }
 
 /// The answer of `head_outputs_request`; false when it is not that (nothing is half understood).
@@ -154,8 +186,10 @@ inline HeadWord head_phase_word(const std::string& phase) {
 inline std::string head_text(const HeadView& v, Lang l) {
     if (!v.known) return "";
     std::string text = head_word(HeadWord::Head, l);
+    if (v.unreadable) return text + ": " + head_word(HeadWord::Unknown, l);
     if (!v.name.empty()) text += " " + v.name;
     text += std::string(": ") + head_word(head_health_word(v.health), l);
+    if (v.others > 0) text += " (+" + std::to_string(v.others) + ")";
     if (!v.outputs.known) return text;
     text += std::string("\n") + head_word(HeadWord::Dispenser, l) + ": ";
     if (!v.outputs.dispenser_configured) {

@@ -4,6 +4,7 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A head that cannot be read is said, and with two heads the worst one is shown (not tried on a screen or a server):** a failed reading left the same empty page as a machine with no head, and only the first head of the machine was looked at.
 - **The button of the spindle is greyed out (not tried on a screen):** it asked for a confirmation and then sent nothing, because the server has no order that starts a spindle.
 - **A test follows the order of the application loop (not tried on a screen):** what one round tells the gate is a function of its own, and the tests run it for a move confirmed after two seconds, a job of another program that starts with the question open and the stop button held down.
 - **The screen says in words a refusal of a laser job (not tried on a screen or a server):** the copy of the refusals has the new code of a laser head that is not where the job was analysed, and the fonts have its characters.

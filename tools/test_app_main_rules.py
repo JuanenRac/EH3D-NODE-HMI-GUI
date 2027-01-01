@@ -159,6 +159,11 @@ class SpindleButtonRule(unittest.TestCase):
         self.assertEqual(ui.count("if (hmi::controls_for(s.machine).spindle_order) remember_move(spin); else unavailable(spin);"), 2)
 
 
+class HeadReadRule(unittest.TestCase):
+    def test_a_head_that_could_not_be_read_is_not_taken_for_no_head(self):
+        self.assertIn("hmi::head_after_reading(answered, nr.status, nr.body, g_settings.server_machine)", function_body(code(), "static void link_task("))
+
+
 class StopPinRule(unittest.TestCase):
     def test_the_stop_input_is_read_on_the_pin_of_the_settings(self):
         self.assertIn("read_hardware_stop(g_settings.hw_stop_gpio,", code())

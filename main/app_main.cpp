@@ -873,9 +873,10 @@ static void link_task(void*) {
                 }
                 // the head of a pick and place machine, READ ONLY: the health of its node and, while the server gives them, its dispenser and actuators. A server without the nodes (403, 404, 501) shows nothing
                 if (g_settings.machine == hmi::MachineKind::PickAndPlace && !g_settings.server_machine.empty() && (head_round++ % 3) == 0) {
-                    hmi::HeadView head;
                     hmi::Response nr;
-                    if (srvlink::call(g_settings, hmi::pnp_nodes_request(), nr, error, 0, 0) && nr.status == 200 && hmi::parse_head_node(nr.body, g_settings.server_machine, head) && head.ready) {
+                    const bool answered = srvlink::call(g_settings, hmi::pnp_nodes_request(), nr, error, 0, 0);
+                    hmi::HeadView head = hmi::head_after_reading(answered, nr.status, nr.body, g_settings.server_machine);  // not read is not the same as no head
+                    if (head.ready) {
                         hmi::Response outr;
                         if (srvlink::call(g_settings, hmi::head_outputs_request(head.id), outr, error, 0, 0) && outr.status == 200) hmi::parse_head_outputs(outr.body, head.outputs);
                     }
